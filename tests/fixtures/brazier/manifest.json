@@ -1,0 +1,166 @@
+{
+  "assets": [
+    {
+      "channels": {"b": "height", "g": "noise_fine", "r": "noise"},
+      "color_space": "linear",
+      "file": "textures/noise.png",
+      "id": "noise",
+      "kind": "texture",
+      "origin": {"license": "own", "source": "tests/fixtures/brazier_assets.py", "tool": "python"},
+      "sha256": "ef90c7ce886ab00257a062ef82234e5b498949db47bd767c29f853d97e6cf111",
+      "tiling": true
+    },
+    {
+      "channels": {"b": "blue", "g": "green", "r": "red"},
+      "color_space": "srgb",
+      "file": "textures/fire_ramp.png",
+      "id": "fire_ramp",
+      "kind": "texture",
+      "origin": {"license": "own", "source": "tests/fixtures/brazier_assets.py", "tool": "python"},
+      "sha256": "d49c51dfbcdac4cc0d77fbcde587e983aeae9cb4e19f684a0ac28cd27754ffc7",
+      "tiling": false
+    },
+    {
+      "file": "models/coal_bed.glb",
+      "id": "coal_bed",
+      "kind": "mesh",
+      "origin": {"license": "own", "source": "tests/fixtures/brazier_assets.py", "tool": "python"},
+      "sha256": "63f896596d52c38bf85b905ce80aa5356e9e305725e34b941ccdb460a004ac05"
+    },
+    {
+      "file": "shaders/scroll.hlsl",
+      "function": "Scroll",
+      "id": "layer.scroll",
+      "inputs": [{"name": "tile", "type": "float2"}, {"name": "speed", "type": "float2"}],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/scroll.hlsl", "tool": "uzvfx"},
+      "sha256": "9496898260f7114b9bca9aaa04dc7e0da770e6a029df213dd229d2538e6c2e07",
+      "stage": "coordinates"
+    },
+    {
+      "file": "shaders/wobble.hlsl",
+      "function": "Wobble",
+      "id": "layer.wobble",
+      "inputs": [
+        {"name": "noise", "type": "channel"},
+        {"name": "tile", "type": "float2"},
+        {"name": "speed", "type": "float2"},
+        {"name": "strength", "type": "float"}
+      ],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/wobble.hlsl", "tool": "uzvfx"},
+      "sha256": "eb0db90eeced5d9cb7f38a55b33c54ec1dac125e74f60f33edf61440df6c4800",
+      "stage": "coordinates"
+    },
+    {
+      "file": "shaders/sample_channel.hlsl",
+      "function": "SampleChannel",
+      "id": "layer.sample_channel",
+      "inputs": [{"name": "map", "type": "channel"}],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/sample_channel.hlsl", "tool": "uzvfx"},
+      "sha256": "4df2c9e6504631b93890128bd40f77d5417a9aa68efc63c3ef0f791e89a5c1e3",
+      "stage": "source"
+    },
+    {
+      "file": "shaders/radial_mask.hlsl",
+      "function": "RadialMask",
+      "id": "layer.radial_mask",
+      "inputs": [{"name": "stretch", "type": "float2"}, {"name": "power", "type": "float"}],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/radial_mask.hlsl", "tool": "uzvfx"},
+      "sha256": "6b4f848a0b32aa66a946666f4891c3564d81bf1aaf6743f0462708bef6b86624",
+      "stage": "shape"
+    },
+    {
+      "file": "shaders/erosion.hlsl",
+      "function": "Erosion",
+      "id": "layer.erosion",
+      "inputs": [{"name": "threshold", "type": "float"}, {"name": "softness", "type": "float"}],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/erosion.hlsl", "tool": "uzvfx"},
+      "sha256": "d5b925eeaf135179bae463bfeb1cc4163412768d79ededbaff805f9718d49fda",
+      "stage": "shape"
+    },
+    {
+      "file": "shaders/ramp.hlsl",
+      "function": "Ramp",
+      "id": "layer.ramp",
+      "inputs": [
+        {"name": "gradient", "type": "texture"},
+        {"name": "intensity", "type": "float"},
+        {"name": "offset", "type": "float"}
+      ],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/ramp.hlsl", "tool": "uzvfx"},
+      "sha256": "2a6a2d855e86fae77c127c91bd42ce6ece7ed22b4014c58ffd63e1ed14e9b531",
+      "stage": "color"
+    },
+    {
+      "file": "shaders/opacity.hlsl",
+      "function": "Opacity",
+      "id": "layer.opacity",
+      "inputs": [{"name": "value", "type": "float"}],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/opacity.hlsl", "tool": "uzvfx"},
+      "sha256": "4c3b73bd3f32c1db84488a129260374b6caf91fd6fc4f93837fd80c44151e6a3",
+      "stage": "fade"
+    },
+    {
+      "file": "shaders/soft_depth.hlsl",
+      "function": "SoftDepth",
+      "id": "layer.soft_depth",
+      "inputs": [{"name": "distance", "type": "float"}],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/soft_depth.hlsl", "tool": "uzvfx"},
+      "sha256": "36099c02bd0c931842afa9f7170850d76ed83bbd40af79a5e64c578505366ec1",
+      "stage": "fade"
+    },
+    {
+      "file": "shaders/coverage.hlsl",
+      "function": "Coverage",
+      "id": "layer.coverage",
+      "inputs": [{"name": "value", "type": "float"}],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/coverage.hlsl", "tool": "uzvfx"},
+      "sha256": "a9d1c5a69d9df255277c8ec93deaa50f5e2803b6dfe10c8bc2cc037f2eeffb1d",
+      "stage": "output"
+    },
+    {
+      "file": "shaders/refraction.hlsl",
+      "function": "Refraction",
+      "id": "layer.refraction",
+      "inputs": [{"name": "strength", "type": "float"}],
+      "kind": "layer",
+      "layer_version": 1,
+      "origin": {"license": "own", "source": "shaders/layers/refraction.hlsl", "tool": "uzvfx"},
+      "sha256": "e7b427a55801c28ec5871fbe8945a9721490d4bfa9d940d80347d031996bd723",
+      "stage": "output"
+    }
+  ],
+  "category": "Biomes",
+  "conventions": {
+    "angle": "deg",
+    "color": "linear-rec709",
+    "forward": "+X",
+    "handedness": "left",
+    "length": "cm",
+    "time": "s",
+    "up": "+Z"
+  },
+  "format": "uzvc",
+  "id": "biomes/abyssal-brazier-flame",
+  "importance": "cosmetic",
+  "name": "Abyssal brazier flame",
+  "tags": ["fire", "loop", "dungeon"],
+  "version": 1
+}

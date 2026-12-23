@@ -1,11 +1,14 @@
 // Native tests: what the command line cannot reach. `zig build test` runs them beside the program,
 // where the runtime DLLs are; files go to the folder given as the only argument.
 
+#include "core/files.h"
 #include "core/json.h"
+#include "core/sha256.h"
 #include "core/xxhash64.h"
 #include "gpu/commands.h"
 #include "gpu/core_log.h"
 #include "gpu/shaders.h"
+#include "package/schema.h"
 
 #include <cstdio>
 #include <cstring>
@@ -50,6 +53,13 @@ void TestXxh64() {
     CHECK(Hash("abc", 7) == 0x9e755206156676d7);
 }
 
+void TestSha256() {
+    // FIPS 180-4 examples.
+    CHECK(Sha256Hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(Sha256Hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") ==
+          "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+}
+
 bool Refuses(std::string_view text) {
     try {
         json::Parse(text);
@@ -67,6 +77,64 @@ void TestJson() {
     CHECK(Refuses("[1] x"));
     CHECK(Refuses("9223372036854775808"));
     CHECK(Refuses("\"\xff\""));
+
+    const std::string longText(60, 'x');
+    const json::Value value(json::Object{{"list", json::Array{1, 2.5}}, {"text", json::Array{longText, longText}}, {"empty", json::Object{}}});
+    const std::string readable = json::WriteReadable(value);
+    CHECK(readable == "{\n  \"empty\": {},\n  \"list\": [1, 2.5],\n  \"text\": [\n    \"" + longText + "\",\n    \"" + longText + "\"\n  ]\n}\n");
+    CHECK(json::Parse(readable) == value);
+}
+
+void TestSchema() {
+    const auto refuses = [](std::string_view schema) {
+        try {
+            package::Schema loaded(schema);
+        } catch (const std::logic_error&) {
+            return true;
+        }
+        return false;
+    };
+    CHECK(refuses(R"({"type": "object", "properties": {"a": {"multipleOf": 2}}})"));
+    CHECK(refuses(R"({"type": "text"})"));
+    CHECK(refuses(R"({"$ref": "#/$defs/none"})"));
+    CHECK(!refuses(R"({"$ref": "#/$defs/a", "$defs": {"a": {"type": "number"}}})"));
+    const package::Schema both(R"({"oneOf": [{"title": "a", "type": "number"}, {"title": "b", "type": "integer"}]})");
+    CHECK(both.Check(1).problems.front().message == "fits more than one of: a, b");
+    CHECK(both.Check(1.5).problems.empty());
+}
+
+/// The layers of the brazier compile with exactly the inputs that its manifest declares, and nothing else.
+void TestLayers() {
+    const std::string manifestText = ReadFile("tests/fixtures/brazier/manifest.json", 1 << 20);
+    const std::string contract = ReadFile("shaders/layers/layer.hlsl", 1 << 20);
+    const json::Value manifest = json::Parse(manifestText);
+    Shaders shaders({});
+    int layers = 0;
+    for (const json::Value& item : std::get<json::Array>(std::get<json::Object>(manifest.data).at("assets").data)) {
+        const auto& asset = std::get<json::Object>(item.data);
+        const auto text = [&](const char* field) { return std::get<std::string>(asset.at(field).data); };
+        if (text("kind") != "layer") continue;
+        std::string arguments;
+        for (const json::Value& input : std::get<json::Array>(asset.at("inputs").data)) {
+            const std::string type = std::get<std::string>(std::get<json::Object>(input.data).at("type").data);
+            arguments += type == "texture" ? ", map, wrap" : type == "channel" ? ", map, wrap, float4(1, 0, 0, 0)" : ", (" + type + ")0.5";
+        }
+        const std::string source = ReadFile("tests/fixtures/brazier/" + text("file"), 1 << 20);
+        CHECK(source == ReadFile("shaders/layers/" + fs::path(text("file")).filename().string(), 1 << 20));
+        const std::string hlsl = contract + source + "Texture2D map : register(t0);\nSamplerState wrap : register(s3);\n" +
+                                 "float4 Main(float2 uv : TEXCOORD0) : SV_Target {\n    Layer l = (Layer)0;\n    l.uv = l.uv0 = uv;\n    " +
+                                 text("function") + "(l" + arguments + ");\n    return l.source + l.shape + l.fade + l.cover + float4(l.color, l.offset.x + l.uv.y);\n}\n";
+        std::string problem;
+        try {
+            shaders.Compile({text("file"), hlsl, "Main", Stage::Pixel});
+        } catch (const GpuError& error) {
+            problem = error.what();
+            std::fprintf(stderr, "%s\n", problem.c_str());
+        }
+        CHECK(problem.empty());
+        ++layers;
+    }
+    CHECK(layers == 10);
 }
 
 void TestBlendModes() {
@@ -160,14 +228,15 @@ void TestDevice(Device& device) {
     CHECK(texels.size() == 64 && texels[0] == std::byte{0});
 }
 
-/// The device is lost afterwards, so this one comes last and has its own.
+/// The device is lost afterwards, so this one comes last and has its own. The work lasts about 0.1 s on an
+/// RTX 4090: far more than Windows may oversleep (16 ms), far less than its limit for a GPU (2 s).
 void TestTimeout() {
     Device device({.timeout = std::chrono::milliseconds(1)});
     Shaders shaders({});
     const auto fill = CreateComputePipeline(device, "fill", shaders.Create(device, {"fill.hlsl", kFill, "Main", Stage::Compute}));
     Buffer& target = FillTarget(device);
     CHECK(ErrorKind([&] {
-              device.Submit([&](Commands& commands) { commands.Dispatch(fill, FillConstants{commands.Write(target), 20000}, 60000); });
+              device.Submit([&](Commands& commands) { commands.Dispatch(fill, FillConstants{commands.Write(target), 350000}, 60000); });
           }) == "timeout");
 }
 
@@ -181,10 +250,13 @@ int main(int count, char** arguments) {
     const fs::path folder = arguments[1];
     fs::create_directories(folder);
     TestXxh64();
+    TestSha256();
     TestJson();
+    TestSchema();
     TestBlendModes();
     {
         CoreLog log(folder / "native_tests.log");
+        TestLayers();
         CHECK(ErrorKind([] { Device device({.adapter = 99}); }) == "gpu_unavailable");
         {
             Device device({.validation = true});

@@ -1,7 +1,10 @@
 # 05 — The single file: `.uzvc`
 
 **Owner's decision, 2026-12-23 (D1):** the extension is `.uzvc`, "c" for compressed. It is a ZIP with the models, the shaders, the textures and everything else that makes up the effect,
-in one place. The rest of this file is a proposal built on that.
+in one place.
+
+**Built on 2026-12-23** (`phase1b_uzvc-package-core`). The exact fields, limits and defaults are in [`schemas/`](../../../schemas/), which `uzvfx` itself reads;
+this file explains them. A complete example is [`tests/fixtures/brazier/`](../../../tests/fixtures/brazier/).
 
 ## F-028 — No engine-neutral particle format exists to adopt
 
@@ -33,7 +36,7 @@ The recipe and the effect are stored. The target is not stored: it can always be
 
 ```text
 flame.uzvc                   ZIP with deflate, entries sorted by name, fixed dates
-├─ manifest.json             format, version, identity, category, list of every file with its hash
+├─ manifest.json             format, version, identity, category, list of every asset with its hash
 ├─ recipe.json               optional: template and parameters that generated the effect
 ├─ effect.json               the full engine-neutral description, with curves and gradients
 ├─ models/                   meshes (GLB)
@@ -48,10 +51,16 @@ which the manifest only names as origin, and what an exporter produced, which ca
 **Compression.** PNG is already compressed and gains nothing (976 KB → 975 KB in the sheet of the spike), so PNG entries are stored. JSON and HLSL do shrink
 (24.2 → 3.9 KB; 10.4 → 3.8 KB). The zlib version and level are fixed, because rule 2 depends on them.
 
+**What the hashes cover.** The manifest has the SHA-256 of every model, shader and texture. The JSON files and the preview have no hash there: the checksums of the ZIP catch damage, and the hash of
+the whole file identifies a version. After an asset is changed on purpose, `uzvfx pack --update-hashes` writes the new hash; nothing does it silently.
+
+**Folder form.** The same files, unpacked. `sources/` may hold working files; it never enters the package, and the report of `pack` lists what stayed out.
+
 ### Shaders in the package
 
 - They are **source**, never compiled code: compiled shaders depend on the engine, its version and the graphics API.
-- Each one is a layer function (F-039) with name, version and hash. `effect.json` says which layers are used, in which order and with which values; the shader says how a layer is computed.
+- Each one is a layer function (F-039) with name, version, stage, inputs and hash. The contract is [`shaders/layers/layer.hlsl`](../../../shaders/layers/layer.hlsl): `void Name(inout Layer l, <inputs>)`,
+  and nothing from outside its own text. The words `include`, `register` and the names of the resource heaps are refused, even in a comment. `effect.json` says which layers are used, in which order and with which values; the shader says how a layer is computed.
 - **An old effect does not change when the library changes**, because it carries the version it was made with.
 - On export, a layer with the same hash as the library uses the shared master material. A different one gets a master generated for that effect, and the report says so, because it costs shader combinations.
 - An effect may bring a layer of its own, written for it alone.
@@ -65,9 +74,10 @@ which the manifest only names as origin, and what an exporter produced, which ca
   "conventions": {"length": "cm", "time": "s", "angle": "deg", "up": "+Z", "forward": "+X", "handedness": "left", "color": "linear-rec709"},
   "assets": [{"id": "flame_book", "file": "textures/flame_book.png", "sha256": "3f…c1", "kind": "flipbook",
               "columns": 8, "rows": 8, "frames": 64, "fps": 30, "loop": true, "color_space": "linear",
-              "channels": {"r": "density", "g": "temperature", "b": "edge", "a": "alpha"},
+              "channels": {"r": "density", "g": "temperature", "b": "edge", "a": "mask"},
               "origin": {"tool": "blender", "source": "sources/flame.blend", "license": "own"}},
              {"id": "layer.erosion", "file": "shaders/erosion.hlsl", "sha256": "a7…09", "kind": "layer", "layer_version": 1,
+              "stage": "shape", "function": "Erosion", "inputs": [{"name": "threshold", "type": "float"}, {"name": "softness", "type": "float"}],
               "origin": {"tool": "uzvfx", "source": "shaders/layers/erosion.hlsl", "license": "own"}}]
 }
 ```
@@ -79,14 +89,18 @@ which the manifest only names as origin, and what an exporter produced, which ca
 | `duration`, `loop`, `seed`, `bounds` | explicit, never guessed by the exporter |
 | `parameters` | what the game may change: colour, intensity, scale, target point |
 | `attachments` | named points: `root`, `hand_r`, `impact`; the project maps them to bones or sockets |
-| `phases` | `anticipation`, `cast`, `travel`, `impact`, `dissipation`: start, duration, or the event that starts them |
-| `emitters` | spawn, start values, simulation modules in order, renderers, importance |
+| `phases` | of kind `anticipation`, `cast`, `travel`, `impact`, `sustain` or `dissipation`: duration, and the second or the event that starts them |
+| `emitters` | phase, importance, space, spawn, start values, simulation modules in order, renderers. Drawn in the order written |
 | `materials` | an ordered stack of layers in fixed stages (below) |
-| `curves` | shared curves and gradients, with keys and interpolation |
-| `tiers` | what changes at each quality level: spawn multiplier, emitters turned off, cheaper material |
+| `curves` | shared curves, with 1 to 4 values per key, and interpolation `smooth`, `linear` or `step` |
+| `tiers` | what changes at `low`, `medium` and `high`: spawn multiplier, emitters turned off (never one of `gameplay` importance), cheaper material |
 
 **One value, five forms.** Every number of a module accepts a constant, a random range, a curve over life, a parameter, or an
-attachment. This keeps the format small while covering "value over life", present in 81.0% of the PoE2 passes (F-004).
+attachment, where each makes sense. A curve runs from 0 to 1: over the phase in `spawn`, `life` and `init`, because a particle that is being born has no age yet, and over the life of the particle
+everywhere else. This keeps the format small while covering "value over life", present in 81.0% of the PoE2 passes (F-004).
+
+**Ten simulation modules** in version 1: `acceleration`, `drag`, `curl_noise`, `vortex`, `attract`, `limit_speed`, `spin`, `scale_size`, `scale_color` and `scale_opacity`. **Five renderers:** `sprite`,
+`mesh`, `ribbon`, `decal` and `light`. Both lists are closed and grow with the pilots.
 
 **Three ways to count.** `spawn` accepts a fixed number, a random range or a rate per second. PoE2 uses the three (F-001), so none of them is an extra.
 
@@ -102,9 +116,9 @@ refraction, vertex displacement). Several layers may share a stage and are appli
 
 ```json
 {
-  "id": "flame_body", "importance": "cosmetic",
+  "id": "flame_body", "phase": "burn", "importance": "important", "space": "local",
   "spawn": {"rate": 14}, "life": {"random": [0.7, 1.1]},
-  "init": {"shape": {"kind": "disc", "radius": 18}, "size": {"random": [55, 80]}, "rotation": {"random": [-12, 12]}, "start_frame": {"random": [0, 63]}},
+  "init": {"shape": {"kind": "disc", "radius": 18}, "position": {"attachment": "bowl"}, "size": {"random": [55, 80]}, "rotation": {"random": [-12, 12]}},
   "simulate": [{"module": "acceleration", "value": [0, 0, 140]}, {"module": "curl_noise", "strength": 35, "scale": 0.02}, {"module": "drag", "value": 0.8}],
   "render": [{"kind": "sprite", "material": "flame", "facing": "camera", "pivot": [0.5, 0.15]}]
 }
@@ -112,10 +126,11 @@ refraction, vertex displacement). Several layers may share a stage and are appli
 
 ## Rules
 
-1. **Strict reading.** Unknown fields, missing assets, wrong hashes and wrong units are errors. Nothing is corrected silently.
+1. **Strict reading.** Unknown fields, missing assets, wrong hashes and wrong units are errors, reported with the file and the place of the field. Nothing is corrected silently. What is allowed but
+   unusual, such as 120 particles in one frame or a curve that nothing uses, is a warning.
 2. **Same input, same bytes.** Sorted keys and entries, fixed dates, fixed number format, fixed compression; so a hash identifies a version.
-3. **Versioned.** `version` grows on any incompatible change, and the reader migrates older files explicitly.
-4. **Safe to open.** No absolute paths or `..` in entry names; limits on entry count, unpacked size and compression ratio. A shader is code: it may include nothing from outside the package, it
-   has a size limit, and it runs under the time limit of the GPU work.
+3. **Versioned.** `version` grows on any incompatible change, and the reader will migrate older files explicitly. There is only version 1, so no migration exists yet.
+4. **Safe to open.** Names use only `a-z 0-9 _ - .`, without `..`, absolute paths or device names of Windows. At most 256 files, 256 MiB per file, 512 MiB in all, and 250 times of compression above
+   1 MiB; these are checked before anything is unpacked. A shader is code: it may include nothing, it has at most 64 KiB, and it runs under the time limit of the GPU work.
 5. **Origin on every asset.** Tool, source and licence are required. Nothing taken from PoE2 or another game may enter.
 6. **An unpacked folder is equivalent.** `uzvfx pack` and `uzvfx unpack` convert between them, so git shows readable changes.

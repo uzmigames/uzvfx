@@ -327,9 +327,10 @@ void WriteString(std::string& out, const std::string& text) {
     out += '"';
 }
 
-void Write(std::string& out, const Value& value) {
+void Write(std::string& out, const Value& value, std::string_view comma = ",", std::string_view colon = ":") {
     struct Visitor {
         std::string& out;
+        std::string_view comma, colon;
         void operator()(std::nullptr_t) const { out += "null"; }
         void operator()(bool b) const { out += b ? "true" : "false"; }
         void operator()(std::int64_t i) const { out += std::to_string(i); }
@@ -338,8 +339,8 @@ void Write(std::string& out, const Value& value) {
         void operator()(const Array& a) const {
             out += '[';
             for (std::size_t i = 0; i < a.size(); ++i) {
-                if (i != 0) out += ',';
-                Write(out, a[i]);
+                if (i != 0) out += comma;
+                Write(out, a[i], comma, colon);
             }
             out += ']';
         }
@@ -347,16 +348,47 @@ void Write(std::string& out, const Value& value) {
             out += '{';
             bool first = true;
             for (const auto& [key, member] : o) {
-                if (!first) out += ',';
+                if (!first) out += comma;
                 first = false;
                 WriteString(out, key);
-                out += ':';
-                Write(out, member);
+                out += colon;
+                Write(out, member, comma, colon);
             }
             out += '}';
         }
     };
-    std::visit(Visitor{out}, value.data);
+    std::visit(Visitor{out, comma, colon}, value.data);
+}
+
+constexpr std::size_t kReadableWidth = 100;
+
+void WriteLines(std::string& out, const Value& value, std::size_t indent) {
+    std::string line;
+    Write(line, value, ", ", ": ");
+    if (indent + line.size() <= kReadableWidth || !(value.IsArray() || value.IsObject())) {
+        out += line;
+        return;
+    }
+    const std::string inner = "\n" + std::string(indent + 2, ' ');
+    const char* separator = "";
+    if (const auto* array = std::get_if<Array>(&value.data)) {
+        out += '[';
+        for (const Value& item : *array) {
+            out += separator + inner;
+            WriteLines(out, item, indent + 2);
+            separator = ",";
+        }
+    } else {
+        out += '{';
+        for (const auto& [key, member] : std::get<Object>(value.data)) {
+            out += separator + inner;
+            WriteString(out, key);
+            out += ": ";
+            WriteLines(out, member, indent + 2);
+            separator = ",";
+        }
+    }
+    out += "\n" + std::string(indent, ' ') + (value.IsArray() ? ']' : '}');
 }
 
 }  // namespace
@@ -367,6 +399,12 @@ std::string WriteCanonical(const Value& value) {
     std::string out;
     Write(out, value);
     return out;
+}
+
+std::string WriteReadable(const Value& value) {
+    std::string out;
+    WriteLines(out, value, 0);
+    return out + '\n';
 }
 
 std::string FormatDouble(double value) {

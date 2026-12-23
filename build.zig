@@ -68,6 +68,7 @@ const core_includes = [_][]const u8{
     "thirdparty/volk",              "thirdparty/vma/include",         "thirdparty/d3d12ma/include",
     "thirdparty/d3d12ma/src",       "thirdparty/directx-headers/include", "thirdparty/directx-headers/include/directx",
     "thirdparty/agility/build/native/include", "thirdparty/dxc/inc",  "thirdparty/stb",
+    "thirdparty/zlib",
 };
 const system_libraries = [_][]const u8{
     "d3d12", "dxgi", "dxguid", "dbghelp", "winmm", "xinput1_4", "shcore", "ole32", "shell32", "user32", "gdi32",
@@ -80,14 +81,25 @@ const runtime_files = [_][2][]const u8{
     .{ "thirdparty/agility/build/native/bin/x64/d3d12SDKLayers.dll", "D3D12/d3d12SDKLayers.dll" },
 };
 
+const zlib_sources = [_][]const u8{
+    "adler32.c", "crc32.c", "deflate.c", "inffast.c", "inflate.c", "inftrees.c", "trees.c", "zutil.c",
+};
+
 const own_sources = [_][]const u8{
+    "src/core/files.cpp",
     "src/core/json.cpp",
+    "src/core/sha256.cpp",
     "src/core/xxhash64.cpp",
     "src/gpu/commands.cpp",
     "src/gpu/core_log.cpp",
     "src/gpu/device.cpp",
     "src/gpu/png.cpp",
     "src/gpu/shaders.cpp",
+    "src/package/package.cpp",
+    "src/package/schema.cpp",
+    "src/package/validate.cpp",
+    "src/package/zip.cpp",
+    "src/registry/registry.cpp",
     "src/selftest/scene.cpp",
     "src/selftest/selftest.cpp",
 };
@@ -109,15 +121,22 @@ pub fn build(b: *std.Build) void {
         .flags = &(core_flags ++ [_][]const u8{"-fno-sanitize=undefined"}),
     });
     core_module.addCSourceFiles(.{ .root = b.path("thirdparty/spdlog/src"), .files = &spdlog_sources, .flags = &core_flags });
+    core_module.addCSourceFiles(.{ .root = b.path("thirdparty/zlib"), .files = &zlib_sources, .flags = &.{"-std=c11"} });
     const core = b.addLibrary(.{ .linkage = .static, .name = "uzrendercore", .root_module = core_module });
 
-    const exe = addProgram(b, "uzvfx", "src/main.cpp", core, target, optimize);
+    // Our own code once, for the program and for its tests.
+    const own_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
+    addIncludes(b, own_module);
+    own_module.addCSourceFiles(.{ .files = &own_sources, .flags = &own_flags });
+    const own = b.addLibrary(.{ .linkage = .static, .name = "uzvfxcore", .root_module = own_module });
+
+    const exe = addProgram(b, "uzvfx", "src/main.cpp", &.{ own, core }, target, optimize);
     b.installArtifact(exe);
     for (runtime_files) |file| {
         b.getInstallStep().dependOn(&b.addInstallBinFile(b.path(file[0]), file[1]).step);
     }
 
-    const tests = addProgram(b, "uzvfx-tests", "tests/native_tests.cpp", core, target, optimize);
+    const tests = addProgram(b, "uzvfx-tests", "tests/native_tests.cpp", &.{ own, core }, target, optimize);
     // Beside the program, where the runtime DLLs are.
     const install_tests = b.addInstallArtifact(tests, .{});
     const run_tests = b.addSystemCommand(&.{ b.getInstallPath(.bin, "uzvfx-tests.exe"), "zig-out/native-tests" });
@@ -131,33 +150,46 @@ pub fn build(b: *std.Build) void {
     const lint = b.addSystemCommand(&.{ "python", "-m", "ruff", "check", "--no-cache", "tools", "tests" });
     const types = b.addSystemCommand(&.{ "python", "-m", "mypy" });
     const vendored = b.addSystemCommand(&.{ "python", "tools/vendoring/vendor.py", "check" });
-    const python_tests = b.addSystemCommand(&.{ "python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests" });
-    for ([_]*std.Build.Step.Run{ lint, types, vendored, python_tests }) |command| {
+    for ([_]*std.Build.Step.Run{ lint, types, vendored }) |command| {
         command.setCwd(b.path("."));
         command.has_side_effects = true;
+        gate.dependOn(&command.step);
     }
-    python_tests.step.dependOn(b.getInstallStep());
-    for ([_]*std.Build.Step{ &lint.step, &types.step, &vendored.step, &run_tests.step, &python_tests.step }) |step| {
-        gate.dependOn(step);
+    gate.dependOn(&run_tests.step);
+    // One process per file, side by side, each with its own folder for files.
+    var folder = b.build_root.handle.openDir("tests", .{ .iterate = true }) catch @panic("tests/ is missing");
+    defer folder.close();
+    var files = folder.iterate();
+    while (files.next() catch @panic("tests/ cannot be read")) |file| {
+        if (!std.mem.startsWith(u8, file.name, "test_") or !std.mem.endsWith(u8, file.name, ".py")) continue;
+        const run = b.addSystemCommand(&.{ "python", "-m", "pytest", "-q", "-p", "no:cacheprovider" });
+        run.addArgs(&.{ b.fmt("--basetemp=zig-out/pytest/{s}", .{std.fs.path.stem(file.name)}), b.fmt("tests/{s}", .{file.name}) });
+        run.setCwd(b.path("."));
+        run.has_side_effects = true;
+        run.step.dependOn(b.getInstallStep());
+        gate.dependOn(&run.step);
     }
+}
+
+fn addIncludes(b: *std.Build, module: *std.Build.Module) void {
+    module.addIncludePath(b.path("src"));
+    for (core_includes) |dir| module.addSystemIncludePath(b.path(dir));
 }
 
 fn addProgram(
     b: *std.Build,
     name: []const u8,
     main_source: []const u8,
-    core: *std.Build.Step.Compile,
+    libraries: []const *std.Build.Step.Compile,
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
 ) *std.Build.Step.Compile {
     const module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
-    module.addIncludePath(b.path("src"));
-    for (core_includes) |dir| module.addSystemIncludePath(b.path(dir));
-    module.addCSourceFiles(.{ .files = &own_sources, .flags = &own_flags });
+    addIncludes(b, module);
     module.addCSourceFiles(.{ .files = &.{main_source}, .flags = &own_flags });
     // Exports the Agility SDK version and folder, so it belongs to the executable and not to the library.
     module.addCSourceFiles(.{ .root = b.path(core_root), .files = &.{"engine/rhi/dx12/dx12_agility.cpp"}, .flags = &core_flags });
     for (system_libraries) |library| module.linkSystemLibrary(library, .{});
-    module.linkLibrary(core);
+    for (libraries) |library| module.linkLibrary(library);
     return b.addExecutable(.{ .name = name, .root_module = module });
 }

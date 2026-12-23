@@ -23,6 +23,11 @@ files = ["tools/vendoring", "tests"]
 explicit_package_bases = true
 cache_dir = ".zig-cache/mypy"
 
+[[tool.mypy.overrides]]
+# jsonschema ships no type information.
+module = ["jsonschema"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

@@ -1,0 +1,469 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "effect.json of a .uzvc",
+  "description": "The whole effect, without the name of any engine. Emitters are drawn in the order they are written. No number is beyond a thousand million. Keywords that start with x- are read by uzvfx only (src/package/schema.h).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["duration", "loop", "seed", "bounds", "phases", "emitters", "materials"],
+  "properties": {
+    "duration": {"type": "number", "exclusiveMinimum": 0, "maximum": 600, "description": "Of the timed phases together; for a loop, its period."},
+    "loop": {"type": "boolean"},
+    "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "bounds": {
+      "description": "Box around every particle at any time, relative to the root.",
+      "type": "object", "additionalProperties": false, "required": ["min", "max"],
+      "properties": {"min": {"$ref": "#/$defs/number3"}, "max": {"$ref": "#/$defs/number3"}}
+    },
+    "parameters": {
+      "description": "What the game may change while the effect plays.",
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "title": "float", "type": "object", "additionalProperties": false, "required": ["type", "default", "min", "max"],
+            "properties": {
+              "type": {"const": "float"}, "default": {"type": "number"}, "min": {"type": "number"}, "max": {"type": "number"},
+              "description": {"$ref": "#/$defs/description"}
+            }
+          },
+          {
+            "title": "color", "type": "object", "additionalProperties": false, "required": ["type", "default"],
+            "properties": {"type": {"const": "color"}, "default": {"$ref": "#/$defs/color3"}, "description": {"$ref": "#/$defs/description"}}
+          },
+          {
+            "title": "vector", "type": "object", "additionalProperties": false, "required": ["type", "default"],
+            "properties": {"type": {"const": "vector"}, "default": {"$ref": "#/$defs/number3"}, "description": {"$ref": "#/$defs/description"}}
+          }
+        ]
+      }
+    },
+    "attachments": {
+      "description": "Named points. The project maps them to bones or sockets; the position here is where a preview puts them.",
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["position"],
+        "properties": {"position": {"$ref": "#/$defs/number3"}, "rotation": {"$ref": "#/$defs/number3", "default": [0, 0, 0]}}
+      }
+    },
+    "curves": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "description": "Keys are [time, value...] with 1 to 4 values. Time goes from 0 to 1: over the phase in `spawn`, `life` and `init`, and over the life of the particle everywhere else.",
+        "type": "object", "additionalProperties": false, "required": ["interpolation", "keys"],
+        "properties": {
+          "interpolation": {"enum": ["smooth", "linear", "step"], "description": "smooth: cubic with flat tangents at the keys."},
+          "keys": {
+            "type": "array", "minItems": 2, "maxItems": 32,
+            "items": {"type": "array", "minItems": 2, "maxItems": 5, "items": {"type": "number"}}
+          }
+        }
+      }
+    },
+    "phases": {
+      "type": "array", "minItems": 1, "maxItems": 12,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "kind", "start", "duration"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "kind": {"enum": ["anticipation", "cast", "travel", "impact", "sustain", "dissipation"]},
+          "start": {
+            "oneOf": [
+              {"title": "seconds", "type": "number", "minimum": 0},
+              {
+                "title": "event", "type": "object", "additionalProperties": false, "required": ["event"],
+                "properties": {"event": {"$ref": "#/$defs/id"}}
+              }
+            ]
+          },
+          "duration": {"type": "number", "exclusiveMinimum": 0, "maximum": 600}
+        }
+      }
+    },
+    "emitters": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/emitter"}},
+    "materials": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"$ref": "#/$defs/material"}
+    },
+    "tiers": {
+      "description": "What changes at the lower quality levels. A level that is not here shows the whole effect.",
+      "type": "object", "additionalProperties": false,
+      "properties": {"low": {"$ref": "#/$defs/tier"}, "medium": {"$ref": "#/$defs/tier"}, "high": {"$ref": "#/$defs/tier"}}
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 48},
+    "description": {"type": "string", "maxLength": 200},
+    "number3": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "color3": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0}},
+
+    "by_curve": {
+      "title": "curve", "type": "object", "additionalProperties": false, "required": ["curve"],
+      "properties": {"curve": {"$ref": "#/$defs/id"}}
+    },
+    "scalar_curve": {
+      "title": "curve", "type": "object", "additionalProperties": false, "required": ["curve"],
+      "properties": {"curve": {"$ref": "#/$defs/id", "x-ref": "curve", "x-components": 1}}
+    },
+    "positive_curve": {
+      "title": "curve", "type": "object", "additionalProperties": false, "required": ["curve"],
+      "properties": {"curve": {"$ref": "#/$defs/id", "x-ref": "curve", "x-components": 1, "x-least": 0}}
+    },
+    "vector_curve": {
+      "title": "curve", "type": "object", "additionalProperties": false, "required": ["curve"],
+      "properties": {"curve": {"$ref": "#/$defs/id", "x-ref": "curve", "x-components": 3}}
+    },
+    "scalar_parameter": {
+      "title": "parameter", "type": "object", "additionalProperties": false, "required": ["parameter"],
+      "properties": {"parameter": {"$ref": "#/$defs/id", "x-ref": "parameter", "x-components": 1}}
+    },
+    "positive_parameter": {
+      "title": "parameter", "type": "object", "additionalProperties": false, "required": ["parameter"],
+      "properties": {"parameter": {"$ref": "#/$defs/id", "x-ref": "parameter", "x-components": 1, "x-least": 0}}
+    },
+    "vector_parameter": {
+      "title": "parameter", "type": "object", "additionalProperties": false, "required": ["parameter"],
+      "properties": {"parameter": {"$ref": "#/$defs/id", "x-ref": "parameter", "x-components": 3}}
+    },
+    "attachment": {
+      "title": "attachment", "type": "object", "additionalProperties": false, "required": ["attachment"],
+      "properties": {"attachment": {"$ref": "#/$defs/id", "x-ref": "attachment"}}
+    },
+
+    "scalar": {
+      "oneOf": [
+        {"title": "number", "type": "number"},
+        {
+          "title": "random", "type": "object", "additionalProperties": false, "required": ["random"],
+          "properties": {"random": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}, "x-ascending": true}}
+        },
+        {"$ref": "#/$defs/scalar_curve"},
+        {"$ref": "#/$defs/scalar_parameter"}
+      ]
+    },
+    "positive": {
+      "oneOf": [
+        {"title": "number", "type": "number", "exclusiveMinimum": 0},
+        {
+          "title": "random", "type": "object", "additionalProperties": false, "required": ["random"],
+          "properties": {
+            "random": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "exclusiveMinimum": 0}, "x-ascending": true}
+          }
+        },
+        {"$ref": "#/$defs/positive_curve"},
+        {"$ref": "#/$defs/positive_parameter"}
+      ]
+    },
+    "vector": {
+      "oneOf": [
+        {"title": "3 numbers", "$ref": "#/$defs/number3"},
+        {
+          "title": "random", "type": "object", "additionalProperties": false, "required": ["random"],
+          "properties": {"random": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/number3"}, "x-ascending": true}}
+        },
+        {"$ref": "#/$defs/vector_curve"},
+        {"$ref": "#/$defs/vector_parameter"},
+        {"$ref": "#/$defs/attachment"}
+      ]
+    },
+    "color": {
+      "oneOf": [
+        {"title": "3 numbers from 0", "$ref": "#/$defs/color3"},
+        {
+          "title": "random", "type": "object", "additionalProperties": false, "required": ["random"],
+          "properties": {"random": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/color3"}, "x-ascending": true}}
+        },
+        {"$ref": "#/$defs/vector_curve"},
+        {"$ref": "#/$defs/vector_parameter"}
+      ]
+    },
+
+    "emitter": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "phase", "importance", "space", "spawn", "life", "render"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "phase": {"$ref": "#/$defs/id", "x-ref": "phase"},
+        "importance": {"enum": ["gameplay", "important", "cosmetic"]},
+        "space": {"enum": ["local", "world"], "description": "local: particles move with the effect. world: they stay where they were born."},
+        "spawn": {
+          "oneOf": [
+            {
+              "title": "count", "type": "object", "additionalProperties": false, "required": ["count"],
+              "properties": {
+                "count": {
+                  "oneOf": [
+                    {"title": "number", "type": "integer", "minimum": 1, "maximum": 10000},
+                    {
+                      "title": "random", "type": "object", "additionalProperties": false, "required": ["random"],
+                      "properties": {
+                        "random": {
+                          "type": "array", "minItems": 2, "maxItems": 2, "x-ascending": true,
+                          "items": {"type": "integer", "minimum": 0, "maximum": 10000}
+                        }
+                      }
+                    }
+                  ]
+                },
+                "delay": {"$ref": "#/$defs/delay"}
+              }
+            },
+            {
+              "title": "rate", "type": "object", "additionalProperties": false, "required": ["rate"],
+              "properties": {
+                "rate": {"$ref": "#/$defs/positive", "description": "Particles per second."},
+                "delay": {"$ref": "#/$defs/delay"},
+                "duration": {"type": "number", "exclusiveMinimum": 0, "description": "Without it, until the phase ends."}
+              }
+            }
+          ]
+        },
+        "life": {"$ref": "#/$defs/positive", "description": "Seconds."},
+        "init": {"$ref": "#/$defs/init", "default": {}},
+        "simulate": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/module"}, "default": [], "description": "Applied in order, every step."},
+        "render": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/renderer"}}
+      }
+    },
+    "delay": {"type": "number", "minimum": 0, "default": 0, "description": "Seconds after the phase starts."},
+
+    "init": {
+      "description": "Values of a particle when it is born.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "shape": {"$ref": "#/$defs/shape", "default": {"kind": "point"}},
+        "position": {"$ref": "#/$defs/vector", "default": [0, 0, 0], "description": "Centre of the shape."},
+        "velocity": {
+          "description": "Added together, in cm/s.",
+          "type": "array", "maxItems": 4, "default": [],
+          "items": {
+            "oneOf": [
+              {
+                "title": "cone", "type": "object", "additionalProperties": false, "required": ["kind", "direction", "speed"],
+                "properties": {
+                  "kind": {"const": "cone"}, "direction": {"$ref": "#/$defs/number3"},
+                  "angle": {"type": "number", "minimum": 0, "maximum": 180, "default": 0, "description": "Between the axis and the side."},
+                  "speed": {"$ref": "#/$defs/scalar"}
+                }
+              },
+              {
+                "title": "outward", "type": "object", "additionalProperties": false, "required": ["kind", "speed"],
+                "properties": {"kind": {"const": "outward"}, "speed": {"$ref": "#/$defs/scalar"}}
+              }
+            ]
+          }
+        },
+        "size": {
+          "description": "Centimetres. Of a sprite or a decal; for a ribbon, its width.", "default": 10,
+          "oneOf": [
+            {"title": "number", "type": "number", "exclusiveMinimum": 0},
+            {
+              "title": "random", "type": "object", "additionalProperties": false, "required": ["random"],
+              "properties": {
+                "random": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "exclusiveMinimum": 0}, "x-ascending": true}
+              }
+            },
+            {"$ref": "#/$defs/positive_curve"},
+            {"$ref": "#/$defs/positive_parameter"},
+            {
+              "title": "width and height", "type": "object", "additionalProperties": false, "required": ["width", "height"],
+              "properties": {"width": {"$ref": "#/$defs/positive"}, "height": {"$ref": "#/$defs/positive"}}
+            }
+          ]
+        },
+        "scale": {"$ref": "#/$defs/positive", "default": 1, "description": "Of a mesh."},
+        "rotation": {"$ref": "#/$defs/scalar", "default": 0, "description": "Of a sprite around its view axis."},
+        "orientation": {"$ref": "#/$defs/vector", "default": [0, 0, 0], "description": "Of a mesh: roll, pitch and yaw."},
+        "color": {"$ref": "#/$defs/color", "default": [1, 1, 1], "description": "Multiplies the material; above 1 is brighter than white."},
+        "opacity": {"$ref": "#/$defs/scalar", "default": 1},
+        "start_frame": {"$ref": "#/$defs/scalar", "default": 0, "description": "First frame of a flipbook."}
+      }
+    },
+    "shape": {
+      "oneOf": [
+        {
+          "title": "point", "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {"kind": {"const": "point"}}
+        },
+        {
+          "title": "disc", "type": "object", "additionalProperties": false, "required": ["kind", "radius"],
+          "properties": {
+            "kind": {"const": "disc"}, "radius": {"type": "number", "exclusiveMinimum": 0},
+            "inner_radius": {"type": "number", "minimum": 0, "default": 0}
+          }
+        },
+        {
+          "title": "sphere", "type": "object", "additionalProperties": false, "required": ["kind", "radius"],
+          "properties": {
+            "kind": {"const": "sphere"}, "radius": {"type": "number", "exclusiveMinimum": 0},
+            "inner_radius": {"type": "number", "minimum": 0, "default": 0}
+          }
+        },
+        {
+          "title": "box", "type": "object", "additionalProperties": false, "required": ["kind", "size"],
+          "properties": {"kind": {"const": "box"}, "size": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0}}}
+        },
+        {
+          "title": "line", "type": "object", "additionalProperties": false, "required": ["kind", "from", "to"],
+          "properties": {"kind": {"const": "line"}, "from": {"$ref": "#/$defs/vector"}, "to": {"$ref": "#/$defs/vector"}}
+        }
+      ]
+    },
+
+    "module": {
+      "oneOf": [
+        {
+          "title": "acceleration", "type": "object", "additionalProperties": false, "required": ["module", "value"],
+          "properties": {"module": {"const": "acceleration"}, "value": {"$ref": "#/$defs/vector", "description": "cm/s²."}}
+        },
+        {
+          "title": "drag", "type": "object", "additionalProperties": false, "required": ["module", "value"],
+          "properties": {"module": {"const": "drag"}, "value": {"$ref": "#/$defs/scalar", "description": "Share of the speed lost per second."}}
+        },
+        {
+          "title": "curl_noise", "type": "object", "additionalProperties": false, "required": ["module", "strength", "scale"],
+          "properties": {
+            "module": {"const": "curl_noise"}, "strength": {"$ref": "#/$defs/scalar", "description": "cm/s²."},
+            "scale": {"type": "number", "exclusiveMinimum": 0, "description": "Turns of the noise per centimetre."},
+            "scroll": {"$ref": "#/$defs/number3", "default": [0, 0, 0], "description": "Movement of the noise, cm/s."}
+          }
+        },
+        {
+          "title": "vortex", "type": "object", "additionalProperties": false, "required": ["module", "center", "axis", "strength"],
+          "properties": {
+            "module": {"const": "vortex"}, "center": {"$ref": "#/$defs/vector"}, "axis": {"$ref": "#/$defs/number3"},
+            "strength": {"$ref": "#/$defs/scalar", "description": "cm/s² around the axis."}
+          }
+        },
+        {
+          "title": "attract", "type": "object", "additionalProperties": false, "required": ["module", "target", "strength"],
+          "properties": {
+            "module": {"const": "attract"}, "target": {"$ref": "#/$defs/vector"},
+            "strength": {"$ref": "#/$defs/scalar", "description": "cm/s² towards the target; negative pushes away."}
+          }
+        },
+        {
+          "title": "limit_speed", "type": "object", "additionalProperties": false, "required": ["module", "value"],
+          "properties": {"module": {"const": "limit_speed"}, "value": {"$ref": "#/$defs/positive", "description": "cm/s."}}
+        },
+        {
+          "title": "spin", "type": "object", "additionalProperties": false, "required": ["module", "value"],
+          "properties": {"module": {"const": "spin"}, "value": {"$ref": "#/$defs/scalar", "description": "Degrees per second."}}
+        },
+        {
+          "title": "scale_size", "type": "object", "additionalProperties": false, "required": ["module", "value"],
+          "properties": {"module": {"const": "scale_size"}, "value": {"$ref": "#/$defs/scalar", "description": "Factor on the size or scale of the start."}}
+        },
+        {
+          "title": "scale_color", "type": "object", "additionalProperties": false, "required": ["module", "value"],
+          "properties": {"module": {"const": "scale_color"}, "value": {"$ref": "#/$defs/color", "description": "Factor on the colour of the start."}}
+        },
+        {
+          "title": "scale_opacity", "type": "object", "additionalProperties": false, "required": ["module", "value"],
+          "properties": {"module": {"const": "scale_opacity"}, "value": {"$ref": "#/$defs/scalar", "description": "Factor on the opacity of the start."}}
+        }
+      ]
+    },
+
+    "renderer": {
+      "oneOf": [
+        {
+          "title": "sprite", "type": "object", "additionalProperties": false, "required": ["kind", "material"],
+          "properties": {
+            "kind": {"const": "sprite"}, "material": {"$ref": "#/$defs/id", "x-ref": "material"},
+            "facing": {"enum": ["camera", "velocity", "ground"], "default": "camera"},
+            "stretch": {"type": "number", "minimum": 0, "default": 0, "description": "With facing velocity: seconds of movement added to the length."},
+            "pivot": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}, "default": [0.5, 0.5]},
+            "sort": {"$ref": "#/$defs/sort", "default": "distance"}
+          }
+        },
+        {
+          "title": "mesh", "type": "object", "additionalProperties": false, "required": ["kind", "mesh", "material"],
+          "properties": {
+            "kind": {"const": "mesh"}, "mesh": {"type": "string", "x-ref": "mesh"}, "material": {"$ref": "#/$defs/id", "x-ref": "material"},
+            "facing": {"enum": ["none", "velocity"], "default": "none"},
+            "sort": {"$ref": "#/$defs/sort", "default": "distance"}
+          }
+        },
+        {
+          "title": "ribbon", "type": "object", "additionalProperties": false, "required": ["kind", "material"],
+          "properties": {
+            "kind": {"const": "ribbon"}, "material": {"$ref": "#/$defs/id", "x-ref": "material"},
+            "tile_length": {"type": "number", "exclusiveMinimum": 0, "description": "Centimetres per repeat of the texture. Without it, one texture covers the ribbon."}
+          }
+        },
+        {
+          "title": "decal", "type": "object", "additionalProperties": false, "required": ["kind", "material", "depth"],
+          "properties": {
+            "kind": {"const": "decal"}, "material": {"$ref": "#/$defs/id", "x-ref": "material"},
+            "depth": {"type": "number", "exclusiveMinimum": 0, "description": "Centimetres that the projection reaches down."}
+          }
+        },
+        {
+          "title": "light", "type": "object", "additionalProperties": false, "required": ["kind", "color", "intensity", "radius"],
+          "properties": {
+            "kind": {"const": "light"}, "color": {"$ref": "#/$defs/color"}, "intensity": {"$ref": "#/$defs/scalar", "description": "Candela."},
+            "radius": {"$ref": "#/$defs/positive", "description": "Centimetres."}
+          }
+        }
+      ]
+    },
+    "sort": {"enum": ["none", "distance", "age"], "description": "Drawing order inside the emitter."},
+
+    "material": {
+      "type": "object", "additionalProperties": false, "required": ["blend", "layers"],
+      "properties": {
+        "blend": {
+          "enum": ["solid", "masked", "alpha", "additive", "cover", "distort"],
+          "description": "Always written. cover is premultiplied alpha: one layer can add light and darken."
+        },
+        "lighting": {"enum": ["unlit", "lit"], "default": "unlit"},
+        "two_sided": {"type": "boolean", "default": true},
+        "layers": {
+          "description": "In the order of the stages; several may share one.",
+          "type": "array", "minItems": 1, "maxItems": 24,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["layer"],
+            "properties": {
+              "layer": {"type": "string", "x-ref": "layer"},
+              "inputs": {"type": "object", "additionalProperties": {"$ref": "#/$defs/input"}, "default": {}, "description": "One value for each input that the layer declares."}
+            }
+          }
+        }
+      }
+    },
+    "input": {
+      "description": "The value must fit the type that the layer declares.",
+      "oneOf": [
+        {"title": "number", "type": "number"},
+        {"title": "2 to 4 numbers", "type": "array", "minItems": 2, "maxItems": 4, "items": {"type": "number"}},
+        {
+          "title": "random", "type": "object", "additionalProperties": false, "required": ["random"],
+          "properties": {"random": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}, "x-ascending": true}}
+        },
+        {"$ref": "#/$defs/by_curve"},
+        {
+          "title": "parameter", "type": "object", "additionalProperties": false, "required": ["parameter"],
+          "properties": {"parameter": {"$ref": "#/$defs/id"}}
+        },
+        {
+          "title": "texture", "type": "object", "additionalProperties": false, "required": ["texture"],
+          "properties": {
+            "texture": {"type": "string", "x-ref": "texture"},
+            "channel": {"type": "string", "description": "Name of one channel, for an input of type channel."}
+          }
+        }
+      ]
+    },
+
+    "tier": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "spawn_scale": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 1},
+        "disable": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id", "x-ref": "emitter"}, "default": [], "description": "Emitters that are not made. Never one of gameplay importance."},
+        "materials": {
+          "description": "Cheaper materials: the name in the effect, and the one that takes its place.",
+          "type": "object", "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"$ref": "#/$defs/id", "x-ref": "material"}, "default": {}
+        }
+      }
+    }
+  }
+}

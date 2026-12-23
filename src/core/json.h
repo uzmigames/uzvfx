@@ -1,7 +1,7 @@
 #pragma once
 
 // JSON values, a strict parser and one canonical writer. From UzPainter
-// (src/uzp_core/manifest/json.h at 0e6e74a7), with the namespace changed.
+// (src/uzp_core/manifest/json.h at 0e6e74a7), with the namespace changed and `WriteReadable` added.
 //
 // Canonical form: UTF-8, no insignificant whitespace, object keys sorted by their UTF-8 bytes, integers
 // in plain decimal, other numbers in the shortest round-trip form with Python's `repr` layout, strings
@@ -69,6 +69,10 @@ Value Parse(std::string_view text);
 
 /// The canonical serialisation described above.
 std::string WriteCanonical(const Value& value);
+
+/// The form of the JSON files of a package: as canonical, but with line breaks and two spaces of
+/// indentation. A list or object that fits in 100 characters stays on one line. Ends with a line break.
+std::string WriteReadable(const Value& value);
 
 /// The canonical text of a finite double (Python `repr` layout).
 std::string FormatDouble(double value);

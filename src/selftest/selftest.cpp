@@ -95,13 +95,12 @@ public:
         const std::chrono::duration<double, std::milli> elapsed = std::chrono::steady_clock::now() - since;
         m_times[name] = std::round(elapsed.count() * 100) / 100;
     }
-    json::Object root{{"operation", "selftest"}};
+    json::Object root;
 
-    json::Value Finish() {
-        root["passed"] = m_passed;
+    Outcome Finish() {
         root["checks"] = std::move(m_checks);
         root["times_ms"] = std::move(m_times);
-        return std::move(root);
+        return {m_passed, std::move(root)};
     }
 
 private:
@@ -129,7 +128,7 @@ std::string CheckFrames(const std::vector<std::vector<std::byte>>& frames) {
 
 }  // namespace
 
-json::Value Run(const Options& options) {
+Outcome Run(const Options& options) {
     using Clock = std::chrono::steady_clock;
     Report report;
     if (!options.out.empty()) std::filesystem::create_directories(options.out);

@@ -1,0 +1,200 @@
+#include "registry/registry.h"
+
+#include "core/files.h"
+#include "core/sha256.h"
+#include "package/package.h"
+#include "package/validate.h"
+#include "selftest/selftest.h"
+
+#include <set>
+
+namespace uzvfx {
+
+namespace fs = std::filesystem;
+using json::Array;
+using json::Object;
+using json::Value;
+using package::Finding;
+using package::Package;
+using package::Validation;
+
+namespace {
+
+int64_t Count(size_t value) { return static_cast<int64_t>(value); }
+
+Array ToJson(const std::vector<Finding>& findings) {
+    Array out;
+    for (const Finding& finding : findings) out.emplace_back(Object{{"file", finding.file}, {"path", finding.path}, {"message", finding.message}});
+    return out;
+}
+
+Array ToJson(const std::vector<std::string>& items) { return Array(items.begin(), items.end()); }
+
+/// A package that was read and checked. One that breaks the rules of the archive is an outcome too.
+struct Checked {
+    Package package;
+    Validation validation;
+    Outcome outcome;
+};
+
+Checked ReadAndCheck(const fs::path& input) {
+    Checked checked;
+    try {
+        checked.package = package::Read(input);
+        checked.validation = package::Validate(checked.package.files);
+    } catch (const package::PackageError& error) {
+        checked.validation.errors.push_back({error.file(), "", error.what()});
+    }
+    checked.outcome.passed = checked.validation.passed();
+    checked.outcome.report["errors"] = ToJson(checked.validation.errors);
+    checked.outcome.report["warnings"] = ToJson(checked.validation.warnings);
+    return checked;
+}
+
+Outcome Validate(const Arguments& arguments) { return ReadAndCheck(PathFromUtf8(arguments.Text("input"))).outcome; }
+
+Outcome Pack(const Arguments& arguments) {
+    const fs::path input = PathFromUtf8(arguments.Text("input")), out = PathFromUtf8(arguments.Text("out"));
+    if (out.extension() != package::kExtension) throw InputError("--out: the file must end in .uzvc");
+    std::error_code error;
+    if (!fs::is_directory(input, error)) throw InputError(Utf8(input) + ": not a folder");
+    std::vector<std::string> updated;
+    if (arguments.Has("update-hashes")) {
+        try {
+            updated = package::UpdateHashes(input);
+        } catch (const json::ParseError&) {
+            // The check below reports it with its place.
+        }
+    }
+    Checked checked = ReadAndCheck(input);
+    Object& report = checked.outcome.report;
+    if (arguments.Has("update-hashes")) report["updated_hashes"] = ToJson(updated);
+    if (!checked.outcome.passed) return std::move(checked.outcome);
+    const std::string bytes = package::Pack(checked.package);
+    // What is written must be readable: the same limits hold for the archive.
+    package::ListZip(bytes);
+    WriteFile(out, bytes);
+    report["file"] = Utf8(out);
+    report["bytes"] = Count(bytes.size());
+    report["sha256"] = Sha256Hex(bytes);
+    report["files"] = Count(checked.package.files.size());
+    report["left_out"] = ToJson(checked.package.leftOut);
+    return std::move(checked.outcome);
+}
+
+Outcome Unpack(const Arguments& arguments) {
+    const fs::path input = PathFromUtf8(arguments.Text("input")), out = PathFromUtf8(arguments.Text("out"));
+    std::error_code error;
+    if (fs::is_directory(input, error)) throw InputError(Utf8(input) + ": already a folder");
+    Checked checked = ReadAndCheck(input);
+    if (!checked.outcome.passed) return std::move(checked.outcome);
+    package::Unpack(checked.package, out);
+    checked.outcome.report["folder"] = Utf8(out);
+    checked.outcome.report["files"] = Count(checked.package.files.size());
+    return std::move(checked.outcome);
+}
+
+Array Names(const Object& root, const char* section) {
+    Array names;
+    const auto found = root.find(section);
+    if (found == root.end()) return names;
+    for (const auto& [name, value] : std::get<Object>(found->second.data)) names.emplace_back(name);
+    return names;
+}
+
+Outcome Inspect(const Arguments& arguments) {
+    const fs::path input = PathFromUtf8(arguments.Text("input"));
+    Checked checked = ReadAndCheck(input);
+    Object& report = checked.outcome.report;
+    if (!checked.outcome.passed) return std::move(checked.outcome);
+
+    const Object& manifest = std::get<Object>(checked.validation.manifest.data);
+    for (const char* field : {"id", "name", "category", "tags", "importance"}) report[field] = manifest.at(field);
+    const Object& effect = std::get<Object>(checked.validation.effect.data);
+    Array emitters;
+    int64_t passes = 0;
+    for (const Value& item : std::get<Array>(effect.at("emitters").data)) {
+        const Object& emitter = std::get<Object>(item.data);
+        Array kinds;
+        for (const Value& renderer : std::get<Array>(emitter.at("render").data)) kinds.push_back(std::get<Object>(renderer.data).at("kind"));
+        passes += Count(kinds.size());
+        emitters.emplace_back(Object{{"id", emitter.at("id")}, {"phase", emitter.at("phase")}, {"importance", emitter.at("importance")}, {"render", std::move(kinds)}});
+    }
+    Array phases;
+    for (const Value& phase : std::get<Array>(effect.at("phases").data)) phases.push_back(std::get<Object>(phase.data).at("id"));
+    report["effect"] = Object{{"duration", effect.at("duration")},
+                              {"loop", effect.at("loop")},
+                              {"phases", std::move(phases)},
+                              {"emitters", std::move(emitters)},
+                              {"render_passes", passes},
+                              {"materials", Names(effect, "materials")},
+                              {"parameters", Names(effect, "parameters")},
+                              {"attachments", Names(effect, "attachments")},
+                              {"particles_at_most", checked.validation.particles}};
+
+    Array files;
+    int64_t total = 0;
+    std::error_code error;
+    if (fs::is_directory(input, error)) {
+        for (const auto& [name, bytes] : checked.package.files) {
+            files.emplace_back(Object{{"file", name}, {"bytes", Count(bytes.size())}});
+            total += Count(bytes.size());
+        }
+    } else {
+        const std::string archive = ReadFile(input, package::kMaxTotalBytes * 2);
+        for (const package::ZipEntry& entry : package::ListZip(archive)) {
+            files.emplace_back(Object{{"file", entry.name}, {"bytes", Count(entry.bytes)}, {"packed_bytes", Count(entry.packed)}});
+            total += Count(entry.bytes);
+        }
+        report["packed_bytes"] = Count(archive.size());
+        report["sha256"] = Sha256Hex(archive);
+    }
+    report["files"] = std::move(files);
+    report["bytes"] = total;
+    return std::move(checked.outcome);
+}
+
+Outcome Selftest(const Arguments& arguments) {
+    selftest::Options options;
+    options.out = PathFromUtf8(arguments.Text("out"));
+    options.validate = arguments.Has("validate");
+    options.cache = !arguments.Has("no-cache");
+    return selftest::Run(options);
+}
+
+}  // namespace
+
+const std::vector<Operation>& Operations() {
+    using Kind = Parameter::Kind;
+    static const Parameter kInput = {"input", Kind::Input, "a .uzvc file, or its folder form", true};
+    static const std::vector<Operation> kOperations = {
+        {"validate", "Checks every rule of the format, and names the field that breaks one.", {kInput}, Validate},
+        {"pack",
+         "Checks a folder and writes the single file. The same content gives the same bytes.",
+         {{"input", Kind::Input, "the folder", true},
+          {"out", Kind::Path, "the .uzvc file to write; replaced if it exists", true},
+          {"update-hashes", Kind::Flag, "first writes the hash of every asset into the folder's manifest.json"}},
+         Pack},
+        {"unpack",
+         "Checks a single file and writes its folder form.",
+         {{"input", Kind::Input, "the .uzvc file", true}, {"out", Kind::Path, "a folder that is new or empty", true}},
+         Unpack},
+        {"inspect", "Describes an effect: identity, emitters, parameters, files and sizes.", {kInput}, Inspect},
+        {"selftest",
+         "Checks the GPU device, shaders, blend modes, drawing and read-back.",
+         {{"out", Kind::Path, "a folder for the frames of the test scene and the log"},
+          {"validate", Kind::Flag, "with the D3D12 debug layer; any message fails the test"},
+          {"no-cache", Kind::Flag, "compiles every shader again"}},
+         Selftest},
+    };
+    return kOperations;
+}
+
+Outcome Run(const Operation& operation, const Arguments& arguments) {
+    Outcome outcome = operation.run(arguments);
+    outcome.report["operation"] = operation.name;
+    outcome.report["passed"] = outcome.passed;
+    return outcome;
+}
+
+}  // namespace uzvfx

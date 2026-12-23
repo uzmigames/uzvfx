@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manifest.json of a .uzvc",
+  "description": "Identity of an effect, and every model, shader and texture it contains with hash, origin and licence. Keywords that start with x- are read by uzvfx only (src/package/schema.h).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "id", "name", "category", "tags", "importance", "conventions", "assets"],
+  "properties": {
+    "format": {"const": "uzvc"},
+    "version": {"const": 1, "description": "Grows on any incompatible change of the format."},
+    "id": {
+      "type": "string", "maxLength": 80,
+      "pattern": "^(biomes|spells|bosses|attacks)/[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Category in lower case, a slash, and the name in kebab-case."
+    },
+    "name": {"type": "string", "minLength": 1, "maxLength": 80, "description": "Shown to people."},
+    "category": {"enum": ["Biomes", "Spells", "Bosses", "Attacks"]},
+    "tags": {
+      "type": "array", "maxItems": 24, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 32}
+    },
+    "importance": {"$ref": "#/$defs/importance"},
+    "conventions": {
+      "description": "Units and axes of every number in the package, written out so that no reader guesses. GLB files follow their own standard (metres, +Y up).",
+      "type": "object", "additionalProperties": false,
+      "required": ["length", "time", "angle", "up", "forward", "handedness", "color"],
+      "properties": {
+        "length": {"const": "cm"},
+        "time": {"const": "s"},
+        "angle": {"const": "deg"},
+        "up": {"const": "+Z"},
+        "forward": {"const": "+X"},
+        "handedness": {"const": "left"},
+        "color": {"const": "linear-rec709"}
+      }
+    },
+    "assets": {
+      "type": "array", "maxItems": 200,
+      "items": {
+        "oneOf": [
+          {"$ref": "#/$defs/texture"}, {"$ref": "#/$defs/flipbook"}, {"$ref": "#/$defs/mesh"}, {"$ref": "#/$defs/layer"}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "importance": {
+      "enum": ["gameplay", "important", "cosmetic"],
+      "description": "What is dropped first in a crowded fight: cosmetic, then important. Gameplay always shows."
+    },
+    "asset_id": {"type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "origin": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tool", "source", "license"],
+      "properties": {
+        "tool": {"type": "string", "minLength": 1, "maxLength": 80},
+        "source": {"type": "string", "minLength": 1, "maxLength": 300, "description": "Working file, script or address it came from."},
+        "license": {"type": "string", "pattern": "^[A-Za-z0-9.+-]+$", "maxLength": 40, "description": "own, or an SPDX identifier."},
+        "author": {"type": "string", "minLength": 1, "maxLength": 120, "description": "Required by the CC-BY licences."}
+      }
+    },
+    "texture_file": {"type": "string", "maxLength": 100, "pattern": "^textures/.+\\.(png|exr)$"},
+    "color_space": {"enum": ["linear", "srgb"], "description": "srgb only for textures that hold a colour."},
+    "channels": {
+      "description": "What each channel holds. Exporters reorder channels by these names.",
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "r": {"$ref": "#/$defs/channel"}, "g": {"$ref": "#/$defs/channel"},
+        "b": {"$ref": "#/$defs/channel"}, "a": {"$ref": "#/$defs/channel"}
+      }
+    },
+    "channel": {
+      "enum": ["red", "green", "blue", "alpha", "mask", "noise", "noise_fine", "height", "edge", "density", "temperature",
+               "motion_x", "motion_y", "distort_x", "distort_y", "normal_x", "normal_y",
+               "light_top", "light_bottom", "light_left", "light_right", "light_front", "light_back"]
+    },
+    "texture": {
+      "title": "texture",
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "file", "sha256", "color_space", "channels", "tiling", "origin"],
+      "properties": {
+        "id": {"$ref": "#/$defs/asset_id"},
+        "kind": {"const": "texture"},
+        "file": {"$ref": "#/$defs/texture_file"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "color_space": {"$ref": "#/$defs/color_space"},
+        "channels": {"$ref": "#/$defs/channels"},
+        "tiling": {"type": "boolean", "description": "Repeats without a seam. A texture that does not is clamped."},
+        "origin": {"$ref": "#/$defs/origin"}
+      }
+    },
+    "flipbook": {
+      "title": "flipbook",
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "file", "sha256", "color_space", "channels", "columns", "rows", "frames", "fps", "loop", "origin"],
+      "properties": {
+        "id": {"$ref": "#/$defs/asset_id"},
+        "kind": {"const": "flipbook"},
+        "file": {"$ref": "#/$defs/texture_file"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "color_space": {"$ref": "#/$defs/color_space"},
+        "channels": {"$ref": "#/$defs/channels"},
+        "columns": {"type": "integer", "minimum": 1, "maximum": 32},
+        "rows": {"type": "integer", "minimum": 1, "maximum": 32},
+        "frames": {"type": "integer", "minimum": 2, "maximum": 1024},
+        "fps": {"type": "number", "exclusiveMinimum": 0, "maximum": 120},
+        "loop": {"type": "boolean"},
+        "origin": {"$ref": "#/$defs/origin"}
+      }
+    },
+    "mesh": {
+      "title": "mesh",
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "file", "sha256", "origin"],
+      "properties": {
+        "id": {"$ref": "#/$defs/asset_id"},
+        "kind": {"const": "mesh"},
+        "file": {"type": "string", "maxLength": 100, "pattern": "^models/.+\\.glb$"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "origin": {"$ref": "#/$defs/origin"}
+      }
+    },
+    "layer": {
+      "title": "layer",
+      "description": "One step of a material: an HLSL function that receives everything as a parameter (shaders/layers/layer.hlsl).",
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "file", "sha256", "layer_version", "stage", "function", "inputs", "origin"],
+      "properties": {
+        "id": {"$ref": "#/$defs/asset_id"},
+        "kind": {"const": "layer"},
+        "file": {"type": "string", "maxLength": 100, "pattern": "^shaders/.+\\.hlsl$"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "layer_version": {"type": "integer", "minimum": 1},
+        "stage": {"enum": ["coordinates", "source", "shape", "color", "fade", "output"]},
+        "function": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$", "maxLength": 48},
+        "inputs": {
+          "description": "Parameters of the function after `inout Layer`, in order. `channel` is one channel of a texture.",
+          "type": "array", "maxItems": 12,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "type"],
+            "properties": {
+              "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+              "type": {"enum": ["float", "float2", "float3", "float4", "texture", "channel"]}
+            }
+          }
+        },
+        "origin": {"$ref": "#/$defs/origin"}
+      }
+    }
+  }
+}

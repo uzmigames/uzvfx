@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/json.h"
+#include "registry/registry.h"
 
 #include <filesystem>
 
@@ -13,7 +13,7 @@ struct Options {
 };
 
 /// Checks the device, the shader compiler, the blend modes, a complete scene and the read-back.
-/// The report has `passed`, one entry per check, the hash of every frame and the times.
-json::Value Run(const Options& options);
+/// The report has one entry per check, the hash of every frame and the times.
+Outcome Run(const Options& options);
 
 }  // namespace uzvfx::selftest

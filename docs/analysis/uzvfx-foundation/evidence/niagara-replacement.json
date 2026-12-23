@@ -1,0 +1,1444 @@
+{
+ "engine": "UE 5.9.0 (CL 61469031)",
+ "command": "python -B targets/niagara/tests/replacement_proof.py",
+ "expected_content": {
+  "1": "2bd468365240592c",
+  "2": "d46586e7694e10ba",
+  "3": "ab92915b59481b42"
+ },
+ "methods": {
+  "Control": {
+   "description": "delete and create again in the same process: the known crash",
+   "passed": false,
+   "rounds": [
+    {
+     "version": 1,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/Control/BP_Effect": "Blueprint",
+      "/Game/Proof/Control/L_Effect": "World",
+      "/Game/Proof/Control/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/Control/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/Control/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     }
+    },
+    {
+     "version": 2,
+     "passed": false,
+     "checks": {
+      "content_is_the_new_version": false,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/Control/BP_Effect": "Blueprint",
+      "/Game/Proof/Control/L_Effect": "World",
+      "/Game/Proof/Control/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/Control/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/Control/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     },
+     "export_seconds": 10.0,
+     "export_without_crash": false
+    }
+   ],
+   "processes": [
+    {
+     "steps": [
+      "build",
+      "referencers"
+     ],
+     "seconds": 11.2,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {},
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 29.8,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "delete",
+      "build"
+     ],
+     "seconds": 10.0,
+     "exit_code": 3,
+     "crashed": true,
+     "error": null,
+     "answers": []
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 21.4,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    }
+   ]
+  },
+  "StagingOneProcess": {
+   "description": "build under a staging name; new process: read it; new process: delete the old, rename the staging one",
+   "passed": false,
+   "rounds": [
+    {
+     "version": 1,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/StagingOneProcess/BP_Effect": "Blueprint",
+      "/Game/Proof/StagingOneProcess/L_Effect": "World",
+      "/Game/Proof/StagingOneProcess/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/StagingOneProcess/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/StagingOneProcess/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     }
+    },
+    {
+     "version": 2,
+     "passed": false,
+     "checks": {
+      "content_is_the_new_version": false,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": false
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/StagingOneProcess/BP_Effect": "Blueprint",
+      "/Game/Proof/StagingOneProcess/L_Effect": "World",
+      "/Game/Proof/StagingOneProcess/NS_Effect": "NiagaraSystem",
+      "/Game/Proof/StagingOneProcess/NS_Effect_Staging": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset",
+      "NS_Effect_Staging.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/StagingOneProcess/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/StagingOneProcess/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     },
+     "export_seconds": 34.3,
+     "export_without_crash": false
+    }
+   ],
+   "processes": [
+    {
+     "steps": [
+      "build",
+      "referencers"
+     ],
+     "seconds": 13.6,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {},
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 10.4,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "build"
+     ],
+     "seconds": 13.2,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "read"
+     ],
+     "seconds": 11.1,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "delete",
+      "rename"
+     ],
+     "seconds": 10.0,
+     "exit_code": 1,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {
+       "deleted": true
+      },
+      {
+       "renamed": false
+      }
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 10.9,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    }
+   ]
+  },
+  "StagingTwoProcesses": {
+   "description": "the same, with the delete and the rename in separate processes",
+   "passed": false,
+   "rounds": [
+    {
+     "version": 1,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/StagingTwoProcesses/BP_Effect": "Blueprint",
+      "/Game/Proof/StagingTwoProcesses/L_Effect": "World",
+      "/Game/Proof/StagingTwoProcesses/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/StagingTwoProcesses/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/StagingTwoProcesses/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     }
+    },
+    {
+     "version": 2,
+     "passed": false,
+     "checks": {
+      "content_is_the_new_version": false,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": false
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/StagingTwoProcesses/BP_Effect": "Blueprint",
+      "/Game/Proof/StagingTwoProcesses/L_Effect": "World",
+      "/Game/Proof/StagingTwoProcesses/NS_Effect": "NiagaraSystem",
+      "/Game/Proof/StagingTwoProcesses/NS_Effect_Staging": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset",
+      "NS_Effect_Staging.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/StagingTwoProcesses/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/StagingTwoProcesses/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     },
+     "export_seconds": 36.2,
+     "export_without_crash": false
+    }
+   ],
+   "processes": [
+    {
+     "steps": [
+      "build",
+      "referencers"
+     ],
+     "seconds": 10.4,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {},
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 9.6,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "build"
+     ],
+     "seconds": 9.9,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "read"
+     ],
+     "seconds": 8.6,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "delete"
+     ],
+     "seconds": 9.6,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {
+       "deleted": true
+      }
+     ]
+    },
+    {
+     "steps": [
+      "rename"
+     ],
+     "seconds": 8.1,
+     "exit_code": 1,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {
+       "renamed": false
+      }
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 9.5,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    }
+   ]
+  },
+  "StagingConsolidate": {
+   "description": "build under a staging name, then consolidate the old asset into it",
+   "passed": false,
+   "rounds": [
+    {
+     "version": 1,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/StagingConsolidate/BP_Effect": "Blueprint",
+      "/Game/Proof/StagingConsolidate/L_Effect": "World",
+      "/Game/Proof/StagingConsolidate/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/StagingConsolidate/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/StagingConsolidate/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     }
+    },
+    {
+     "version": 2,
+     "passed": false,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": false,
+      "blueprint_uses_the_asset": false,
+      "override_in_the_level_kept": true,
+      "no_leftovers": false
+     },
+     "compile": null,
+     "content": "d46586e7694e10ba",
+     "assets": {
+      "/Game/Proof/StagingConsolidate/BP_Effect": "Blueprint",
+      "/Game/Proof/StagingConsolidate/L_Effect": "World",
+      "/Game/Proof/StagingConsolidate/NS_Effect": "ObjectRedirector",
+      "/Game/Proof/StagingConsolidate/NS_Effect_Staging": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset",
+      "NS_Effect_Staging.uasset"
+     ],
+     "emitters": [
+      "Sparks",
+      "Smoke"
+     ],
+     "level_uses": [
+      "/Game/Proof/StagingConsolidate/NS_Effect_Staging.NS_Effect_Staging"
+     ],
+     "blueprint_uses": "/Game/Proof/StagingConsolidate/NS_Effect_Staging.NS_Effect_Staging",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      },
+      "Tint": {
+       "a": 1,
+       "b": 0.25,
+       "g": 0.5,
+       "r": 1
+      }
+     },
+     "export_seconds": 31.9,
+     "export_without_crash": true
+    },
+    {
+     "version": 3,
+     "passed": false,
+     "checks": {
+      "content_is_the_new_version": false,
+      "level_uses_the_asset": false,
+      "blueprint_uses_the_asset": false,
+      "override_in_the_level_kept": true,
+      "no_leftovers": false
+     },
+     "compile": null,
+     "content": "d46586e7694e10ba",
+     "assets": {
+      "/Game/Proof/StagingConsolidate/BP_Effect": "Blueprint",
+      "/Game/Proof/StagingConsolidate/L_Effect": "World",
+      "/Game/Proof/StagingConsolidate/NS_Effect": "ObjectRedirector",
+      "/Game/Proof/StagingConsolidate/NS_Effect_Staging": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset",
+      "NS_Effect_Staging.uasset"
+     ],
+     "emitters": [
+      "Sparks",
+      "Smoke"
+     ],
+     "level_uses": [
+      "/Game/Proof/StagingConsolidate/NS_Effect_Staging.NS_Effect_Staging"
+     ],
+     "blueprint_uses": "/Game/Proof/StagingConsolidate/NS_Effect_Staging.NS_Effect_Staging",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      },
+      "Tint": {
+       "a": 1,
+       "b": 0.25,
+       "g": 0.5,
+       "r": 1
+      }
+     },
+     "export_seconds": 22.8,
+     "export_without_crash": false
+    }
+   ],
+   "processes": [
+    {
+     "steps": [
+      "build",
+      "referencers"
+     ],
+     "seconds": 13.3,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {},
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 10.3,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "build"
+     ],
+     "seconds": 12.0,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "read"
+     ],
+     "seconds": 10.7,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "consolidate"
+     ],
+     "seconds": 9.2,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {
+       "consolidated": true
+      }
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 8.2,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "build"
+     ],
+     "seconds": 7.7,
+     "exit_code": 3,
+     "crashed": true,
+     "error": null,
+     "answers": []
+    },
+    {
+     "steps": [
+      "read"
+     ],
+     "seconds": 7.6,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "consolidate"
+     ],
+     "seconds": 7.5,
+     "exit_code": 1,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {
+       "consolidated": false
+      }
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 8.2,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    }
+   ]
+  },
+  "DeleteThenBuild": {
+   "description": "one process deletes the old asset, the next one builds at the final path",
+   "passed": false,
+   "rounds": [
+    {
+     "version": 1,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/DeleteThenBuild/BP_Effect": "Blueprint",
+      "/Game/Proof/DeleteThenBuild/L_Effect": "World",
+      "/Game/Proof/DeleteThenBuild/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/DeleteThenBuild/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/DeleteThenBuild/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     }
+    },
+    {
+     "version": 2,
+     "passed": false,
+     "checks": {
+      "content_is_the_new_version": false,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/DeleteThenBuild/BP_Effect": "Blueprint",
+      "/Game/Proof/DeleteThenBuild/L_Effect": "World",
+      "/Game/Proof/DeleteThenBuild/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/DeleteThenBuild/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/DeleteThenBuild/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     },
+     "export_seconds": 17.8,
+     "export_without_crash": false
+    }
+   ],
+   "processes": [
+    {
+     "steps": [
+      "build",
+      "referencers"
+     ],
+     "seconds": 9.8,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {},
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 7.9,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "delete"
+     ],
+     "seconds": 8.6,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {
+       "deleted": true
+      }
+     ]
+    },
+    {
+     "steps": [
+      "build"
+     ],
+     "seconds": 9.2,
+     "exit_code": 3,
+     "crashed": true,
+     "error": null,
+     "answers": []
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 8.1,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    }
+   ]
+  },
+  "FileAsideThenBuild": {
+   "description": "the old .uasset is moved out of the project before Unreal starts, then one process builds at the final path",
+   "passed": true,
+   "rounds": [
+    {
+     "version": 1,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/FileAsideThenBuild/BP_Effect": "Blueprint",
+      "/Game/Proof/FileAsideThenBuild/L_Effect": "World",
+      "/Game/Proof/FileAsideThenBuild/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/FileAsideThenBuild/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/FileAsideThenBuild/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     }
+    },
+    {
+     "version": 2,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": null,
+     "content": "d46586e7694e10ba",
+     "assets": {
+      "/Game/Proof/FileAsideThenBuild/BP_Effect": "Blueprint",
+      "/Game/Proof/FileAsideThenBuild/L_Effect": "World",
+      "/Game/Proof/FileAsideThenBuild/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks",
+      "Smoke"
+     ],
+     "level_uses": [
+      "/Game/Proof/FileAsideThenBuild/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/FileAsideThenBuild/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      },
+      "Tint": {
+       "a": 1,
+       "b": 0.25,
+       "g": 0.5,
+       "r": 1
+      }
+     },
+     "export_seconds": 11.4,
+     "export_without_crash": true
+    },
+    {
+     "version": 3,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "ab92915b59481b42",
+     "assets": {
+      "/Game/Proof/FileAsideThenBuild/BP_Effect": "Blueprint",
+      "/Game/Proof/FileAsideThenBuild/L_Effect": "World",
+      "/Game/Proof/FileAsideThenBuild/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Embers"
+     ],
+     "level_uses": [
+      "/Game/Proof/FileAsideThenBuild/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/FileAsideThenBuild/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     },
+     "export_seconds": 10.7,
+     "export_without_crash": true
+    }
+   ],
+   "processes": [
+    {
+     "steps": [
+      "build",
+      "referencers"
+     ],
+     "seconds": 8.9,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {},
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 8.3,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "build"
+     ],
+     "seconds": 11.4,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 8.5,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "build"
+     ],
+     "seconds": 10.7,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 10.1,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    }
+   ]
+  },
+  "BuildOver": {
+   "description": "one process builds at the final path, without deleting or loading the old asset",
+   "passed": false,
+   "rounds": [
+    {
+     "version": 1,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/BuildOver/BP_Effect": "Blueprint",
+      "/Game/Proof/BuildOver/L_Effect": "World",
+      "/Game/Proof/BuildOver/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/BuildOver/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/BuildOver/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     }
+    },
+    {
+     "version": 2,
+     "passed": false,
+     "checks": {
+      "content_is_the_new_version": false,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/BuildOver/BP_Effect": "Blueprint",
+      "/Game/Proof/BuildOver/L_Effect": "World",
+      "/Game/Proof/BuildOver/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/BuildOver/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/BuildOver/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     },
+     "export_seconds": 10.8,
+     "export_without_crash": false
+    }
+   ],
+   "processes": [
+    {
+     "steps": [
+      "build",
+      "referencers"
+     ],
+     "seconds": 11.2,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {},
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 10.2,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "build"
+     ],
+     "seconds": 10.8,
+     "exit_code": 3,
+     "crashed": true,
+     "error": null,
+     "answers": []
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 38.5,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    }
+   ]
+  },
+  "InPlace": {
+   "description": "one process loads the asset, removes its emitters and user variables, and fills it again",
+   "passed": true,
+   "rounds": [
+    {
+     "version": 1,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "2bd468365240592c",
+     "assets": {
+      "/Game/Proof/InPlace/BP_Effect": "Blueprint",
+      "/Game/Proof/InPlace/L_Effect": "World",
+      "/Game/Proof/InPlace/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks"
+     ],
+     "level_uses": [
+      "/Game/Proof/InPlace/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/InPlace/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     }
+    },
+    {
+     "version": 2,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": null,
+     "content": "d46586e7694e10ba",
+     "assets": {
+      "/Game/Proof/InPlace/BP_Effect": "Blueprint",
+      "/Game/Proof/InPlace/L_Effect": "World",
+      "/Game/Proof/InPlace/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Sparks",
+      "Smoke"
+     ],
+     "level_uses": [
+      "/Game/Proof/InPlace/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/InPlace/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      },
+      "Tint": {
+       "a": 1,
+       "b": 0.25,
+       "g": 0.5,
+       "r": 1
+      }
+     },
+     "export_seconds": 13.5,
+     "export_without_crash": true
+    },
+    {
+     "version": 3,
+     "passed": true,
+     "checks": {
+      "content_is_the_new_version": true,
+      "level_uses_the_asset": true,
+      "blueprint_uses_the_asset": true,
+      "override_in_the_level_kept": true,
+      "no_leftovers": true
+     },
+     "compile": {
+      "status": "UpToDate",
+      "errors": false
+     },
+     "content": "ab92915b59481b42",
+     "assets": {
+      "/Game/Proof/InPlace/BP_Effect": "Blueprint",
+      "/Game/Proof/InPlace/L_Effect": "World",
+      "/Game/Proof/InPlace/NS_Effect": "NiagaraSystem"
+     },
+     "files": [
+      "BP_Effect.uasset",
+      "L_Effect.umap",
+      "NS_Effect.uasset"
+     ],
+     "emitters": [
+      "Embers"
+     ],
+     "level_uses": [
+      "/Game/Proof/InPlace/NS_Effect.NS_Effect"
+     ],
+     "blueprint_uses": "/Game/Proof/InPlace/NS_Effect.NS_Effect",
+     "variables_seen_by_the_level": {
+      "Intensity": {
+       "value": 9
+      }
+     },
+     "export_seconds": 13.5,
+     "export_without_crash": true
+    }
+   ],
+   "processes": [
+    {
+     "steps": [
+      "build",
+      "referencers"
+     ],
+     "seconds": 8.8,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {},
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 11.7,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "edit_in_place"
+     ],
+     "seconds": 13.5,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 12.9,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "edit_in_place"
+     ],
+     "seconds": 13.5,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    },
+    {
+     "steps": [
+      "verify"
+     ],
+     "seconds": 16.0,
+     "exit_code": 0,
+     "crashed": false,
+     "error": null,
+     "answers": [
+      {}
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,57 +1,64 @@
-// uzvfx: command dispatch. No command opens a window.
+// uzvfx: the command line of the operation registry. No operation opens a window.
 // Exit status: 0 passed, 1 invalid input, 2 a check failed.
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include "core/json.h"
-#include "selftest/selftest.h"
+#include "core/files.h"
+#include "registry/registry.h"
 
 #include <windows.h>
 #include <shellapi.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <exception>
-#include <filesystem>
 #include <string>
 #include <vector>
 
 namespace {
 
+using uzvfx::InputError;
+using uzvfx::Operation;
+using uzvfx::Parameter;
+
 constexpr int kPassed = 0, kInvalidInput = 1, kFailed = 2;
 
-constexpr char kUsage[] =
-    "uzvfx <command>\n"
-    "\n"
-    "  selftest [--out <folder>] [--validate] [--no-cache]\n"
-    "      Checks the GPU device, shaders, blend modes, drawing and read-back. Prints a JSON report.\n"
-    "      --out       also writes the frames of the test scene and the log there\n"
-    "      --validate  with the D3D12 debug layer; any message fails the test\n"
-    "      --no-cache  compiles every shader again\n"
-    "\n"
-    "Exit status: 0 passed, 1 invalid input, 2 a check failed.\n";
-
-int InvalidInput(const std::string& reason) {
-    std::fprintf(stderr, "uzvfx: %s\n\n%s", reason.c_str(), kUsage);
-    return kInvalidInput;
-}
-
-std::string Utf8(const std::wstring& text) {
-    const std::u8string utf8 = std::filesystem::path(text).u8string();
-    return {utf8.begin(), utf8.end()};
-}
-
-int Selftest(const std::vector<std::wstring>& arguments) {
-    uzvfx::selftest::Options options;
-    for (size_t i = 0; i < arguments.size(); ++i) {
-        if (arguments[i] == L"--out" && i + 1 < arguments.size()) options.out = arguments[++i];
-        else if (arguments[i] == L"--validate") options.validate = true;
-        else if (arguments[i] == L"--no-cache") options.cache = false;
-        else return InvalidInput("selftest: unexpected '" + Utf8(arguments[i]) + "'");
+std::string Usage(const Operation& operation) {
+    std::string line = "  uzvfx " + operation.name, details;
+    for (const Parameter& parameter : operation.parameters) {
+        std::string form = parameter.kind == Parameter::Kind::Input ? "<" + parameter.name + ">" : "--" + parameter.name;
+        if (parameter.kind == Parameter::Kind::Path) form += " <path>";
+        line += parameter.required ? " " + form : " [" + form + "]";
+        form.resize(std::max<size_t>(form.size() + 1, 18), ' ');
+        details += "      " + form + parameter.help + "\n";
     }
-    const uzvfx::json::Value report = uzvfx::selftest::Run(options);
-    std::printf("%s\n", uzvfx::json::WriteCanonical(report).c_str());
-    const auto& root = std::get<uzvfx::json::Object>(report.data);
-    return std::get<bool>(root.at("passed").data) ? kPassed : kFailed;
+    return line + "\n    " + operation.summary + "\n" + details;
+}
+
+std::string Usage() {
+    std::string text = "uzvfx <operation> ...\n\n";
+    for (const Operation& operation : uzvfx::Operations()) text += Usage(operation) + "\n";
+    return text + "Every operation prints a JSON report. Exit status: 0 passed, 1 invalid input, 2 a check failed.\n";
+}
+
+uzvfx::Arguments Read(const Operation& operation, const std::vector<std::string>& given) {
+    uzvfx::json::Object values;
+    for (size_t i = 0; i < given.size(); ++i) {
+        const bool named = given[i].starts_with("--");
+        const auto parameter = std::find_if(operation.parameters.begin(), operation.parameters.end(), [&](const Parameter& p) {
+            return named ? p.kind != Parameter::Kind::Input && given[i] == "--" + p.name : p.kind == Parameter::Kind::Input && !values.contains(p.name);
+        });
+        if (parameter == operation.parameters.end()) throw InputError("unexpected '" + given[i] + "'");
+        if (values.contains(parameter->name)) throw InputError("'" + given[i] + "' is given twice");
+        if (parameter->kind == Parameter::Kind::Flag) values[parameter->name] = true;
+        else if (!named) values[parameter->name] = given[i];
+        else if (i + 1 < given.size()) values[parameter->name] = given[++i];
+        else throw InputError("'" + given[i] + "' needs a path");
+    }
+    for (const Parameter& parameter : operation.parameters) {
+        if (parameter.required && !values.contains(parameter.name)) throw InputError("'" + parameter.name + "' is missing");
+    }
+    return uzvfx::Arguments(std::move(values));
 }
 
 }  // namespace
@@ -59,19 +66,32 @@ int Selftest(const std::vector<std::wstring>& arguments) {
 int main() {
     int count = 0;
     wchar_t** raw = CommandLineToArgvW(GetCommandLineW(), &count);
-    const std::vector<std::wstring> arguments(raw, raw + count);
+    std::vector<std::string> given;
+    for (int i = 1; i < count; ++i) {
+        const std::u8string text = std::filesystem::path(raw[i]).u8string();
+        given.emplace_back(text.begin(), text.end());
+    }
     LocalFree(raw);
+
+    if (!given.empty() && (given[0] == "--help" || given[0] == "-h")) {
+        std::fputs(Usage().c_str(), stdout);
+        return kPassed;
+    }
+    const auto& operations = uzvfx::Operations();
+    const auto operation = std::find_if(operations.begin(), operations.end(), [&](const Operation& o) { return !given.empty() && o.name == given[0]; });
+    if (operation == operations.end()) {
+        std::fprintf(stderr, "uzvfx: %s\n\n%s", given.empty() ? "an operation is needed" : ("unknown operation '" + given[0] + "'").c_str(), Usage().c_str());
+        return kInvalidInput;
+    }
     try {
-        if (arguments.size() < 2) return InvalidInput("a command is needed");
-        const std::wstring& command = arguments[1];
-        if (command == L"--help" || command == L"-h") {
-            std::fputs(kUsage, stdout);
-            return kPassed;
-        }
-        if (command == L"selftest") return Selftest({arguments.begin() + 2, arguments.end()});
-        return InvalidInput("unknown command '" + Utf8(command) + "'");
+        const uzvfx::Outcome outcome = uzvfx::Run(*operation, Read(*operation, {given.begin() + 1, given.end()}));
+        std::fputs(uzvfx::json::WriteReadable(outcome.report).c_str(), stdout);
+        return outcome.passed ? kPassed : kFailed;
+    } catch (const InputError& error) {
+        std::fprintf(stderr, "uzvfx %s: %s\n\n%s", operation->name.c_str(), error.what(), Usage(*operation).c_str());
+        return kInvalidInput;
     } catch (const std::exception& error) {
-        std::fprintf(stderr, "uzvfx: %s\n", error.what());
+        std::fprintf(stderr, "uzvfx %s: %s\n", operation->name.c_str(), error.what());
         return kFailed;
     }
 }
