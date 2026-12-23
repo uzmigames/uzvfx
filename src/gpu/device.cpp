@@ -3,6 +3,7 @@
 #include "gpu/device.h"
 
 #include "gpu/commands.h"
+#include "log.h"
 #include "rhi_backend.h"
 
 #include <windows.h>
@@ -142,6 +143,7 @@ void Device::Submit(const std::function<void(Commands&)>& record) {
     Commands commands(*this, *m_list);
     record(commands);
     m_list->End();
+    uz::LogFlushAll();  // a driver may take the process down
     m_list->Execute();
     m_fence->Signal(++m_submitted);
     const uz::FenceWaitResult wait = m_fence->WaitCPU(m_submitted, std::chrono::steady_clock::now() + m_timeout);

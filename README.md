@@ -64,7 +64,7 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **2** — The quality | Open | A creature attack and a projectile spell, accepted in the engine |
 | **3** — The scale | Open | Recipe library, MCP server, cost measured in the game |
 
-**Active work:** the Niagara adapter (`phase1c_niagara-build-adapter`). Next: the Unreal materials. The render base has one decision open. Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
+**Active work:** the Niagara adapter (`phase1c_niagara-build-adapter`). Next: the Unreal materials. Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
 
 ## Capabilities
 
@@ -253,7 +253,7 @@ Vendored in [`thirdparty/`](thirdparty/) from one commit of UzPainter, with a ha
 
 | Package | Version | Licence |
 |---------|---------|---------|
-| UzEngine render core | commit `380c142e`, with UzPainter's 13 changes | Apache-2.0 |
+| UzEngine render core | commit `380c142e`, with UzPainter's 13 changes and [2 of our own](thirdparty/MODIFICATIONS.md) | Apache-2.0 |
 | DirectX 12 Agility SDK | 1.619.2 | Microsoft; headers MIT |
 | DirectX Shader Compiler | 1.9.2602 | NCSA, MIT, Microsoft |
 | DirectX-Headers | 1.619.1 | MIT |

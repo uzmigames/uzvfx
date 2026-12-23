@@ -1,4 +1,5 @@
 // Modified by UzmiGames for UzPainter — see thirdparty/uzengine-render-core/MODIFICATIONS.md UZP-MOD-010. Original: UzEngine runtime/engine/logging/log.cpp at 380c142e481d56fe16b045f63315b42359e86a7d. Licensed under the Apache License, Version 2.0.
+// Modified by UzmiGames for UzVFX — see thirdparty/MODIFICATIONS.md UZV-MOD-002. Original: UzEngine runtime/engine/logging/log.cpp at 380c142e481d56fe16b045f63315b42359e86a7d. Licensed under the Apache License, Version 2.0.
 
 /// UzEngine Logging System Implementation
 ///
@@ -214,7 +215,9 @@ void LogRemoveSink(spdlog::sink_ptr sink) {
 /// Flushes all active loggers immediately.
 void LogFlushAll() {
     if (!g_initialized) return;
-    spdlog::apply_all([](std::shared_ptr<spdlog::logger> l) { l->flush(); });
+    // UZV-MOD-002: the category loggers are not in the registry of spdlog, which `apply_all` walks.
+    std::lock_guard<std::mutex> lock(g_loggerMutex);
+    for (auto& [name, logger] : g_loggers) logger->flush();
 }
 
 /// Returns the resolved path of the current log file.

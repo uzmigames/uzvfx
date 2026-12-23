@@ -13,6 +13,9 @@
 #include "render/assets.h"
 #include "render/snapshot.h"
 
+#include "log.h"
+#include "mat4.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -139,6 +142,23 @@ void TestLayers() {
         ++layers;
     }
     CHECK(layers == 10);
+}
+
+/// The changes of UzVFX to the vendored core (thirdparty/MODIFICATIONS.md).
+void TestCore(const fs::path& folder) {
+    const uz::Mat4 projection = uz::Mat4::Perspective(1, 1, 10, 1000);
+    // Row vectors: z and w of a point on the axis, at both ends of the view.
+    for (const auto& [z, depth] : {std::pair{10.0f, 1.0f}, std::pair{1000.0f, 0.0f}}) {
+        const float w = z * projection.m._34 + projection.m._44;
+        CHECK(w == z && std::fabs((z * projection.m._33 + projection.m._43) / w - depth) < 1e-5f);
+    }
+
+    const fs::path file = folder / "flush.log";
+    fs::remove(file);
+    CoreLog log(file);
+    UZ_LOG(RHI, Info, "written before the program ends");
+    uz::LogFlushAll();
+    CHECK(ReadFile(file, 1 << 20).find("written before the program ends") != std::string::npos);
 }
 
 void TestBlendModes() {
@@ -499,6 +519,7 @@ int main(int count, char** arguments) {
     TestCurlNoise();
     TestBirths();
     TestSnapshot();
+    TestCore(folder);
     {
         CoreLog log(folder / "native_tests.log");
         TestLayers();

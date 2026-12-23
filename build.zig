@@ -63,12 +63,14 @@ const core_includes = [_][]const u8{
     core_root ++ "/engine/math",    core_root ++ "/engine/profiling", core_root ++ "/engine/rhi",
     core_root ++ "/engine/shader",  core_root ++ "/engine/paths",     core_root ++ "/platform/windows",
     core_root ++ "/engine/rhi/dx12", core_root ++ "/engine/rhi/vulkan",
-    "thirdparty/spdlog/include",    "thirdparty/tracy/public",        "thirdparty/directxmath/Inc",
+    "thirdparty/spdlog/include",    "thirdparty/tracy/public",
     "thirdparty/spirv-reflect",     "thirdparty/spirv-reflect/include", "thirdparty/vulkan-headers/include",
     "thirdparty/volk",              "thirdparty/vma/include",         "thirdparty/d3d12ma/include",
     "thirdparty/d3d12ma/src",       "thirdparty/directx-headers/include", "thirdparty/directx-headers/include/directx",
     "thirdparty/agility/build/native/include", "thirdparty/dxc/inc",  "thirdparty/zlib",
 };
+/// Always with -I: Zig looks into MinGW before the -isystem folders, and MinGW has a smaller directxmath.h.
+const math_include = "thirdparty/directxmath/Inc";
 const system_libraries = [_][]const u8{
     "d3d12", "dxgi", "dxguid", "dbghelp", "winmm", "xinput1_4", "shcore", "ole32", "shell32", "user32", "gdi32",
 };
@@ -120,6 +122,7 @@ pub fn build(b: *std.Build) void {
     // The core is a static library: with its sources compiled straight into the executable, the process
     // aborts while the DX12 device is created (docs/analysis/uzvfx-foundation/12-render-base.md, F-038).
     const core_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
+    core_module.addIncludePath(b.path(math_include));
     for (core_includes) |dir| core_module.addIncludePath(b.path(dir));
     core_module.addCSourceFiles(.{ .root = b.path(core_root), .files = &core_sources, .flags = &core_flags });
     core_module.addCSourceFiles(.{
@@ -182,6 +185,7 @@ fn addIncludes(b: *std.Build, module: *std.Build.Module) void {
     module.addIncludePath(b.path("src"));
     for (core_includes) |dir| module.addSystemIncludePath(b.path(dir));
 }
+    module.addIncludePath(b.path(math_include));
 
 fn addProgram(
     b: *std.Build,

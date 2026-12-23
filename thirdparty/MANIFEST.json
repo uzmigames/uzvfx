@@ -424,7 +424,20 @@
     "platform/windows/stack_walker.cpp": "fcaacb161ccc06552babf771b2b5a91de1efdbf7012917d41905db746fdf5c99",
     "platform/windows/stack_walker.h": "caa1b670f9fb4e2e65705ad5b7e3d2c915939819cb4bef94e51dbc2d7db26999"
    },
-   "modified": {},
+   "modified": {
+    "engine/logging/log.cpp": {
+     "ids": [
+      "UZV-MOD-002"
+     ],
+     "sha256": "c3884e49ef95f691d03059d7b23910f07c8eebd2b566b457b790a61cc7f973b1"
+    },
+    "engine/math/mat4.cpp": {
+     "ids": [
+      "UZV-MOD-001"
+     ],
+     "sha256": "b4ba585ed2c5c427f4b5505456091f86a459daa8d3a68eb6de687d604a2f9951"
+    }
+   },
    "source": "UzPainter thirdparty/uzengine-render-core"
   },
   "vma": {

@@ -18,7 +18,8 @@ platform files).
 
   Source: UzEngine commit 380c142e481d56fe16b045f63315b42359e86a7d, as changed
   by UzPainter (UZP-MOD-001 to UZP-MOD-013, described in
-  thirdparty/uzengine-render-core/MODIFICATIONS.md), copied from UzPainter
+  thirdparty/uzengine-render-core/MODIFICATIONS.md) and by UzVFX
+  (UZV-MOD-001 and UZV-MOD-002, thirdparty/MODIFICATIONS.md), copied from UzPainter
   commit 0e6e74a7f34a1543d74d69a5720b76d3f37f3da1.
 
 src/core/ (JSON, SHA-256, XXH64) and parts of src/gpu/ are adapted from the same

@@ -1,3 +1,5 @@
+// Modified by UzmiGames for UzVFX — see thirdparty/MODIFICATIONS.md UZV-MOD-001. Original: UzEngine runtime/engine/math/mat4.cpp at 380c142e481d56fe16b045f63315b42359e86a7d. Licensed under the Apache License, Version 2.0.
+
 /// Mat4 implementation — SIMD-accelerated via DirectXMath.
 
 #include "mat4.h"
@@ -61,6 +63,7 @@ Mat4 Mat4::Perspective(float fov, float aspect, float near_plane, float far_plan
     result.m._33 = -near_plane / range;                // Reversed-Z: maps near→1, far→0
     result.m._43 = (near_plane * far_plane) / range;   // Reversed-Z: positive offset
     result.m._34 = 1.0f;                               // Perspective divide (w = z)
+    result.m._44 = 0.0f;                               // UZV-MOD-001: a new Mat4 is the identity; clip w must not include +1.
     return result;
 }
 

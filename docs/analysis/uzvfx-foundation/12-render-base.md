@@ -54,9 +54,9 @@ Evidence: [evidence/render-core-spike.json](evidence/render-core-spike.json) and
 | Vulkan at first | not needed for Niagara on Windows; the core keeps it available |
 
 - **Known differences between the copies:** UzEngine's `main` changed 16 files of the same folders after UzPainter's copy was taken. One matters here: a projection
-  fix in `engine\math\mat4.cpp` ("clip w must not include +1"), which UzPainter's copy lacks. UzVFX brings it in as its first logged change.
+  fix in `engine\math\mat4.cpp` ("clip w must not include +1"), which UzPainter's copy lacks. UzVFX has it as its first logged change (`UZV-MOD-001`).
 - **Log defect in the core:** `LogFlushAll` flushes the loggers registered in spdlog, but the core never registers its own (`engine\logging\log.cpp`), so it writes
-  nothing. In the spike the log stayed empty before a crash. UzPainter calls the same function.
+  nothing. In the spike the log stayed empty before a crash. UzPainter calls the same function. Corrected here (`UZV-MOD-002`), and called before every piece of GPU work.
 - **Link trap:** the core must be linked as a static library, as UzPainter does. With its sources compiled straight into the executable, the process aborts while the device
   is created. The cause was not identified.
 - **Confidence:** high.
