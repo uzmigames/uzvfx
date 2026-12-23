@@ -1,0 +1,2 @@
+# Vendored code keeps its bytes on every machine, so that thirdparty/MANIFEST.json holds.
+/thirdparty/** -text

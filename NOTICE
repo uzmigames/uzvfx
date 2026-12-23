@@ -1,0 +1,56 @@
+UzVFX
+Copyright 2026 UzmiGames
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+------------------------------------------------------------------------------
+UzEngine render core, through UzPainter (vendored copy)
+------------------------------------------------------------------------------
+
+This product includes software copied from UzEngine, in
+thirdparty/uzengine-render-core/ (RHI with DX12 and Vulkan backends, shader
+compiler and cache, math, logging, assertions, profiling, paths and Windows
+platform files).
+
+  Copyright 2026 Uzmi Games
+  Licensed under the Apache License, Version 2.0
+  (thirdparty/uzengine-render-core/LICENSE).
+
+  Source: UzEngine commit 380c142e481d56fe16b045f63315b42359e86a7d, as changed
+  by UzPainter (UZP-MOD-001 to UZP-MOD-013, described in
+  thirdparty/uzengine-render-core/MODIFICATIONS.md), copied from UzPainter
+  commit 0e6e74a7f34a1543d74d69a5720b76d3f37f3da1.
+
+src/core/ (JSON, XXH64) and parts of src/gpu/ are adapted from the same
+UzPainter commit, Apache License, Version 2.0; each file names its origin.
+
+------------------------------------------------------------------------------
+Third-party libraries (vendored copies)
+------------------------------------------------------------------------------
+
+Every folder keeps its licence text and an ORIGIN.md with the release, the
+commit and the files taken. thirdparty/MANIFEST.json has the hash of each file.
+
+  agility           Microsoft DirectX 12 Agility SDK 1.619.2. Microsoft
+                    Software License Terms for the DLLs, MIT for the headers.
+  d3d12ma           D3D12 Memory Allocator 3.1.0. Copyright (c) 2019-2026
+                    Advanced Micro Devices, Inc. MIT; see also NOTICES.txt.
+  directx-headers   DirectX-Headers 1.619.1. Copyright (c) Microsoft
+                    Corporation. MIT.
+  directxmath       DirectXMath apr2025. Copyright (c) Microsoft Corporation.
+                    MIT.
+  dxc               DirectX Shader Compiler 1.9.2602. University of
+                    Illinois/NCSA licence, with parts under MIT and under the
+                    Microsoft Software License Terms.
+  spdlog            spdlog 1.17.0. Copyright (c) 2016 - present, Gabi Melman
+                    and spdlog contributors. MIT. Bundles {fmt}, MIT.
+  spirv-reflect     SPIRV-Reflect vulkan-sdk-1.4.309.0. Apache-2.0.
+  stb               stb_image_write 1.16. Copyright (c) 2017 Sean Barrett. MIT.
+  tracy             Tracy 0.13.1. Copyright (c) 2017-2025, Bartosz Taudul.
+                    BSD-3-Clause.
+  vma               Vulkan Memory Allocator 3.2.1. Copyright (c) 2017-2025
+                    Advanced Micro Devices, Inc. MIT.
+  volk              volk vulkan-sdk-1.4.304.1. Copyright (c) 2018-2024 Arseny
+                    Kapoulkine. MIT.
+  vulkan-headers    Vulkan-Headers 1.4.342. Copyright 2015-2023 The Khronos
+                    Group Inc. Apache-2.0.
