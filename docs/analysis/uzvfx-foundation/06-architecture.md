@@ -60,6 +60,9 @@ sequence of layers, and which of their numbers belong to the particle. Everythin
 - Values that change per particle use the four dynamic parameters of Niagara, number after number in the order of the layers; 16 at most. The exporter compares what the
   material reads with what the emitter sets, because Niagara drops a missing one silently (F-018).
 - A decal is a box that reads the depth of the scene, because Niagara's own decals take almost nothing from their particle.
+- What is lit and can be seen through gets the light at each pixel ("Surface ForwardShading"). Unreal's cheaper modes keep the light in a grid with blocks of about 75 cm at the distance of our
+  cameras, and 93% of the light of a small fire was lost in them. Smoke, which is a lit sprite or ribbon, has the shading model `Subsurface` and the normals of a ball or a tube; our
+  renderer has the formula of that model. This costs more for each painted pixel, so lit smoke belongs in few, large sprites, and may be switched off in the low tier.
 
 The first plan had five masters with a switch for each layer. Why it changed, and all measurements: `design.md` of the task `phase1d_niagara-material-library`.
 
@@ -107,7 +110,8 @@ match; coverage, brightness and bounds over time do, within a tolerance measured
 | `generate` | noise, masks, ramps and flow maps |
 | `check --target` | capability report, without opening the engine |
 | `export --target niagara` | assets in the Unreal project and a report |
-| `review --target niagara` | sheet of the final look in Unreal |
+| `review` | the preview, and a verdict on the movement |
+| `review --target niagara` | also the exported effect in Unreal, in the same scene: pictures, and a comparison with ours |
 | `publish` | copy to the folder of the catalogue |
 
 Exit codes follow the Toolbox: 0 passed, 2 a check failed, 1 invalid input. Each operation writes a JSON report. No operation opens a window.

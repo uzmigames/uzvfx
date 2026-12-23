@@ -12,10 +12,12 @@
 #include "gpu/commands.h"
 #include "gpu/core_log.h"
 #include "gpu/shaders.h"
+#include "niagara/review.h"
 #include "package/package.h"
 #include "package/schema.h"
 #include "package/validate.h"
 #include "render/assets.h"
+#include "render/preview.h"
 #include "render/renderer.h"
 #include "render/snapshot.h"
 
@@ -165,6 +167,31 @@ void TestCore(const fs::path& folder) {
     UZ_LOG(RHI, Info, "written before the program ends");
     uz::LogFlushAll();
     CHECK(ReadFile(file, 1 << 20).find("written before the program ends") != std::string::npos);
+    UZ_LOG(RHI, Warning, "only a warning");
+    CHECK(log.Errors().empty());
+    UZ_LOG(RHI, Error, "the heap is full");
+    CHECK(log.Errors() == std::vector<std::string>{"the heap is full"} && log.Warnings().size() == 2);
+}
+
+/// The frames that `uzvfx review` compares with an engine, on the brazier, and the verdict that comes after them.
+void TestLightOfThePreview(const fs::path& folder) {
+    const package::Package package = package::Read("tests/fixtures/brazier");
+    std::vector<std::pair<uint32_t, size_t>> order;
+    std::vector<uint64_t> looks;
+    render::PreviewOptions options{.log = folder / "light.log", .judge = true, .validate = true};
+    options.light = [&](uint32_t chance, size_t frame, const std::vector<std::byte>& light) {
+        order.emplace_back(chance, frame);
+        looks.push_back(Xxh64(light));
+        CHECK(light.size() == size_t{render::kSheetCell * 2} * (render::kSheetCell * 2) * 8);
+    };
+    package::Files files;
+    const Outcome outcome = render::Preview(package, package::Validate(package.files), options, files);
+    if (!outcome.passed) std::fprintf(stderr, "%s\n", json::WriteCanonical(outcome.report.at("errors")).c_str());
+    CHECK(outcome.passed);
+    CHECK(order.size() == 1 + 16 * (1 + render::kChances));
+    CHECK(order[0] == std::pair(0u, size_t{0}) && order[1] == std::pair(0u, size_t{1}) && order[17] == std::pair(1u, size_t{1}) && order.back() == std::pair(render::kChances, size_t{16}));
+    // Everywhere another picture: in time, and with other random numbers.
+    CHECK(std::set<uint64_t>(looks.begin(), looks.end()).size() == looks.size());
 }
 
 void TestBlendModes() {
@@ -432,6 +459,28 @@ Buffer& FillTarget(Device& device) {
     return device.CreateBuffer("target", 256, 4, BufferUsage::StructuredBuffer | BufferUsage::UnorderedAccess);
 }
 
+void TestDifferences() {
+    using niagara::Seen;
+    const std::vector<double> times{0, 0.5, 1, 1.5};
+    const std::vector<Seen> sure{{0, 0}, {0.1, 0.02}, {0.2, 0.04}, {0.05, -0.002}};
+    const auto found = [&](const std::vector<std::vector<Seen>>& ours, std::vector<Seen> unreal) { return niagara::Differences(ours, unreal, times); };
+    CHECK(found({sure}, sure).empty());
+    CHECK(found({sure}, {{0.01, 0.001}, {0.11, 0.018}, {0.19, 0.042}, {0.04, -0.004}}).empty());
+    // One frame, and the worst is named.
+    auto wrong = found({sure}, {{0, 0}, {0.1, 0.02}, {0.15, 0.04}, {0.02, -0.002}});
+    CHECK(wrong.size() == 1 && wrong[0] == "share of the picture that the effect changes: 2 of 4 frames are not ours; at 1.00 s it is 0.1500 in Unreal, and 0.2000 to 0.2000 in our pictures");
+    CHECK(found({sure}, {{0, 0}, {0, 0}, {0, 0}, {0, 0}}).size() == 2);
+    wrong = found({sure}, {{0, 0}, {0.1, 0.01}, {0.2, 0.02}, {0.05, -0.001}});
+    CHECK(wrong.size() == 1 && wrong[0].starts_with("light that the effect adds: 2 of 4"));
+    // Where chance alone makes ours differ, Unreal may too; elsewhere it may not.
+    const std::vector<std::vector<Seen>> chances{sure, {{0, 0}, {0.1, 0.02}, {0.14, 0.03}, {0.05, -0.002}}};
+    CHECK(found(chances, {{0, 0}, {0.1, 0.02}, {0.1, 0.05}, {0.05, -0.002}}).empty());
+    CHECK(found(chances, {{0, 0}, {0.04, 0.02}, {0.2, 0.04}, {0.05, -0.002}}).size() == 1);
+    // Smoke as grey as what is behind it adds almost no light: 8% of almost nothing would be too strict.
+    const std::vector<Seen> grey{{0.1, 0.0002}, {0.2, -0.0001}, {0.2, 0}, {0.1, 0}};
+    CHECK(found({grey}, {{0.1, 0.0005}, {0.2, 0.0002}, {0.2, -0.0003}, {0.1, 0}}).empty());
+}
+
 void TestShaders(Device& device, const fs::path& folder) {
     const fs::path cache = folder / "cache";
     fs::remove_all(cache);
@@ -541,7 +590,7 @@ int Picture(const fs::path& input, int steps, const fs::path& camera, const fs::
     render::SceneRenderer renderer(device, shaders, effect, package.files, pictures, meshes, recorder);
     std::vector<std::byte> light;
     const render::Shot shot{0, view, {0, 0, width, height}};
-    renderer.Draw(width, height, {&shot, 1}, &light);
+    renderer.Draw(width, height, {&shot, 1}, [&](size_t, const std::vector<std::byte>& drawn) { light = drawn; });
     WriteFile(out, {reinterpret_cast<const char*>(light.data()), light.size()});
     json::Object random;
     for (const render::Draw& draw : recorder.snapshots[0].draws) random[effect.emitters[draw.emitter].id] = double{recorder.particles[draw.firstParticle].random};
@@ -602,7 +651,9 @@ int main(int count, char** arguments) {
     TestCurlNoise();
     TestBirths();
     TestSnapshot();
+    TestDifferences();
     TestCore(folder);
+    TestLightOfThePreview(folder);
     {
         CoreLog log(folder / "native_tests.log");
         TestLayers();

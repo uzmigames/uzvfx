@@ -54,6 +54,8 @@ Camera CloseCamera(Vec3 boundsMin, Vec3 boundsMax, float aspect) {
 
 Camera GameCamera(float aspect) { return Toward({0, 0, 90}, kGameDistance, aspect); }
 
+Vec3 FigurePlace(Vec3 boundsMin) { return {boundsMin.x - 45, 0, 0}; }
+
 void Box::Add(Vec3 center, Vec3 reach) {
     const Vec3 low = center - reach, high = center + reach;
     min = {std::min(min.x, low.x), std::min(min.y, low.y), std::min(min.z, low.z)};
@@ -154,7 +156,7 @@ void Recorder::Take(const Simulation& simulation) {
             for (const Particle* particle : order) {
                 const float age = particle->Age();
                 // A ribbon is one thing: what is random in it is the same from one end to the other.
-                const uint32_t identity = ribbon ? emitter.seed : particle->identity;
+                const uint32_t identity = ribbon ? simulation.Of().emitters[e].seed : particle->identity;
                 GpuParticle& out = particles.emplace_back();
                 out.position = particle->position;
                 out.age = age;

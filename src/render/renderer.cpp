@@ -19,6 +19,9 @@ constexpr char kScene[] = {
 constexpr char kInputs[] = {
 #embed "../../shaders/review/inputs.hlsl"
 };
+constexpr char kRoundNormal[] = {
+#embed "../../shaders/review/round_normal.hlsl"
+};
 constexpr char kDraw[] = {
 #embed "../../shaders/review/draw.hlsl"
 };
@@ -82,11 +85,13 @@ const char* VertexEntry(Renderer::Kind kind) {
 
 }  // namespace
 
+bool IsSmoke(const Material& material, Renderer::Kind kind) { return material.lit && !IsSolid(material) && (kind == Renderer::Kind::Sprite || kind == Renderer::Kind::Ribbon); }
+
 std::string MaterialSource(const Effect& effect, const Material& material, const package::Files& files, Renderer::Kind kind) {
     std::string text(Text(kCommon));
-    text.append(Text(kInputs)).append(Text(kContract));
+    text.append(Text(kInputs)).append(Text(kContract)).append(Text(kRoundNormal));
     text += "static const uint kBlend = " + std::to_string(static_cast<int>(material.blend)) + ";\n";
-    text += std::string("static const bool kLit = ") + (material.lit ? "true" : "false") + ", kTwoSided = " + (material.twoSided ? "true" : "false") +
+    text += std::string("static const bool kLit = ") + (material.lit ? "true" : "false") + ", kSmoke = " + (IsSmoke(material, kind) ? "true" : "false") + ", kTwoSided = " + (material.twoSided ? "true" : "false") +
             ", kDecal = " + (kind == Renderer::Kind::Decal ? "true" : "false") + ", kRibbon = " + (kind == Renderer::Kind::Ribbon ? "true" : "false") + ";\n";
     // Each file in a space of its own, so that two of them may use the same name.
     std::map<std::string, std::string> spaces;
@@ -123,7 +128,7 @@ struct SceneRenderer::Constants {
     uint32_t frames = 0, frame = 0, lights = 0, particles = 0;
     uint32_t firstParticle = 0, inputs = 0, firstInput = 0, inputsPerParticle = 0;
     uint32_t bindings = 0, layers = 0, depth = 0, geometry = 0;
-    uint32_t firstSegment = 0, indices = 0, facing = 0, isSurface = 0;
+    uint32_t firstSegment = 0, indices = 0, facing = 0;
 };
 /// `Constants` of post.hlsl.
 struct SceneRenderer::PostConstants {
@@ -260,7 +265,6 @@ void SceneRenderer::DrawEffect(Commands& commands, const Shot& shot, Constants c
         constants.bindings = pipelines.bindings;
         constants.layers = shot.layers;
         constants.facing = static_cast<uint32_t>(renderer.facing);
-        constants.isSurface = renderer.kind == Renderer::Kind::Mesh || renderer.kind == Renderer::Kind::Decal;
         uint32_t vertices = 6;
         if (renderer.kind == Renderer::Kind::Decal) vertices = 3;
         if (renderer.kind == Renderer::Kind::Mesh) {
@@ -276,11 +280,11 @@ void SceneRenderer::DrawEffect(Commands& commands, const Shot& shot, Constants c
     }
 }
 
-Drawing SceneRenderer::Draw(uint32_t width, uint32_t height, std::span<const Shot> shots, std::vector<std::byte>* light) {
+Drawing SceneRenderer::Draw(uint32_t width, uint32_t height, std::span<const Shot> shots, const std::function<void(size_t, const std::vector<std::byte>&)>& light) {
     std::vector<GpuFrame> frames;
     std::vector<uint32_t> firstTile;
     uint32_t tiles = 0;
-    const Vec3 figure{m_effect.boundsMin.x - 45, 0, 0};
+    const Vec3 figure = FigurePlace(m_effect.boundsMin);
     for (const Shot& shot : shots) {
         const Snapshot& snapshot = m_recorder.snapshots[shot.snapshot];
         const Camera& camera = shot.camera;
@@ -350,9 +354,9 @@ Drawing SceneRenderer::Draw(uint32_t width, uint32_t height, std::span<const Sho
             post.other = commands.Read(*targets.bloom[0]);
             full(m_toneMap, *targets.moved, picture, i == 0, shot.area);
         });
+        if (light) light(i, m_device.Read(*targets.moved));
     }
 
-    if (light) *light = m_device.Read(*TargetsOf(shots.back().area.width, shots.back().area.height).moved);
     Drawing drawing{width, height, m_device.Read(picture), {}};
     const std::vector<std::byte> bytes = m_device.Read(results);
     for (size_t i = 0; i < shots.size(); ++i) {

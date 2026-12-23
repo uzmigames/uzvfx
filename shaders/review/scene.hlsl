@@ -42,5 +42,5 @@ float4 ScenePS(Solid i) : SV_Target {
         // The figure stands on the floor instead of floating over it.
         albedo *= lerp(0.45, 1, smoothstep(8, 45, length(i.position.xy - frame.figure.xy)));
     }
-    return float4(albedo * SceneLight(frame, i.position, normalize(i.normal), 0), 1);
+    return float4(albedo * SceneLight(frame, i.position, normalize(i.normal), -1), 1);
 }

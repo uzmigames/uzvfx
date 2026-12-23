@@ -22,6 +22,9 @@ Camera CloseCamera(Vec3 boundsMin, Vec3 boundsMax, float aspect);
 /// The same direction from the distance of the game, at the root of the effect.
 Camera GameCamera(float aspect);
 
+/// Where the figure of the review scene stands: beside the effect.
+Vec3 FigurePlace(Vec3 boundsMin);
+
 /// `Particle` of shaders/review/common.hlsl.
 struct GpuParticle {
     Vec3 position;
@@ -93,6 +96,7 @@ uint32_t InputsPerParticle(const Material& material);
 class Recorder {
 public:
     Recorder(const Effect& effect, std::vector<float> reach, Vec3 forward) : m_effect(effect), m_reach(std::move(reach)), m_forward(forward) {}
+    /// The simulation may be of another copy of the effect, with other random numbers.
     /// Throws `PackageError` when all moments together take too much memory.
     void Take(const Simulation& simulation);
 

@@ -18,8 +18,8 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parents[1])]
 from plan import DYNAMIC, TYPES, PlanError, differences, recipe  # noqa: E402
 
-from tests.fixtures import conformance, variety  # noqa: E402
-from tests.program import BRAZIER, report, run  # noqa: E402
+from tests.fixtures import conformance, lit, variety  # noqa: E402
+from tests.program import BRAZIER, change, report, run  # noqa: E402
 
 Json = dict[str, Any]
 SCHEMA = json.loads((HERE.parents[1] / "schemas/effect.schema.json").read_text("utf8"))
@@ -33,6 +33,7 @@ def checks(tmp_path_factory: pytest.TempPathFactory) -> dict[str, tuple[Json, Js
     effects = {
         "brazier": BRAZIER,
         "variety": variety.write(folder / "variety"),
+        "lit": lit.write(folder / "lit"),
         "conformance": conformance.write(folder / "conformance"),
         "conformance-loop": conformance.write(folder / "conformance-loop", "conformance-loop"),
     }
@@ -52,7 +53,7 @@ def module_of(plan: Json, name: str) -> Json:
     return next(m for e in plan["systems"][0]["emitters"] for m in e["modules"] if m.get("module") == name)
 
 
-@pytest.mark.parametrize("name", ["brazier", "variety", "conformance", "conformance-loop"])
+@pytest.mark.parametrize("name", ["brazier", "variety", "lit", "conformance", "conformance-loop"])
 def test_the_engine_has_everything_that_a_plan_asks_for(name: str, checks: dict[str, tuple[Json, Json]]) -> None:
     made = recipe(checks[name][1], CATALOGUE, "/Game/VFX")
     assert made["systems"] and all(system["emitters"] for system in made["systems"])
@@ -78,6 +79,49 @@ def test_the_systems_of_an_effect(checks: dict[str, tuple[Json, Json]]) -> None:
     emitters = [emitter for system in checks["variety"][1]["systems"] for emitter in system["emitters"]]
     order = [renderer["properties"]["sortOrderHint"] for emitter in emitters for renderer in emitter["renderers"]]
     assert len(set(order)) == len(order), "every renderer has a place of its own in the order of drawing"
+
+
+def test_what_is_lit_says_how(checks: dict[str, tuple[Json, Json]]) -> None:
+    plan = checks["lit"][1]
+    masters = {
+        material["name"]: next(m for m in plan["masters"] if m["name"] == material["master"])
+        for material in plan["materials"]
+    }
+    smoke = {name for name, master in masters.items() if master["smoke"]}
+    assert smoke == {"MI_Lit_Far", "MI_Lit_Near", "MI_Lit_Thin", "MI_Lit_Trail_Ribbon"}
+    assert all("RoundNormal(at, " in masters[name]["normal"]["code"] for name in smoke)
+    assert masters["MI_Lit_Mark_Decal"]["normal"]["code"] == "return float3(0, 0, 1);\n"
+    assert masters["MI_Lit_Glass_Mesh"]["normal"] is None and masters["MI_Lit_Stone"]["normal"] is None
+
+
+def test_a_light_reaches_what_is_seen_through_only_where_something_is_lit(tmp_path: Path) -> None:
+    """Such a light costs more in Unreal."""
+
+    def reaches(effect: Path) -> list[bool]:
+        report("check", effect, "--target", "niagara", "--plan", tmp_path / "plan.json")
+        plan = json.loads((tmp_path / "plan.json").read_text("utf8"))
+        renderers = [r for e in plan["systems"][0]["emitters"] for r in e["renderers"]]
+        return [r["properties"]["bAffectsTranslucency"] for r in renderers if r["kind"] == "Light"]
+
+    assert reaches(BRAZIER) == [True]
+    shutil.copytree(BRAZIER, tmp_path / "effect")
+    change(tmp_path / "effect", "effect.json", lambda effect: effect["materials"]["smoke"].pop("lighting"))
+    assert reaches(tmp_path / "effect") == [False]
+
+
+def test_what_is_random_in_a_ribbon_is_the_same_all_along(checks: dict[str, tuple[Json, Json]]) -> None:
+    """The layers move the texture by it, and two particles that differ would stretch it between them."""
+    ribbons = [
+        (dict(emitter["modules"][0]["set"]), dict(module["inputs"]))
+        for system in checks["variety"][1]["systems"]
+        for emitter in system["emitters"]
+        for module in emitter["modules"]
+        if module.get("module") == "InitializeParticle" and emitter["renderers"][0]["kind"] == "Ribbon"
+    ]
+    assert len(ribbons) == 1
+    born, first = ribbons[0]
+    assert first["Material Random"] == {"type": "float", "link": "Emitter.UZV.MaterialRandom"}
+    assert born["Emitter.UZV.MaterialRandom"]["dynamic"] == "RandomRangeFloat"
 
 
 def test_the_clock_of_every_emitter_counts_the_first_step(checks: dict[str, tuple[Json, Json]]) -> None:

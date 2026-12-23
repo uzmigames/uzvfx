@@ -17,8 +17,8 @@ using json::Object;
 
 namespace {
 
-constexpr uint32_t kColumns = 4, kFrames = 16, kCell = 384;
-constexpr uint32_t kPoster = 1024, kGameWidth = 1280, kGameHeight = 720;
+constexpr uint32_t kFrames = 16;
+constexpr uint32_t kPoster = 1024;
 constexpr uint32_t kPartColumns = 6, kPartCell = 256;
 constexpr uint32_t kMostPartRows = 16384 / kPartCell;  // the largest texture of DX12
 // What `judge` looks at, and what it allows (docs/analysis/uzvfx-foundation/08-quality-gates.md, gate 3).
@@ -175,7 +175,7 @@ public:
         if (!course.problem.empty()) throw package::PackageError("effect.json", course.problem);
         const Camera close = CloseCamera(m_effect.boundsMin, m_effect.boundsMax, 1);
         Recorder recorder(m_effect, reach, close.forward);
-        Record(course, recorder);
+        Record(m_effect, course, recorder);
         Time(times, "simulation", stage);
 
         stage = Clock::now();
@@ -191,9 +191,9 @@ public:
         stage = Clock::now();
         const size_t frames = recorder.snapshots.size();
         std::vector<Shot> shots;
-        for (uint32_t i = 0; i < frames; ++i) shots.push_back({i, close, {i % kColumns * kCell, i / kColumns * kCell, kCell, kCell}});
-        const auto rows = static_cast<uint32_t>((frames + kColumns - 1) / kColumns);
-        Drawing sheet = renderer.Draw(kColumns * kCell, rows * kCell, shots);
+        for (uint32_t i = 0; i < frames; ++i) shots.push_back({i, close, {i % kSheetColumns * kSheetCell, i / kSheetColumns * kSheetCell, kSheetCell, kSheetCell}});
+        const auto rows = static_cast<uint32_t>((frames + kSheetColumns - 1) / kSheetColumns);
+        Drawing sheet = renderer.Draw(kSheetColumns * kSheetCell, rows * kSheetCell, shots);
         size_t peak = 0;
         const auto energy = [&](size_t i) { return sheet.measurements[i].coverage * std::fabs(sheet.measurements[i].light); };
         for (size_t i = 1; i < frames; ++i) peak = energy(i) > energy(peak) ? i : peak;
@@ -201,6 +201,24 @@ public:
         std::map<std::string, Drawing> drawings;
         drawings["poster.png"] = renderer.Draw(kPoster, kPoster, {&poster, 1});
         drawings["game.png"] = renderer.Draw(kGameWidth, kGameHeight, {&game, 1});
+        if (m_options.light) {
+            // One drawing for all, one shot over the other: each drawing keeps its picture until the device goes.
+            const Area cell{0, 0, kSheetCell, kSheetCell};
+            std::vector<Shot> taken{{0, close, cell, 0}};
+            for (size_t i = 0; i < frames; ++i) taken.push_back({i, close, cell});
+            renderer.Draw(kSheetCell, kSheetCell, taken, [&](size_t shot, const std::vector<std::byte>& light) { m_options.light(0, shot, light); });
+
+            Recorder again(m_effect, reach, close.forward);
+            for (uint32_t chance = 1; chance <= kChances; ++chance) {
+                Effect other = m_effect;
+                for (Emitter& emitter : other.emitters) emitter.seed = Mix(emitter.seed, chance);
+                Record(other, course, again);
+            }
+            taken.clear();
+            for (size_t i = 0; i < kChances * frames; ++i) taken.push_back({i, close, cell});
+            SceneRenderer drawn(device, shaders, m_effect, m_files, pictures, meshes, again);
+            drawn.Draw(kSheetCell, kSheetCell, taken, [&](size_t shot, const std::vector<std::byte>& light) { m_options.light(static_cast<uint32_t>(shot / frames) + 1, shot % frames + 1, light); });
+        }
         if (m_options.judge) Judge(device, shaders, pictures, meshes, reach, course, close, report);
         if (m_options.breakdown) drawings["breakdown.png"] = TakeApart(renderer, peak, close, report);
         Time(times, "drawing", stage);
@@ -247,11 +265,12 @@ private:
         times[name] = Round(std::chrono::duration<double, std::milli>(Clock::now() - since).count(), 1);
     }
 
-    void Record(const Course& course, Recorder& recorder) const {
+    /// `effect` is this one, or a copy with other random numbers.
+    void Record(const Effect& effect, const Course& course, Recorder& recorder) const {
         const int64_t length = std::max<int64_t>(course.last - course.first, 1), frames = std::min<int64_t>(kFrames, length);
         // A loop starts at its first moment; the rest shows the middle of each part, so that no frame is empty.
         const double shift = m_effect.loop ? 0 : 0.5;
-        Simulation simulation(m_effect, course.cycles);
+        Simulation simulation(effect, course.cycles);
         for (int64_t i = 0; i < frames; ++i) {
             const auto step = course.first + std::max<int64_t>(m_effect.loop ? 0 : 1, std::llround((static_cast<double>(i) + shift) * static_cast<double>(length) / static_cast<double>(frames)));
             while (simulation.Steps() < step) simulation.Step();
@@ -473,6 +492,9 @@ Outcome Preview(const package::Package& package, const package::Validation& chec
     };
     try {
         Previewer(package, checked, options).Run(outcome.report, times, files);
+        // The core goes on after an error, and what it draws then is wrong or empty.
+        const std::vector<std::string> errors = log.Errors();
+        if (!errors.empty()) fail(Finding("", "", std::to_string(errors.size()) + " errors of the render core, first: " + errors.front()));
     } catch (const package::PackageError& error) {
         fail(Finding(error.file(), "", error.what()));
     } catch (const GpuError& error) {

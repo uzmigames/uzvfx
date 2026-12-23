@@ -415,7 +415,10 @@
           "enum": ["solid", "masked", "alpha", "additive", "cover", "distort"],
           "description": "Always written. cover is premultiplied alpha: one layer can add light and darken."
         },
-        "lighting": {"enum": ["unlit", "lit"], "default": "unlit"},
+        "lighting": {
+          "enum": ["unlit", "lit"], "default": "unlit",
+          "description": "lit takes the light of the scene and of the light renderers. On a sprite or ribbon that can be seen through it is smoke: as round as a ball or a tube, and light goes around and through it, more so where it is thin. A mesh is lit by its normals, and a decal as the floor under it."
+        },
         "two_sided": {"type": "boolean", "default": true},
         "layers": {
           "description": "In the order of the stages; several may share one.",

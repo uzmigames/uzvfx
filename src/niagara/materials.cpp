@@ -2,6 +2,7 @@
 
 #include "core/sha256.h"
 #include "niagara/text.h"
+#include "render/renderer.h"
 
 #include <algorithm>
 #include <array>
@@ -20,10 +21,13 @@ namespace {
 constexpr char kContract[] = {
 #embed "../../shaders/layers/layer.hlsl"
 };
+constexpr char kRoundNormal[] = {
+#embed "../../shaders/review/round_normal.hlsl"
+};
 constexpr int kMostNumbers = 16;  ///< Four dynamic parameters of four numbers.
 /// Of targets/niagara/masters.py: one more when it makes another material of the same recipe. A master that a project
 /// has already is not made again, and this gives the new one another name.
-constexpr int64_t kMakers = 1;
+constexpr int64_t kMakers = 2;
 
 /// In the order of gpu::BlendMode, as Unreal names them.
 constexpr const char* kBlends[] = {"Opaque", "Masked", "Translucent", "Additive", "AlphaComposite", "Translucent"};
@@ -45,15 +49,19 @@ bool IsFixed(const Setting& setting) { return setting.form == Setting::Form::Con
 }  // namespace
 
 const MaterialUse& Materials::Of(size_t material, render::Renderer::Kind kind) {
-    const Host host = kind == render::Renderer::Kind::Ribbon ? Host::Ribbon : kind == render::Renderer::Kind::Decal ? Host::Decal : Host::Surface;
+    using Kind = render::Renderer::Kind;
+    const Host host = kind == Kind::Ribbon ? Host::Ribbon : kind == Kind::Decal ? Host::Decal : render::IsSmoke(m_effect.materials[material], kind) ? Host::Smoke : Host::Surface;
     const auto found = m_uses.find({material, host});
     return found != m_uses.end() ? found->second : m_uses.emplace(std::pair{material, host}, Make(m_effect.materials[material], host)).first->second;
 }
 
 MaterialUse Materials::Make(const render::Material& material, Host host) {
     using gpu::BlendMode;
-    MaterialUse use{"MI_" + m_name + "_" + UnrealName(material.id) + (host == Host::Ribbon ? "_Ribbon" : host == Host::Decal ? "_Decal" : ""), {}};
-    const bool solid = material.blend == BlendMode::Solid || material.blend == BlendMode::Masked, distorts = material.blend == BlendMode::Distort;
+    const bool solid = material.blend == BlendMode::Solid || material.blend == BlendMode::Masked;
+    // On a sprite it is smoke, and has the plain name.
+    const bool glass = host == Host::Surface && material.lit && !solid;
+    MaterialUse use{"MI_" + m_name + "_" + UnrealName(material.id) + (host == Host::Ribbon ? "_Ribbon" : host == Host::Decal ? "_Decal" : glass ? "_Mesh" : ""), {}};
+    const bool distorts = material.blend == BlendMode::Distort;
 
     // Each file in a space of its own, so that two of them may use the same name. A Custom node is the body of a function,
     // where a structure can hold functions and a namespace cannot stand.
@@ -176,7 +184,19 @@ MaterialUse Materials::Make(const render::Material& material, Host host) {
         code += material.blend == BlendMode::Cover ? "return float4(color * opacity, opacity * saturate(l.cover));\n" : "return float4(color, opacity);\n";
     }
 
-    Object master{{"makers", kMakers}, {"blend", kBlends[static_cast<size_t>(material.blend)]}, {"decal", host == Host::Decal}, {"distorts", distorts}, {"lit", material.lit},
+    // Where the light meets it, when that is not the surface itself.
+    const bool ribbon = host == Host::Ribbon, smoke = host == Host::Smoke || (ribbon && render::IsSmoke(material, render::Renderer::Kind::Ribbon));
+    json::Value normal;
+    if (smoke) {
+        Array places{Object{{"name", "at"}, {"is", "from_camera"}}, Object{{"name", "uv"}, {"is", "uv"}}};
+        if (ribbon) places.emplace_back(Object{{"name", "along"}, {"is", "uv1"}});
+        const std::string ball = "struct Of_normal {\n" + std::string(kRoundNormal, sizeof(kRoundNormal)) + "} own;\nreturn own.RoundNormal(at, ";
+        normal = Object{{"code", ball + (ribbon ? "float2(along.x, uv.y), float2(0, 1));\n" : "uv.xy, float2(1, 1));\n")}, {"inputs", std::move(places)}};
+    } else if (host == Host::Decal && material.lit) {
+        normal = Object{{"code", "return float3(0, 0, 1);\n"}, {"inputs", Array{}}};
+    }
+
+    Object master{{"makers", kMakers}, {"blend", kBlends[static_cast<size_t>(material.blend)]}, {"decal", host == Host::Decal}, {"distorts", distorts}, {"lit", material.lit}, {"smoke", smoke}, {"normal", std::move(normal)},
                   {"two_sided", material.twoSided}, {"code", std::move(code)}, {"inputs", std::move(inputs)}};
     static constexpr const char* kNames[] = {"Solid", "Masked", "Alpha", "Glow", "Cover", "Distort"};
     const std::string name = std::string("M_UZV_") + kNames[static_cast<size_t>(material.blend)] + "_" + Sha256Hex(json::WriteCanonical(json::Value(master))).substr(0, 12);

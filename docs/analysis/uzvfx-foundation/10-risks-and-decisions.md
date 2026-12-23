@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Effects work but look generic | high | high | a pilot is accepted by the owner before the next one starts; library first; review beside the reference (gate 4); one-second loop to allow many rounds |
 | Materials are harder to express than systems (F-030) | low | high | answered: all twelve layers are exported and compared (`evidence/parity.json`); a new layer gets a cell in that test |
-| Our preview and Unreal show different pictures | low, medium for lit materials | high | same HLSL text in both (F-039), parity sheet (`evidence/parity.png`), final verdict always in Unreal |
+| Our preview and Unreal show different pictures | low | high | same HLSL text in both (F-039), parity sheet (`evidence/parity.png`), each reviewed effect compared in the same scene (`evidence/niagara-review.json`), final verdict always in Unreal |
 | Our renderer grows into a project of its own | medium | high | the limits of `12-render-base.md`; tasks 3 and 4 are independent, so Niagara never waits for it |
 | Epic changes the experimental API (F-014) | medium | medium | thin adapter, pinned to 5.9, conformance test before an upgrade |
 | Re-export breaks references or crashes (F-015) | medium | high | staging name and replacement from a new process; first item of task 4 |
@@ -39,11 +39,11 @@ The plan can start with the defaults.
 
 ## Not tested in this analysis
 
-- lit materials beside ours: their light belongs to the level (the unlit ones were compared, `evidence/parity.json`);
+- lit materials in the light of a real level: they were compared in the review scene, with one sun, a sky and the lamps of the effect;
 - replacing a system that an animation uses; one that a level uses was tested (`evidence/niagara-replacement.json`);
 - simulation stages, events between emitters, lightweight emitters;
-- an Unreal picture with bloom, light and a real scene;
-- compile state of GPU scripts, and any cost on the target hardware;
+- an effect in a real level, with its shadows, fog and exposure;
+- any cost on the target hardware;
 - in our renderer: sorting, textures with mips, Vulkan, and UzEngine's bloom at run time;
 - UzEngine, Godot and Unity as targets;
 - fire or smoke simulation, in Blender or of our own.

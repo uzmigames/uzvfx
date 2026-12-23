@@ -86,9 +86,8 @@ std::string Output(const std::vector<std::wstring>& command) {
     return text;
 }
 
-}  // namespace
-
-json::Object Export(const Plan& plan, const package::Files& files, const Destination& destination) {
+/// Runs a script of targets/niagara with the plan and the files of the package.
+json::Object Run(const char* name, const Plan& plan, const package::Files& files, const Destination& destination, const std::vector<std::wstring>& more) {
     std::error_code error;
     fs::path engine = destination.engine;
     if (engine.empty()) {
@@ -98,26 +97,38 @@ json::Object Export(const Plan& plan, const package::Files& files, const Destina
     if (engine.empty()) throw InputError("--engine: say where Unreal is, here or in the environment variable UZVFX_UNREAL");
     if (destination.project.extension() != ".uproject" || !fs::is_regular_file(destination.project, error)) throw InputError("--project: " + Utf8(destination.project) + " is not a .uproject");
     if (!destination.folder.starts_with("/Game/")) throw InputError("--folder: must start with /Game/");
-    const fs::path python = PythonOf(engine), script = OwnFolder() / "niagara/export.py";
+    const fs::path python = PythonOf(engine), script = OwnFolder() / "niagara" / name;
 
     const fs::path folder = fs::absolute(destination.project).parent_path() / "Saved/uzvfx", file = folder / "plan.json", assets = folder / "files";
     MakeFolder(folder);
     WriteFile(file, json::WriteReadable(plan.document));
     for (const char* list : {"textures", "meshes"}) {
         for (const json::Value& asset : json::AsArray(plan.document.at(list))) {
-            const std::string& name = json::AsText(json::AsObject(asset).at("file"));
-            MakeFolder((assets / PathFromUtf8(name)).parent_path());
-            WriteFile(assets / PathFromUtf8(name), files.at(name));
+            const std::string& own = json::AsText(json::AsObject(asset).at("file"));
+            MakeFolder((assets / PathFromUtf8(own)).parent_path());
+            WriteFile(assets / PathFromUtf8(own), files.at(own));
         }
     }
     // -B: no files beside the scripts. -E and -s: nothing from the user's own Python.
-    const std::string answer = Output({python.wstring(), L"-B", L"-E", L"-s", script.wstring(), file.wstring(), fs::absolute(destination.project).wstring(), L"--files",
-                                       assets.wstring(), L"--folder", PathFromUtf8(destination.folder).wstring(), L"--engine", engine.wstring()});
+    std::vector<std::wstring> command = {python.wstring(), L"-B", L"-E", L"-s", script.wstring(), file.wstring(), fs::absolute(destination.project).wstring(), L"--files",
+                                         assets.wstring(), L"--folder", PathFromUtf8(destination.folder).wstring(), L"--engine", engine.wstring()};
+    command.insert(command.end(), more.begin(), more.end());
+    const std::string answer = Output(command);
     try {
         return std::get<json::Object>(json::Parse(answer).data);
     } catch (const std::exception&) {
-        throw std::runtime_error("the export script gave no answer");
+        throw std::runtime_error(std::string(name) + " gave no answer");
     }
+}
+
+}  // namespace
+
+json::Object Export(const Plan& plan, const package::Files& files, const Destination& destination) { return Run("export.py", plan, files, destination, {}); }
+
+json::Object Photograph(const Plan& plan, const package::Files& files, const Destination& destination, const json::Object& shots, const fs::path& pictures) {
+    const fs::path list = pictures / "shots.json";
+    WriteFile(list, json::WriteReadable(shots));
+    return Run("review.py", plan, files, destination, {L"--shots", fs::absolute(list).wstring(), L"--pictures", fs::absolute(pictures).wstring()});
 }
 
 }  // namespace uzvfx::niagara

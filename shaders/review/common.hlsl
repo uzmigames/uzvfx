@@ -4,7 +4,7 @@ struct Constants {
     uint frames, frame, lights, particles;
     uint first_particle, inputs, first_input, inputs_per_particle;
     uint bindings, layers, depth, geometry;
-    uint first_segment, indices, facing, is_surface;
+    uint first_segment, indices, facing;
 };
 ConstantBuffer<Constants> c : register(b0);
 SamplerState clamped : register(s2);
@@ -45,10 +45,21 @@ float SceneDepth(float2 pixel) {
     return kNear / max(depth.Load(int3(pixel, 0)), 1e-7);
 }
 
-// Light that a white surface gives back. `spread` 1 is for smoke, which has no side in the dark.
-float3 SceneLight(Frame frame, float3 position, float3 normal, float spread) {
+// The share of the light from `to` that comes back to `view`. `smoke` is how thick smoke is, and -1 for a surface. The
+// model is Unreal's for translucent materials (SubsurfaceBxDF in ShadingModels.ush): light goes around thin smoke, and
+// through it when the camera looks towards the light.
+float Reflected(float3 normal, float3 to, float3 view, float smoke) {
+    if (smoke < 0) return saturate(dot(normal, to));
+    float around = lerp(1, pow(saturate((dot(normal, to) + 0.5) / 1.5), 1.5) * 2.5 / 1.5, smoke);
+    float through = pow(saturate(-dot(to, view)), 12) * lerp(3, 0.1, smoke);
+    return lerp(around / 2, 3.14159, through);
+}
+
+// Light that a white surface, or white smoke, gives back.
+float3 SceneLight(Frame frame, float3 position, float3 normal, float smoke) {
+    float3 view = normalize(frame.eye - position);
     float3 light = lerp(float3(0.05, 0.052, 0.06), float3(0.10, 0.12, 0.16), normal.z * 0.5 + 0.5);
-    light += lerp(saturate(dot(normal, normalize(float3(-0.45, 0.5, 0.75)))), 0.5, spread) * 0.22;
+    light += Reflected(normal, normalize(float3(-0.45, 0.5, 0.75)), view, smoke) * 0.22;
     StructuredBuffer<PointLight> lights = ResourceDescriptorHeap[c.lights];
     for (uint i = 0; i < frame.light_count; ++i) {
         PointLight p = lights[frame.first_light + i];
@@ -57,7 +68,7 @@ float3 SceneLight(Frame frame, float3 position, float3 normal, float spread) {
         float metres = max(dot(to, to) * 1e-4, 1e-3), reach = dot(to, to) / (p.radius * p.radius);
         float window = saturate(1 - reach * reach);
         // Candela over metres squared, as in Unreal.
-        light += p.color * lerp(saturate(dot(normal, normalize(to))), 0.5, spread) * window * window / (metres * 3.14159);
+        light += p.color * Reflected(normal, normalize(to), view, smoke) * window * window / (metres * 3.14159);
     }
     return light;
 }

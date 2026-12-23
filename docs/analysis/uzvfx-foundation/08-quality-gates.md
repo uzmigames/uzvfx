@@ -19,12 +19,13 @@ Two different questions: "does it work?" is answered by the machine; "is it at t
 ## Gate 2 — The engine
 
 - The read-back equals the plan: same emitters, values, curves and renderers; nothing extra (F-019).
-- No compile errors or warnings, checked in the preview stage, where the GPU is present (F-016).
+- No compile errors, checked by the export, and by `uzvfx review --target niagara` for the scripts of the GPU, which only the whole editor compiles (F-016). What the engine warns about the
+  assets of the effect is in the report.
 - Re-exporting over an existing asset works and keeps its references (F-015).
 
 ## Gate 3 — The movement
 
-Measured first in our renderer, in about a second, and again in Unreal, which returns coverage, luminance and bounds per frame (F-020). The two must agree within the tolerance of task 6:
+Measured first in our renderer, in seconds. What fails there is not taken to Unreal.
 
 | `uzvfx review` looks at every step, and fails when | Limit |
 |---|---|
@@ -36,11 +37,32 @@ Measured first in our renderer, in about a second, and again in Unreal, which re
 The jump is measured on each emitter alone: a bed of coals that goes out for a moment is lost in the flicker of the flame above it. An emitter that shows nothing when it
 is alone is a warning, because a distortion may need another emitter behind it. The report has the first, the last and the fullest moment, to be read beside the phases.
 
+`uzvfx review --target niagara` then plays the exported effect in Unreal, in the same scene, and measures the same 16 frames from the same camera: the share of the picture that the effect
+changes, and the light that it adds. It fails when
+
+| In Unreal | Limit |
+|---|---|
+| the effect was exported from another state of its files, or not at all | any difference |
+| coverage or light of a frame is not ours | 8% of the fullest frame, beyond what chance does |
+| the scene without the effect is not ours, because the project has its own settings for light or colour | 2% |
+| a system is still active half a second after its last particle should be gone | any |
+
+**What chance does.** Each engine throws its own dice, so five puffs at random places cover more of the picture in one than in the other. Our renderer draws the effect eight more times with other
+random numbers. A frame of Unreal may be anywhere in the range of those nine, widened by its own width on both sides. An effect without chance has only the 8%; there the two were at most 5% apart
+([numbers](evidence/niagara-review.json)).
+
+**What the pictures do not tell from chance.** A brazier with half of its flames and smoke passes this gate. Its lamp lights the floor and makes up most of both numbers, and even a comparison by blocks of the picture found nothing
+beyond chance. A wrong number of particles is found by the read-back of gate 2. Particles smaller than a pixel are the other limit: Unreal draws them one pixel wide and our renderer does not, so an effect must be seen from
+where its particles have a size.
+
+The bounds are not measured again in Unreal: the exporter fixes them to the declared box, and the places of the particles were compared with our simulator step by step
+([evidence](evidence/niagara-conformance.json)). The picture comes from our own scene and not from Epic's `PreviewNiagaraSystemWithOptions`, which has no floor, no light and no bloom (F-020).
+
 ## Gate 4 — The look
 
 A review scene, always the same in our renderer and in Unreal: neutral floor half dark and half light, a character for scale, game camera, bloom. Rounds of work use our renderer;
-**the verdict is given on the Unreal picture.**
-The sheet holds the frames around the peak, a close view, and the effect repeated five times to expose repetition.
+**the verdict is given on the Unreal picture.** `uzvfx review --target niagara` writes `unreal_sheet.png`, the 16 frames from close; `unreal_game.png`, the fullest moment from the game camera;
+and `unreal_row.png`, the effect five times in a row to expose repetition. The two scenes without an effect are 1% apart; ours is on the left of [this picture](evidence/lit.png).
 
 | Question | Fails when |
 |---|---|

@@ -21,12 +21,14 @@ public:
 
     /// Warnings and errors since the start, oldest first.
     std::vector<std::string> Warnings() const;
+    /// Only the errors.
+    std::vector<std::string> Errors() const;
     /// The warnings that came from the D3D12 debug layer.
     std::vector<std::string> ValidationMessages() const;
 
 private:
     mutable std::mutex m_mutex;
-    std::vector<std::string> m_warnings;
+    std::vector<std::string> m_warnings, m_errors;
 };
 
 }  // namespace uzvfx::gpu

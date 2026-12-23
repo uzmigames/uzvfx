@@ -96,7 +96,8 @@ def run(
         str(ENGINE / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"),
         str(project.resolve()),
         *(
-            [f"-ExecCmds=py {script.resolve().as_posix()}", "-RenderOffscreen"]
+            # An empty map, because the one that the project opens can take a minute.
+            ["/Engine/Maps/Entry", f"-ExecCmds=py {script.resolve().as_posix()}", "-RenderOffscreen"]
             if gpu
             else ["-run=pythonscript", f"-script={script.resolve().as_posix()}", "-NullRHI"]
         ),

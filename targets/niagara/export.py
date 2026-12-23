@@ -10,8 +10,10 @@ export that fails leaves the systems, materials, textures and meshes that were t
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
+from collections.abc import Callable
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
@@ -21,6 +23,8 @@ from plan import Json, PlanError, differences, recipe
 
 # Far below what is seen, and above what Unreal loses when it packs a mesh. Centimetres, and a share of the size.
 MESH_MARGIN, MESH_SHARE = 0.01, 0.0001
+WITH_GPU = {"masters": "masters.py", "review": "scene.py"}  # the steps in the whole editor, and their scripts
+TAG = "UzVFX"  # of an exported system: from which state of the effect it was made
 
 
 class ExportError(RuntimeError):
@@ -37,9 +41,17 @@ def catalogue_of(engine: str) -> Json:
     return content
 
 
+def mark_of(plan: Json, files: Path) -> Json:
+    """The tag for the systems of a plan: another one when anything of the effect is another."""
+    text = hashlib.sha256(json.dumps(plan, sort_keys=True).encode())
+    for asset in (*plan["textures"], *plan["meshes"]):
+        text.update((files / asset["file"]).read_bytes())
+    return {"tag": TAG, "mark": text.hexdigest()}
+
+
 def step(name: str, project: Path, job: Json) -> Json:
-    if name == "masters":
-        outcome = host.run(project, host.HERE / "masters.py", name, job, gpu=True)
+    if name in WITH_GPU:
+        outcome = host.run(project, host.HERE / WITH_GPU[name], name, job, gpu=True)
     else:
         outcome = host.run(project, host.HERE / "systems.py", name, {**job, "step": name})
     if outcome.ok and outcome.answer is not None:
@@ -96,6 +108,7 @@ def export(plan: Json, project: Path, files: Path, folder: str) -> Json:
     if engine != plan["engine"]:
         raise ExportError([f"the plan is for Unreal {plan['engine']}, and {host.ENGINE} is {engine}"])
     job = {**recipe(plan, catalogue_of(plan["engine"]), folder.rstrip("/")), "files": files.resolve().as_posix()}
+    job |= mark_of(plan, files)
     masters = job.pop("masters")
     made_masters = make_masters(project, masters)
     kinds = ("textures", "meshes", "materials", "systems")
@@ -120,24 +133,32 @@ def export(plan: Json, project: Path, files: Path, folder: str) -> Json:
     }
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Exports a build plan of uzvfx to an Unreal project")
+def arguments(description: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("plan", type=Path)
     parser.add_argument("project", type=Path)
     parser.add_argument("--files", type=Path, required=True)
     parser.add_argument("--folder", default="/Game/VFX")
     parser.add_argument("--engine", type=Path, default=host.ENGINE)
-    chosen = parser.parse_args()
-    host.ENGINE = chosen.engine
+    return parser
+
+
+def finish(action: Callable[[Json], Json], plan: Path) -> int:
+    """Writes the report of `action`, which gets the plan, and returns the exit status."""
     report: dict[str, Any] = {"passed": True, "problems": []}
     try:
-        plan = json.loads(chosen.plan.read_text("utf8"))
-        report |= export(plan, chosen.project, chosen.files, chosen.folder)
+        report |= action(json.loads(plan.read_text("utf8")))
     except (ExportError, PlanError, OSError, ValueError) as error:
         report["passed"] = False
         report["problems"] = error.problems if isinstance(error, ExportError) else [str(error)]
     print(json.dumps(report, indent=1))
     return 0 if report["passed"] else 2
+
+
+def main() -> int:
+    chosen = arguments("Exports a build plan of uzvfx to an Unreal project").parse_args()
+    host.ENGINE = chosen.engine
+    return finish(lambda plan: export(plan, chosen.project, chosen.files, chosen.folder), chosen.plan)
 
 
 if __name__ == "__main__":

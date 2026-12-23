@@ -63,7 +63,7 @@ def build_emitter(system: Json, recipe: Json) -> None:
         put("System.SetRendererData", "rendererData", renderer["properties"], rendererRef=place)
 
 
-def build(path: str, recipe: Json) -> Json:
+def build(path: str, recipe: Json, mark: tuple[str, str]) -> Json:
     create_system(path)
     system = ref(path)
     if recipe["users"]:
@@ -71,6 +71,7 @@ def build(path: str, recipe: Json) -> Json:
     for emitter in recipe["emitters"]:
         build_emitter(system, emitter)
     put("System.SetSystemData", "systemData", recipe["properties"], system=system)
+    unreal.EditorAssetLibrary.set_metadata_tag(unreal.load_asset(path), *mark)
     save(path)
     return {"compile": compile_state(path)}
 
@@ -147,12 +148,13 @@ def read(path: str, recipe: Json) -> Json:
 
 
 def run(job: Json) -> Json:
-    folder, building = job["folder"], job["step"] == "build"
-    if building:
+    folder = job["folder"]
+    if job["step"] == "build":
         assets.build(folder, job)
-    others = {} if building else assets.read(folder, job)
-    step = build if building else read
-    return {**others, "systems": [step(f"{folder}/{recipe['name']}", recipe) for recipe in job["systems"]]}
+        mark = (job["tag"], job["mark"])
+        return {"systems": [build(f"{folder}/{recipe['name']}", recipe, mark) for recipe in job["systems"]]}
+    systems = [read(f"{folder}/{recipe['name']}", recipe) for recipe in job["systems"]]
+    return {**assets.read(folder, job), "systems": systems}
 
 
 main(run)

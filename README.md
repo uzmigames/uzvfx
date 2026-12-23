@@ -64,7 +64,7 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **2** — The quality | Open | A creature attack and a projectile spell, accepted in the engine |
 | **3** — The scale | Open | Recipe library, MCP server, cost measured in the game |
 
-**Active work:** the review picture and the gates in Unreal (`phase1e_review-and-gates`). Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
+**Active work:** the first real effect, a brazier (`phase1f_pilot-abyssal-brazier`), and the VFX tab of the catalogue (`phase1d_catalog-vfx-entries`). Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
 
 ## Capabilities
 
@@ -74,7 +74,8 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **Effect renderer** | Working | `uzvfx preview`: sprites, meshes, ribbons, decals, lights, distortion and the ten simulation modules; under a second for the brazier, byte-identical between runs ([what was built](docs/analysis/uzvfx-foundation/12-render-base.md)). No tiers, collision or OpenEXR |
 | **Texture generator** | Working | `uzvfx generate`: tiling noise, masks, ramps and flow maps, from a JSON source |
 | **Niagara export** | Working | `uzvfx export`: builds the systems without a window, reads them back and compares every value; what was there stays if anything is wrong. The particles were compared with our simulator step by step ([numbers](docs/analysis/uzvfx-foundation/evidence/niagara-conformance.json)). `uzvfx check` lists what is approximated or missing |
-| **Materials, textures and meshes in Unreal** | Working | One master material for each different stack of layers, shared by all effects; instances with the numbers and textures. Compared with our renderer picture by picture ([sheet](docs/analysis/uzvfx-foundation/evidence/parity.png), [numbers](docs/analysis/uzvfx-foundation/evidence/parity.json)); lit materials were not |
+| **Materials, textures and meshes in Unreal** | Working | One master material for each different stack of layers, shared by all effects; instances with the numbers and textures. Compared with our renderer picture by picture ([sheet](docs/analysis/uzvfx-foundation/evidence/parity.png), [numbers](docs/analysis/uzvfx-foundation/evidence/parity.json)), the lit ones in the review scene ([picture](docs/analysis/uzvfx-foundation/evidence/lit.png)) |
+| **Review in Unreal** | Working | `uzvfx review --target niagara` plays the exported effect in a scene equal to ours, and compares coverage and light frame by frame. Of eight effects broken on purpose, seven are caught; half as many particles look like chance, and the export finds them ([numbers](docs/analysis/uzvfx-foundation/evidence/niagara-review.json)). No real level, and no cost |
 | **`.uzvc` package** | Working | `validate`, `pack`, `unpack` and `inspect`; same content, same bytes; hostile archives refused. Every rule has a test that breaks it ([format](docs/analysis/uzvfx-foundation/05-file-format.md)) |
 | **Material layers** | Started | Twelve HLSL functions, drawn by our renderer and by Unreal from the same files |
 | **Catalogue** | Started | `uzvfx publish` puts an effect with its pictures into a folder of the catalogue. UzCatalog does not read that folder yet, so its VFX tab is empty |
@@ -161,6 +162,7 @@ Exit codes: 0 passed, 1 invalid input, 2 a check failed. Every command prints a 
 | `uzvfx inspect <folder or .uzvc>` | Identity, emitters, parameters, files and sizes |
 | `uzvfx preview <folder or .uzvc> --out <folder> [--breakdown] [--validate]` | Poster, sheet of 16 frames, view from the game camera, and measurements. `--breakdown` adds the effect without each emitter and each layer |
 | `uzvfx review <folder or .uzvc> --out <folder>` | The preview, and a verdict on the movement: the effect is seen, it ends, its loop closes, and it stays inside its bounds |
+| `uzvfx review <folder or .uzvc> --out <folder> --target niagara --project <.uproject>` | Then also the exported effect in Unreal, in the same scene: its sheet, the view from the game camera, five in a row, and an error where it is not what our renderer shows. About a minute |
 | `uzvfx publish <folder or .uzvc> --to <folder>` | Draws the effect and writes `<Category>/<Name>/` there: the `.uzvc`, `preview.png` and `sheet.png`. Nothing changes when the effect is broken |
 | `uzvfx generate <source.json> --out <file.png>` | A texture: tiling noise, masks, ramps, flow maps ([source](schemas/texture.schema.json)) |
 | `uzvfx check <folder or .uzvc> --target niagara [--plan <file>]` | What Niagara gets as it is, approximated or not at all, without opening Unreal |
@@ -172,7 +174,6 @@ Planned:
 | Command | Description |
 |---------|-------------|
 | `uzvfx new`, `render-recipe` | An effect from a template and parameters |
-| `uzvfx review --target niagara` | Sheet of the final look, rendered by Unreal |
 
 ## File Formats
 
@@ -255,7 +256,7 @@ An effect passes five gates: the file, the engine, the movement, the look and th
 | `codespell.yml` | Ubuntu | Codespell on the tree |
 
 GitHub-hosted runners have no suitable GPU and no Unreal, so `zig build gate` and the export checks run on the owner's machine. The comparison with Niagara is separate, because it needs Unreal and some minutes:
-`python -B -m targets.niagara.tests.conformance <.uproject>` for the particles, and `targets.niagara.tests.parity` for the pictures.
+`python -B -m targets.niagara.tests.conformance <.uproject>` for the particles, `targets.niagara.tests.parity` for the materials, and `targets.niagara.tests.review_proof` for the review itself.
 
 ## Thirdparty Dependencies
 

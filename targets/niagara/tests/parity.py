@@ -60,7 +60,8 @@ def same_chance(plan: Json, random: dict[str, float]) -> None:
     for emitter in plan["systems"][0]["emitters"]:
         first = next(m for m in emitter["modules"] if m.get("module") == "InitializeParticle")
         # Unreal keeps six digits behind the point.
-        first["inputs"].append(["Material Random", {"type": "float", "value": round(random[emitter["name"]], 6)}])
+        given = ["Material Random", {"type": "float", "value": round(random[emitter["name"]], 6)}]
+        first["inputs"] = [entry for entry in first["inputs"] if entry[0] != given[0]] + [given]
 
 
 def theirs(project: Path, plan: Json) -> Picture:

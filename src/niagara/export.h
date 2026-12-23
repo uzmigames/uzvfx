@@ -18,4 +18,8 @@ struct Destination {
 /// the engine or the project is not there.
 json::Object Export(const Plan& plan, const package::Files& files, const Destination& destination);
 
+/// Photographs what was exported; see targets/niagara/review.py. `shots` says what to take, and the pictures go into the
+/// folder `pictures`.
+json::Object Photograph(const Plan& plan, const package::Files& files, const Destination& destination, const json::Object& shots, const std::filesystem::path& pictures);
+
 }  // namespace uzvfx::niagara

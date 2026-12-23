@@ -17,7 +17,7 @@ Planning of UzVFX: a headless system to create visual effects, stored in a singl
    Only 15% of the passes are purely additive, and 36% of the effects distort the picture behind them ([01](01-reference-measurements.md)). A working guide by kind of effect is in
    [13](13-effect-playbook.md).
 5. **The materials look the same in Unreal.** This was the largest open risk. The same layer files draw the same picture in both renderers, layer by layer
-   ([sheet](evidence/parity.png), [numbers](evidence/parity.json)). What is open now is the light: lit materials were not compared.
+   ([sheet](evidence/parity.png), [numbers](evidence/parity.json)). Lit materials under the sun, the sky and the lamps of an effect agree too ([picture](evidence/lit.png)).
 6. **The file is a `.uzvc`** (compressed): a ZIP with everything that makes up the effect, models, shaders and textures included ([05](05-file-format.md)).
 7. **The catalogue is almost ready.** The VFX tab exists and is empty; it needs one function in the panel. It shows still pictures only ([09](09-catalog-integration.md)).
 8. **Machine checks do not prove beauty.** Each pilot is finished only when the owner accepts it in the engine ([08](08-quality-gates.md)).

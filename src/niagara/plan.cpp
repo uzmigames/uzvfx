@@ -220,7 +220,8 @@ public:
     }
 
 private:
-    enum class When { Emitter, Birth, Life };
+    /// `Ribbon` is as `Life`, but what is random is the same from one end of the ribbon to the other: it is one thing.
+    enum class When { Emitter, Birth, Life, Ribbon };
 
     bool Spins() const {
         return std::any_of(m_emitter.modules.begin(), m_emitter.modules.end(), [](const Module& module) { return module.kind == Module::Kind::Spin; });
@@ -246,17 +247,18 @@ private:
         if (!setting.variable.empty()) return "User." + setting.variable + (m_colors.contains(setting.variable) ? ".rgb" : "");
         if (setting.form == Setting::Form::Constant) return components == 1 ? Hlsl(from.x) : Hlsl(from);
         const char* type = components == 1 ? "float" : "vector";
-        const std::string parameter = (when == When::Emitter ? "Emitter.UZV." : "Particles.UZV.") + Unique(name);
+        const bool random = setting.form == Setting::Form::Random, whole = random && when == When::Ribbon;
+        const std::string parameter = (when == When::Emitter || whole ? "Emitter.UZV." : "Particles.UZV.") + Unique(name);
         // A random value belongs to the particle, so it is drawn when the particle is born.
-        Array& place = when == When::Emitter ? m_inEmitter : when == When::Birth || setting.form == Setting::Form::Random ? m_atBirth : m_inLife;
-        if (setting.form == Setting::Form::Random) {
+        Array& place = whole ? m_atEmitterBirth : when == When::Emitter ? m_inEmitter : when == When::Birth || random ? m_atBirth : m_inLife;
+        if (random) {
             const auto end = [&](Vec3 v) { return components == 1 ? Float(v.x) : Vector(v); };
             place.emplace_back(Give(parameter, Dynamic(type, components == 1 ? "RandomRangeFloat" : "RandomRangeVector", {Give("Minimum", end(from)), Give("Maximum", end(to))})));
         } else {
             m_ratePhase |= when == When::Emitter;
             m_birthPhase |= when == When::Birth;
             Array inputs{Give(components == 1 ? "FloatCurve" : "VectorCurve", CurveData(setting.curve, components))};
-            inputs.emplace_back(Give("CurveIndex", Link("float", when == When::Life ? "Particles.NormalizedAge" : when == When::Birth ? kPhaseAtBirth : kPhase)));
+            inputs.emplace_back(Give("CurveIndex", Link("float", when == When::Emitter ? kPhase : when == When::Birth ? kPhaseAtBirth : "Particles.NormalizedAge")));
             place.emplace_back(Give(parameter, Dynamic(type, components == 1 ? "FloatFromCurve" : "VectorFromCurve", std::move(inputs))));
         }
         return parameter;
@@ -278,7 +280,9 @@ private:
     Array Spawn() {
         // An emitter that runs once is over in the step that reaches its end, and would not emit any more in that step.
         const auto period = static_cast<float>(m_clock.period), lasts = m_clock.loop ? period : period + 0.25f;
-        Array modules{Set(kEmitterBirth, {Give(kFirstStep, Link("float", kStep)), Give(kClock, Expression("float", std::string(kStep) + " - 0.00015"))}),
+        Array birth{Give(kFirstStep, Link("float", kStep)), Give(kClock, Expression("float", std::string(kStep) + " - 0.00015"))};
+        for (Value& given : m_atEmitterBirth) birth.push_back(std::move(given));
+        Array modules{Set(kEmitterBirth, std::move(birth)),
                       EpicModule(kEmitterUpdate, "EmitterState",
                                  {Give("Life Cycle Mode", Option("Self")), Give("Loop Behavior", Option(m_clock.loop ? "Infinite" : "Once")), Give("Loop Duration", Float(lasts))})};
         const Setting& amount = m_emitter.amount;
@@ -402,6 +406,10 @@ private:
         if (Has(Renderer::Kind::Ribbon)) {
             first.emplace_back(Give("Ribbon Width Mode", Option("Direct Set")));
             first.emplace_back(Give("Ribbon Width", Number(m_emitter.width, width)));
+            Setting chance;
+            chance.form = Setting::Form::Random;
+            chance.to = {1};
+            first.emplace_back(Give("Material Random", Link("float", Term(chance, 1, "MaterialRandom", When::Ribbon))));
         }
         m_birthModules.emplace_back(EpicModule(kBirth, "InitializeParticle", std::move(first)));
         AddVelocities();
@@ -562,6 +570,7 @@ private:
     template <class Function>
     void MaterialOutputs(const Function& give) {
         std::vector<std::string> numbers;
+        const When when = Has(Renderer::Kind::Ribbon) ? When::Ribbon : When::Life;
         for (const PerParticle& given : m_group.given->given) {
             if (given.from == PerParticle::From::Age) {
                 numbers.push_back("Particles.Age");
@@ -569,10 +578,10 @@ private:
                 Use("init.start_frame");
                 numbers.push_back(Term(m_emitter.startFrame, 1, "StartFrame", When::Birth));
             } else {
-                const std::string first = Term(*given.value, given.numbers == 1 ? 1 : 3, given.name.c_str(), When::Life);
+                const std::string first = Term(*given.value, given.numbers == 1 ? 1 : 3, given.name.c_str(), when);
                 if (given.numbers == 1) numbers.push_back(first);
                 for (int i = 0; given.numbers > 1 && i < std::min(given.numbers, 3); ++i) numbers.push_back(first + "." + "xyz"[i]);
-                if (given.numbers == 4) numbers.push_back(Term(FourthOf(*given.value), 1, (given.name + "_w").c_str(), When::Life));
+                if (given.numbers == 4) numbers.push_back(Term(FourthOf(*given.value), 1, (given.name + "_w").c_str(), when));
             }
         }
         numbers.resize((numbers.size() + 3) / 4 * 4, "0.0");
@@ -609,7 +618,7 @@ private:
     std::array<bool, 5> m_has{};
     std::map<std::string, int> m_names;
     bool m_ratePhase = false, m_birthPhase = false;  ///< Which of the two a curve reads.
-    Array m_inEmitter, m_atBirth, m_inLife;  ///< Parameters set before everything else of their stack.
+    Array m_atEmitterBirth, m_inEmitter, m_atBirth, m_inLife;  ///< Parameters set before everything else of their stack.
     Array m_birthModules, m_lifeModules;
     Array m_first;  ///< What the life of a particle starts from.
     std::string m_size, m_color, m_opacity;  ///< Products of the scales; empty for none.
@@ -693,6 +702,7 @@ private:
             }
         }
         return {{"name", name},
+                {"event", event},
                 {"users", std::move(users)},
                 {"properties", Object{{"bDeterminism", true}, {"randomSeed", m_source.at("seed")}, {"bFixedBounds", true}, {"fixedBounds", BoundsOfEffect()}}},
                 {"emitters", std::move(emitters)}};
@@ -798,7 +808,13 @@ private:
                 }
                 break;
             case Renderer::Kind::Decal: wears("/Engine/BasicShapes/Cube", 1); break;
-            case Renderer::Kind::Light: properties["bUseInverseSquaredFalloff"] = true; break;
+            case Renderer::Kind::Light: {
+                // Unreal asks for care with it, because each such light costs more: only where a material of this effect needs it.
+                const auto shows = [](const render::Material& one) { return one.lit && !gpu::WritesDepth(one.blend); };
+                properties["bUseInverseSquaredFalloff"] = true;
+                properties["bAffectsTranslucency"] = std::any_of(m_effect.materials.begin(), m_effect.materials.end(), shows);
+                break;
+            }
         }
         if (renderer.kind != Renderer::Kind::Light) {
             m_out.features.insert("material");

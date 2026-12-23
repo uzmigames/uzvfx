@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from tests.fixtures import variety
+from tests.fixtures import lit, variety
 from tests.fixtures.brazier_assets import png
 from tests.program import BRAZIER, Picture, change, report
 
@@ -218,3 +218,23 @@ def test_a_png_reads_the_same_in_every_encoding(tmp_path: Path) -> None:
 
     ways = [(0, 1, False), (1, 3, False), (2, 1, True), (3, 3, True), (4, 3, False), (4, 1, True)]
     assert len(set(side_by_side(sheet, ways))) == 1
+
+
+def test_smoke_is_round_and_a_lamp_shines_on_it_and_through_it(tmp_path: Path) -> None:
+    report("preview", lit.write(tmp_path / "lit"), "--out", tmp_path / "out")
+    sheet = Picture(tmp_path / "out" / "sheet.png")
+
+    def warmth(x: int, y: int) -> int:
+        """Red over blue, at a pixel of the seventh frame."""
+        red, _, blue = sheet.at((2 * 384 + x) / sheet.width, (384 + y) / sheet.height)
+        return red - blue
+
+    # Far from the lamp it has the colour of the sky, and is darker at the bottom.
+    assert warmth(111, 192) < 0
+    assert (
+        sum(sheet.at((2 * 384 + 111) / sheet.width, (384 + y) / sheet.height)[1] * k for y, k in ((178, 1), (208, -1)))
+        > 8
+    )
+    # The lamp is below the second one, and behind the third, which is thin.
+    assert warmth(246, 207) > 30 and warmth(246, 180) < 10
+    assert warmth(180, 192) > 60

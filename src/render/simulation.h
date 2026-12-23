@@ -48,6 +48,7 @@ public:
     double Time() const { return static_cast<double>(m_steps) / kStepsPerSecond; }
     const std::vector<EmitterState>& Emitters() const { return m_emitters; }
     size_t Alive() const;
+    const Effect& Of() const { return m_effect; }
     /// Seconds. When a phase starts that an event starts, and when the last phase of all ends.
     double EventStart(size_t phase) const { return m_eventStarts[phase]; }
     double End() const { return m_lastBirth; }

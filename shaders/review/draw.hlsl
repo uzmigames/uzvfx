@@ -1,5 +1,5 @@
 // Last part of the shader of a material: where the particles are, and what the host does before and after the
-// layers. The generated part before it gives kBlend, kLit, kTwoSided, kDecal, kRibbon and `RunLayers`.
+// layers. The generated part before it gives kBlend, kLit, kSmoke, kTwoSided, kDecal, kRibbon and `RunLayers`.
 
 static const uint kSolid = 0, kMasked = 1, kAlpha = 2, kAdditive = 3, kCover = 4, kDistort = 5;
 
@@ -162,13 +162,15 @@ float4 MaterialPS(Varying i) : SV_Target {
 
     opacity = saturate(l.shape * l.fade * opacity);
     float3 color = max(l.color * tint, 0);
-    if (kLit) color *= SceneLight(frame, i.position, l.normal, c.is_surface ? 0 : 1);
+    float hides = kBlend == kCover ? opacity * saturate(l.cover) : opacity;
+    if (kSmoke) l.normal = RoundNormal(i.position - frame.eye, l.uv0, float2(!kRibbon, 1));
+    if (kLit) color *= SceneLight(frame, i.position, l.normal, kSmoke ? hides : -1);
     if (kBlend == kSolid) return float4(color, 1);
     if (kBlend == kMasked) {
         if (opacity < 0.3333) discard;
         return float4(color, 1);
     }
-    if (kBlend == kCover) return float4(color * opacity, opacity * saturate(l.cover));
+    if (kBlend == kCover) return float4(color * opacity, hides);
     if (kBlend == kDistort) return float4(l.offset * float2(1, -1) / (2 * view * float2(frame.tan_x, frame.tan_y)) * saturate(lerp(a.opacity, b.opacity, i.share)), 0, 0);
     return float4(color, opacity);
 }

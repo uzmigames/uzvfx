@@ -1,0 +1,1722 @@
+{
+ "about": "A defect is a change of the effect. What it makes is exported with the mark of the good effect, as if the exporter or the engine had made the mistake; so only the pictures and the state of the system can tell. The good effects come last and stay in the project.",
+ "engine": "Unreal 5.9",
+ "not_seen_in_pictures": [
+  "with half as many particles"
+ ],
+ "broken": {
+  "without its flame": {
+   "effect": "brazier",
+   "caught": true,
+   "passed": false,
+   "errors": [
+    "light that the effect adds: 11 of 16 frames are not ours; at 3.75 s it is 0.0072 in Unreal, and 0.0099 to 0.0104 in our pictures"
+   ],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.2001,
+      0.1978
+     ],
+     "light": [
+      0.0096,
+      0.0071
+     ]
+    },
+    {
+     "coverage": [
+      0.2106,
+      0.2074
+     ],
+     "light": [
+      0.0102,
+      0.008
+     ]
+    },
+    {
+     "coverage": [
+      0.2195,
+      0.2175
+     ],
+     "light": [
+      0.0111,
+      0.0085
+     ]
+    },
+    {
+     "coverage": [
+      0.2106,
+      0.2093
+     ],
+     "light": [
+      0.0106,
+      0.0078
+     ]
+    },
+    {
+     "coverage": [
+      0.1992,
+      0.1982
+     ],
+     "light": [
+      0.0101,
+      0.0074
+     ]
+    },
+    {
+     "coverage": [
+      0.187,
+      0.1851
+     ],
+     "light": [
+      0.0085,
+      0.0065
+     ]
+    },
+    {
+     "coverage": [
+      0.1956,
+      0.194
+     ],
+     "light": [
+      0.009,
+      0.0068
+     ]
+    },
+    {
+     "coverage": [
+      0.2025,
+      0.2012
+     ],
+     "light": [
+      0.0097,
+      0.0078
+     ]
+    },
+    {
+     "coverage": [
+      0.21,
+      0.2083
+     ],
+     "light": [
+      0.0101,
+      0.008
+     ]
+    },
+    {
+     "coverage": [
+      0.2095,
+      0.2082
+     ],
+     "light": [
+      0.0104,
+      0.0078
+     ]
+    },
+    {
+     "coverage": [
+      0.2049,
+      0.204
+     ],
+     "light": [
+      0.0104,
+      0.0078
+     ]
+    },
+    {
+     "coverage": [
+      0.2004,
+      0.2001
+     ],
+     "light": [
+      0.0097,
+      0.0074
+     ]
+    },
+    {
+     "coverage": [
+      0.1955,
+      0.1959
+     ],
+     "light": [
+      0.0094,
+      0.007
+     ]
+    },
+    {
+     "coverage": [
+      0.1957,
+      0.1945
+     ],
+     "light": [
+      0.0099,
+      0.0071
+     ]
+    },
+    {
+     "coverage": [
+      0.1961,
+      0.1947
+     ],
+     "light": [
+      0.0092,
+      0.0073
+     ]
+    },
+    {
+     "coverage": [
+      0.1971,
+      0.1958
+     ],
+     "light": [
+      0.0099,
+      0.0072
+     ]
+    }
+   ],
+   "scene_apart": 0.0083
+  },
+  "with half as many particles": {
+   "effect": "brazier",
+   "caught": false,
+   "passed": true,
+   "errors": [],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.2001,
+      0.1982
+     ],
+     "light": [
+      0.0096,
+      0.0094
+     ]
+    },
+    {
+     "coverage": [
+      0.2106,
+      0.2075
+     ],
+     "light": [
+      0.0102,
+      0.0096
+     ]
+    },
+    {
+     "coverage": [
+      0.2195,
+      0.2163
+     ],
+     "light": [
+      0.0111,
+      0.0101
+     ]
+    },
+    {
+     "coverage": [
+      0.2106,
+      0.2087
+     ],
+     "light": [
+      0.0106,
+      0.01
+     ]
+    },
+    {
+     "coverage": [
+      0.1992,
+      0.1983
+     ],
+     "light": [
+      0.0101,
+      0.0092
+     ]
+    },
+    {
+     "coverage": [
+      0.187,
+      0.1852
+     ],
+     "light": [
+      0.0085,
+      0.0082
+     ]
+    },
+    {
+     "coverage": [
+      0.1956,
+      0.1944
+     ],
+     "light": [
+      0.009,
+      0.0082
+     ]
+    },
+    {
+     "coverage": [
+      0.2025,
+      0.2026
+     ],
+     "light": [
+      0.0097,
+      0.009
+     ]
+    },
+    {
+     "coverage": [
+      0.21,
+      0.2101
+     ],
+     "light": [
+      0.0101,
+      0.0097
+     ]
+    },
+    {
+     "coverage": [
+      0.2095,
+      0.2087
+     ],
+     "light": [
+      0.0104,
+      0.0096
+     ]
+    },
+    {
+     "coverage": [
+      0.2049,
+      0.2038
+     ],
+     "light": [
+      0.0104,
+      0.0086
+     ]
+    },
+    {
+     "coverage": [
+      0.2004,
+      0.2
+     ],
+     "light": [
+      0.0097,
+      0.0085
+     ]
+    },
+    {
+     "coverage": [
+      0.1955,
+      0.1958
+     ],
+     "light": [
+      0.0094,
+      0.0085
+     ]
+    },
+    {
+     "coverage": [
+      0.1957,
+      0.1957
+     ],
+     "light": [
+      0.0099,
+      0.0084
+     ]
+    },
+    {
+     "coverage": [
+      0.1961,
+      0.1963
+     ],
+     "light": [
+      0.0092,
+      0.0084
+     ]
+    },
+    {
+     "coverage": [
+      0.1971,
+      0.1974
+     ],
+     "light": [
+      0.0099,
+      0.0093
+     ]
+    }
+   ],
+   "scene_apart": 0.0083
+  },
+  "30% darker": {
+   "effect": "lit",
+   "caught": true,
+   "passed": false,
+   "errors": [
+    "light that the effect adds: 11 of 16 frames are not ours; at 0.75 s it is 0.0026 in Unreal, and 0.0042 to 0.0042 in our pictures"
+   ],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.0807,
+      0.0819
+     ],
+     "light": [
+      0.0043,
+      0.0029
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0043,
+      0.0029
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0042,
+      0.0028
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0042,
+      0.0027
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0042,
+      0.0027
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0042,
+      0.0026
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0042,
+      0.0026
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0042,
+      0.0026
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0042,
+      0.0026
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0042,
+      0.0026
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0819
+     ],
+     "light": [
+      0.0042,
+      0.0026
+     ]
+    },
+    {
+     "coverage": [
+      0.0042,
+      0.0067
+     ],
+     "light": [
+      0.0,
+      -0.0002
+     ]
+    },
+    {
+     "coverage": [
+      0.0033,
+      0.0053
+     ],
+     "light": [
+      0.0,
+      -0.0001
+     ]
+    },
+    {
+     "coverage": [
+      0.0023,
+      0.0036
+     ],
+     "light": [
+      0.0,
+      -0.0001
+     ]
+    },
+    {
+     "coverage": [
+      0.0012,
+      0.002
+     ],
+     "light": [
+      0.0,
+      -0.0001
+     ]
+    },
+    {
+     "coverage": [
+      0.0003,
+      0.0006
+     ],
+     "light": [
+      0.0,
+      -0.0
+     ]
+    }
+   ],
+   "scene_apart": 0.0091
+  },
+  "without its lamps": {
+   "effect": "lit",
+   "caught": true,
+   "passed": false,
+   "errors": [
+    "share of the picture that the effect changes: 11 of 16 frames are not ours; at 0.07 s it is 0.0503 in Unreal, and 0.0807 to 0.0807 in our pictures",
+    "light that the effect adds: 11 of 16 frames are not ours; at 0.07 s it is 0.0014 in Unreal, and 0.0043 to 0.0043 in our pictures"
+   ],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.0807,
+      0.0503
+     ],
+     "light": [
+      0.0043,
+      0.0014
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0509
+     ],
+     "light": [
+      0.0043,
+      0.0014
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0508
+     ],
+     "light": [
+      0.0042,
+      0.0014
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0508
+     ],
+     "light": [
+      0.0042,
+      0.0015
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0507
+     ],
+     "light": [
+      0.0042,
+      0.0015
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0507
+     ],
+     "light": [
+      0.0042,
+      0.0016
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0507
+     ],
+     "light": [
+      0.0042,
+      0.0016
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0507
+     ],
+     "light": [
+      0.0042,
+      0.0016
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0507
+     ],
+     "light": [
+      0.0042,
+      0.0016
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0507
+     ],
+     "light": [
+      0.0042,
+      0.0016
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0507
+     ],
+     "light": [
+      0.0042,
+      0.0016
+     ]
+    },
+    {
+     "coverage": [
+      0.0042,
+      0.0043
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0033,
+      0.0035
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0023,
+      0.0025
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0012,
+      0.0013
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0003,
+      0.0004
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "scene_apart": 0.0091
+  },
+  "ends 0.3 s late": {
+   "effect": "lit",
+   "caught": true,
+   "passed": false,
+   "errors": [
+    "share of the picture that the effect changes: 2 of 16 frames are not ours; at 1.72 s it is 0.0803 in Unreal, and 0.0033 to 0.0033 in our pictures",
+    "light that the effect adds: 2 of 16 frames are not ours; at 1.72 s it is 0.0041 in Unreal, and 0.0000 to 0.0000 in our pictures"
+   ],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.0807,
+      0.0805
+     ],
+     "light": [
+      0.0043,
+      0.0042
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0043,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0042,
+      0.0803
+     ],
+     "light": [
+      0.0,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0033,
+      0.0803
+     ],
+     "light": [
+      0.0,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0023,
+      0.0045
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0012,
+      0.0035
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0003,
+      0.0026
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "scene_apart": 0.0091
+  },
+  "never ends": {
+   "effect": "lit",
+   "caught": true,
+   "passed": false,
+   "errors": [
+    "/Game/VFX/Attacks/Lit/NS_Lit is still active half a second after its last particle should be gone",
+    "share of the picture that the effect changes: 5 of 16 frames are not ours; at 2.13 s it is 0.0181 in Unreal, and 0.0003 to 0.0003 in our pictures"
+   ],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.0807,
+      0.0805
+     ],
+     "light": [
+      0.0043,
+      0.0042
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0043,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0042,
+      0.0182
+     ],
+     "light": [
+      0.0,
+      -0.0003
+     ]
+    },
+    {
+     "coverage": [
+      0.0033,
+      0.0179
+     ],
+     "light": [
+      0.0,
+      -0.0003
+     ]
+    },
+    {
+     "coverage": [
+      0.0023,
+      0.018
+     ],
+     "light": [
+      0.0,
+      -0.0004
+     ]
+    },
+    {
+     "coverage": [
+      0.0012,
+      0.018
+     ],
+     "light": [
+      0.0,
+      -0.0004
+     ]
+    },
+    {
+     "coverage": [
+      0.0003,
+      0.0181
+     ],
+     "light": [
+      0.0,
+      -0.0005
+     ]
+    }
+   ],
+   "scene_apart": 0.0091
+  },
+  "changed after the export": {
+   "effect": "brazier",
+   "caught": true,
+   "passed": false,
+   "errors": [
+    "/Game/VFX/Biomes/AbyssalBrazierFlame/NS_AbyssalBrazierFlame was made from another state of the effect; export it again"
+   ]
+  },
+  "never exported": {
+   "effect": "brazier",
+   "caught": true,
+   "passed": false,
+   "errors": [
+    "/Game/VFX/Biomes/NeverExported/NS_NeverExported is not in the project; export the effect first"
+   ]
+  }
+ },
+ "good": {
+  "brazier": {
+   "passed": true,
+   "errors": [],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.2001,
+      0.1991
+     ],
+     "light": [
+      0.0096,
+      0.01
+     ]
+    },
+    {
+     "coverage": [
+      0.2106,
+      0.2094
+     ],
+     "light": [
+      0.0102,
+      0.0112
+     ]
+    },
+    {
+     "coverage": [
+      0.2195,
+      0.2192
+     ],
+     "light": [
+      0.0111,
+      0.0108
+     ]
+    },
+    {
+     "coverage": [
+      0.2106,
+      0.2103
+     ],
+     "light": [
+      0.0106,
+      0.01
+     ]
+    },
+    {
+     "coverage": [
+      0.1992,
+      0.2001
+     ],
+     "light": [
+      0.0101,
+      0.0099
+     ]
+    },
+    {
+     "coverage": [
+      0.187,
+      0.1875
+     ],
+     "light": [
+      0.0085,
+      0.0089
+     ]
+    },
+    {
+     "coverage": [
+      0.1956,
+      0.1961
+     ],
+     "light": [
+      0.009,
+      0.0096
+     ]
+    },
+    {
+     "coverage": [
+      0.2025,
+      0.2031
+     ],
+     "light": [
+      0.0097,
+      0.0105
+     ]
+    },
+    {
+     "coverage": [
+      0.21,
+      0.2101
+     ],
+     "light": [
+      0.0101,
+      0.0105
+     ]
+    },
+    {
+     "coverage": [
+      0.2095,
+      0.2084
+     ],
+     "light": [
+      0.0104,
+      0.0102
+     ]
+    },
+    {
+     "coverage": [
+      0.2049,
+      0.2053
+     ],
+     "light": [
+      0.0104,
+      0.0103
+     ]
+    },
+    {
+     "coverage": [
+      0.2004,
+      0.2017
+     ],
+     "light": [
+      0.0097,
+      0.01
+     ]
+    },
+    {
+     "coverage": [
+      0.1955,
+      0.1975
+     ],
+     "light": [
+      0.0094,
+      0.0098
+     ]
+    },
+    {
+     "coverage": [
+      0.1957,
+      0.1967
+     ],
+     "light": [
+      0.0099,
+      0.01
+     ]
+    },
+    {
+     "coverage": [
+      0.1961,
+      0.1973
+     ],
+     "light": [
+      0.0092,
+      0.0103
+     ]
+    },
+    {
+     "coverage": [
+      0.1971,
+      0.1975
+     ],
+     "light": [
+      0.0099,
+      0.0098
+     ]
+    }
+   ],
+   "scene_apart": 0.0083
+  },
+  "lit": {
+   "passed": true,
+   "errors": [],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.0807,
+      0.0805
+     ],
+     "light": [
+      0.0043,
+      0.0042
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0043,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0804
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0806,
+      0.0803
+     ],
+     "light": [
+      0.0042,
+      0.0041
+     ]
+    },
+    {
+     "coverage": [
+      0.0042,
+      0.0043
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0033,
+      0.0035
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0023,
+      0.0025
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0012,
+      0.0013
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0003,
+      0.0004
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "scene_apart": 0.0091
+  },
+  "variety": {
+   "passed": true,
+   "errors": [],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.0,
+      0.0
+     ],
+     "light": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0316,
+      0.0313
+     ],
+     "light": [
+      0.0051,
+      0.0053
+     ]
+    },
+    {
+     "coverage": [
+      0.0398,
+      0.0392
+     ],
+     "light": [
+      0.0137,
+      0.0135
+     ]
+    },
+    {
+     "coverage": [
+      0.0406,
+      0.0399
+     ],
+     "light": [
+      0.0142,
+      0.0141
+     ]
+    },
+    {
+     "coverage": [
+      0.0364,
+      0.0359
+     ],
+     "light": [
+      0.0194,
+      0.0186
+     ]
+    },
+    {
+     "coverage": [
+      0.0359,
+      0.0353
+     ],
+     "light": [
+      0.0145,
+      0.0145
+     ]
+    },
+    {
+     "coverage": [
+      0.028,
+      0.0278
+     ],
+     "light": [
+      0.0004,
+      0.0004
+     ]
+    },
+    {
+     "coverage": [
+      0.025,
+      0.025
+     ],
+     "light": [
+      -0.0013,
+      -0.0013
+     ]
+    },
+    {
+     "coverage": [
+      0.0686,
+      0.0604
+     ],
+     "light": [
+      0.0206,
+      0.0134
+     ]
+    },
+    {
+     "coverage": [
+      0.0679,
+      0.0595
+     ],
+     "light": [
+      0.0257,
+      0.0205
+     ]
+    },
+    {
+     "coverage": [
+      0.0645,
+      0.0543
+     ],
+     "light": [
+      0.0346,
+      0.0297
+     ]
+    },
+    {
+     "coverage": [
+      0.0637,
+      0.0536
+     ],
+     "light": [
+      0.027,
+      0.0263
+     ]
+    },
+    {
+     "coverage": [
+      0.0217,
+      0.0193
+     ],
+     "light": [
+      0.0036,
+      0.0037
+     ]
+    },
+    {
+     "coverage": [
+      0.0037,
+      0.0022
+     ],
+     "light": [
+      -0.0001,
+      -0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.0032,
+      0.0022
+     ],
+     "light": [
+      -0.0001,
+      -0.0
+     ]
+    },
+    {
+     "coverage": [
+      0.001,
+      0.0015
+     ],
+     "light": [
+      -0.0001,
+      -0.0
+     ]
+    }
+   ],
+   "scene_apart": 0.0088
+  },
+  "crowd": {
+   "passed": true,
+   "errors": [],
+   "ours_and_unreal": [
+    {
+     "coverage": [
+      0.2014,
+      0.2027
+     ],
+     "light": [
+      0.01,
+      0.0101
+     ]
+    },
+    {
+     "coverage": [
+      0.2156,
+      0.2174
+     ],
+     "light": [
+      0.0164,
+      0.0183
+     ]
+    },
+    {
+     "coverage": [
+      0.2014,
+      0.2035
+     ],
+     "light": [
+      0.0193,
+      0.0224
+     ]
+    },
+    {
+     "coverage": [
+      0.1879,
+      0.1906
+     ],
+     "light": [
+      0.0215,
+      0.0247
+     ]
+    },
+    {
+     "coverage": [
+      0.202,
+      0.2042
+     ],
+     "light": [
+      0.0231,
+      0.0262
+     ]
+    },
+    {
+     "coverage": [
+      0.2116,
+      0.214
+     ],
+     "light": [
+      0.0243,
+      0.0269
+     ]
+    },
+    {
+     "coverage": [
+      0.2093,
+      0.2128
+     ],
+     "light": [
+      0.0239,
+      0.0264
+     ]
+    },
+    {
+     "coverage": [
+      0.2035,
+      0.2078
+     ],
+     "light": [
+      0.0234,
+      0.0264
+     ]
+    },
+    {
+     "coverage": [
+      0.1979,
+      0.201
+     ],
+     "light": [
+      0.0224,
+      0.0247
+     ]
+    },
+    {
+     "coverage": [
+      0.1981,
+      0.2015
+     ],
+     "light": [
+      0.022,
+      0.0249
+     ]
+    },
+    {
+     "coverage": [
+      0.1987,
+      0.2032
+     ],
+     "light": [
+      0.0227,
+      0.0239
+     ]
+    },
+    {
+     "coverage": [
+      0.022,
+      0.0195
+     ],
+     "light": [
+      0.0156,
+      0.0176
+     ]
+    },
+    {
+     "coverage": [
+      0.0174,
+      0.0166
+     ],
+     "light": [
+      0.0096,
+      0.0097
+     ]
+    },
+    {
+     "coverage": [
+      0.0113,
+      0.0092
+     ],
+     "light": [
+      0.0043,
+      0.004
+     ]
+    },
+    {
+     "coverage": [
+      0.0049,
+      0.0029
+     ],
+     "light": [
+      0.0013,
+      0.0011
+     ]
+    },
+    {
+     "coverage": [
+      0.0007,
+      0.0007
+     ],
+     "light": [
+      0.0001,
+      0.0002
+     ]
+    }
+   ],
+   "scene_apart": 0.0083
+  }
+ }
+}

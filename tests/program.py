@@ -15,9 +15,9 @@ PROGRAM = ROOT / "zig-out" / "bin" / "uzvfx.exe"
 BRAZIER = ROOT / "tests" / "fixtures" / "brazier"
 
 
-def run(*arguments: str | Path) -> subprocess.CompletedProcess[str]:
+def run(*arguments: str | Path, timeout: float = 120) -> subprocess.CompletedProcess[str]:
     command = [str(PROGRAM), *map(str, arguments)]
-    return subprocess.run(command, capture_output=True, encoding="utf-8", timeout=120, check=False)
+    return subprocess.run(command, capture_output=True, encoding="utf-8", timeout=timeout, check=False)
 
 
 def report(*arguments: str | Path, status: int = 0) -> dict[str, Any]:

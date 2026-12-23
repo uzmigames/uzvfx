@@ -8,6 +8,7 @@
 #include "render/assets.h"
 #include "render/snapshot.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 
@@ -37,6 +38,8 @@ struct Drawing {
     std::vector<Measurement> measurements;  ///< One per shot.
 };
 
+/// Lit, seen through and without a surface of its own: light goes around and through it (common.hlsl).
+bool IsSmoke(const Material& material, Renderer::Kind kind);
 /// The HLSL of a material on a kind of renderer, whole.
 std::string MaterialSource(const Effect& effect, const Material& material, const package::Files& files, Renderer::Kind kind);
 
@@ -47,9 +50,9 @@ public:
                   const std::vector<Triangles>& meshes, const Recorder& recorder);
     ~SceneRenderer();
 
-    /// `light`, if given, gets the last shot as it is before the bloom and the tone mapping: RGBA of 16-bit floats, and
+    /// `light`, if given, gets each shot as it is before the bloom and the tone mapping: RGBA of 16-bit floats, and
     /// `kDetail` pixels for each one on both sides.
-    Drawing Draw(uint32_t width, uint32_t height, std::span<const Shot> shots, std::vector<std::byte>* light = nullptr);
+    Drawing Draw(uint32_t width, uint32_t height, std::span<const Shot> shots, const std::function<void(size_t shot, const std::vector<std::byte>& light)>& light = {});
     static constexpr uint32_t kDetail = 2;
 
 private:

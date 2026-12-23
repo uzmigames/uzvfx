@@ -7,6 +7,7 @@
 #include "generate/generate.h"
 #include "gpu/device.h"
 #include "niagara/export.h"
+#include "niagara/review.h"
 #include "package/package.h"
 #include "package/validate.h"
 #include "render/preview.h"
@@ -191,24 +192,23 @@ Outcome Generate(const Arguments& arguments) {
     return outcome;
 }
 
-/// The pictures and the report in the folder `out`.
-Outcome Look(const Arguments& arguments, bool judge) {
+/// Of an earlier run: if this one fails, they must not look like its result.
+void ForgetPictures(const fs::path& out) {
+    std::error_code ignored;
+    for (const char* name : {"poster.png", "sheet.png", "game.png", "breakdown.png", "unreal_sheet.png", "unreal_game.png", "unreal_row.png"}) fs::remove(out / name, ignored);
+}
+
+Outcome Preview(const Arguments& arguments) {
     Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
     if (!checked.outcome.passed) return std::move(checked.outcome);
     const fs::path out = PathFromUtf8(arguments.Text("out"));
     MakeFolder(out);
-    std::error_code ignored;
-    // Of an earlier run: if this one fails, they must not look like its result.
-    for (const char* name : {"poster.png", "sheet.png", "game.png", "breakdown.png"}) fs::remove(out / name, ignored);
+    ForgetPictures(out);
     package::Files files;
-    Outcome outcome = render::Preview(checked.package, checked.validation, {out / "preview.log", arguments.Has("breakdown"), judge, arguments.Has("validate")}, files);
+    Outcome outcome = render::Preview(checked.package, checked.validation, {.log = out / "preview.log", .breakdown = arguments.Has("breakdown"), .validate = arguments.Has("validate")}, files);
     for (const auto& [name, bytes] : files) WriteFile(out / name, bytes);
     return outcome;
 }
-
-Outcome Preview(const Arguments& arguments) { return Look(arguments, false); }
-
-Outcome Review(const Arguments& arguments) { return Look(arguments, true); }
 
 /// "Abyssal Brazier" from "abyssal-brazier".
 std::string Words(std::string text) {
@@ -296,16 +296,17 @@ Outcome Check(const Arguments& arguments) {
     return std::move(checked.outcome);
 }
 
+niagara::Destination DestinationOf(const Arguments& arguments) {
+    return {.engine = PathFromUtf8(arguments.Text("engine")), .project = PathFromUtf8(arguments.Text("project")), .folder = arguments.Has("folder") ? arguments.Text("folder") : "/Game/VFX"};
+}
+
 Outcome Export(const Arguments& arguments) {
     WantNiagara(arguments);
     Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
     const std::optional<niagara::Plan> plan = PlanOf(checked);
     if (!plan) return std::move(checked.outcome);
     Object& report = checked.outcome.report;
-    const Object answer = niagara::Export(*plan, checked.package.files,
-                                          {.engine = PathFromUtf8(arguments.Text("engine")),
-                                           .project = PathFromUtf8(arguments.Text("project")),
-                                           .folder = arguments.Has("folder") ? arguments.Text("folder") : "/Game/VFX"});
+    const Object answer = niagara::Export(*plan, checked.package.files, DestinationOf(arguments));
     checked.outcome.passed = std::get<bool>(answer.at("passed").data);
     for (const char* key : {"systems", "new_masters", "masters_in_project"}) {
         if (const Value* found = json::Find(answer, key)) report[key] = *found;
@@ -314,6 +315,33 @@ Outcome Export(const Arguments& arguments) {
     for (const Value& problem : std::get<Array>(answer.at("problems").data)) errors.emplace_back(Object{{"file", arguments.Text("project")}, {"path", ""}, {"message", problem}});
     report["errors"] = std::move(errors);
     return std::move(checked.outcome);
+}
+
+Outcome Review(const Arguments& arguments) {
+    const bool engine = arguments.Has("target");
+    if (engine) WantNiagara(arguments);
+    if (engine && !arguments.Has("project")) throw InputError("--project: the one that has the exported effect");
+    Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
+    const std::optional<niagara::Plan> plan = engine ? PlanOf(checked) : std::nullopt;
+    if (!checked.outcome.passed) return std::move(checked.outcome);
+    const fs::path out = PathFromUtf8(arguments.Text("out"));
+    MakeFolder(out);
+    ForgetPictures(out);
+    package::Files files;
+    niagara::Ours ours;
+    render::PreviewOptions options{.log = out / "preview.log", .judge = true};
+    if (engine) options.light = [&](uint32_t chance, size_t frame, const std::vector<std::byte>& light) { ours.Take(chance, frame, light); };
+    Outcome outcome = render::Preview(checked.package, checked.validation, options, files);
+    // What is broken in our own pictures is not worth the minute that Unreal takes.
+    if (engine && outcome.passed) {
+        niagara::Review(render::Load(checked.validation), *plan, checked.package.files, DestinationOf(arguments), ours, outcome.report, files);
+        outcome.passed = std::get<Array>(outcome.report.at("errors").data).empty();
+        Object report = outcome.report;
+        for (const char* key : {"adapter", "shaders", "times_ms"}) report.erase(key);
+        files["report.json"] = json::WriteReadable(std::move(report));
+    }
+    for (const auto& [name, bytes] : files) WriteFile(out / name, bytes);
+    return outcome;
 }
 
 Outcome Selftest(const Arguments& arguments) {
@@ -354,8 +382,13 @@ const std::vector<Operation>& Operations() {
           {"validate", Kind::Flag, "with the D3D12 debug layer; any message fails"}},
          Preview},
         {"review",
-         "Judges how an effect moves: it is seen, it ends, its loop closes, and it stays inside its bounds.",
-         {kInput, {"out", Kind::Path, "a folder for poster.png, sheet.png, game.png and report.json", true}},
+         "Judges how an effect moves: it is seen, it ends, its loop closes, and it stays inside its bounds. With --target also inside an engine.",
+         {kInput,
+          {"out", Kind::Path, "a folder for the pictures and report.json", true},
+          {"target", Kind::Text, "niagara: also the exported effect in Unreal, in the same scene"},
+          {"project", Kind::Path, "the .uproject that it was exported to; not open in an editor"},
+          {"folder", Kind::Text, "of the content; /Game/VFX by default"},
+          {"engine", Kind::Path, "the folder of Unreal 5.9; else the environment variable UZVFX_UNREAL"}},
          Review},
         {"publish",
          "Draws an effect and puts it into a catalogue: <category>/<name>/ with the .uzvc, preview.png and sheet.png.",
