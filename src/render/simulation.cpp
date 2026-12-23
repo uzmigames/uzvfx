@@ -156,8 +156,8 @@ void Simulation::Emit(const Emitter& emitter, EmitterState& state, double phaseS
     if (begin >= end) return;
     const double rate = emitter.amount.Number(static_cast<float>((begin - phaseStart) / duration), identity);
     state.owed += rate * (end - begin);
-    while (state.owed >= 1) {
-        state.owed -= 1;
+    while (state.owed >= 1 - kSameMoment) {  // or rounding would cost the last one of a window
+        state.owed = std::max(0.0, state.owed - 1);
         Birth(emitter, state, phaseStart, std::max(begin, end - state.owed / rate), to);
     }
 }

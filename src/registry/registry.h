@@ -15,6 +15,7 @@ struct Parameter {
     enum class Kind {
         Input,  ///< A path given by position; required.
         Path,   ///< `--name <path>`
+        Text,   ///< `--name <text>`
         Flag,   ///< `--name`
     };
     std::string name;
@@ -23,7 +24,7 @@ struct Parameter {
     bool required = false;
 };
 
-/// The parameters given by the caller, by name: a path as text, a flag as true.
+/// The parameters given by the caller, by name: a path or a text as text, a flag as true.
 class Arguments {
 public:
     explicit Arguments(json::Object values) : m_values(std::move(values)) {}

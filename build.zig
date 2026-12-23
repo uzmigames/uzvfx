@@ -82,6 +82,10 @@ const runtime_files = [_][2][]const u8{
     .{ "thirdparty/agility/build/native/bin/x64/d3d12SDKLayers.dll", "D3D12/d3d12SDKLayers.dll" },
 };
 
+const niagara_files = [_][]const u8{
+    "catalogue/ue-5.9.json", "export.py", "host.py", "job.py", "niagara.py", "plan.py", "systems.py",
+};
+
 const zlib_sources = [_][]const u8{
     "adler32.c",  "compress.c", "crc32.c",   "deflate.c", "inffast.c", "inflate.c",
     "inftrees.c", "trees.c",    "uncompr.c", "zutil.c",
@@ -98,6 +102,8 @@ const own_sources = [_][]const u8{
     "src/gpu/core_log.cpp",
     "src/gpu/device.cpp",
     "src/gpu/shaders.cpp",
+    "src/niagara/export.cpp",
+    "src/niagara/plan.cpp",
     "src/package/package.cpp",
     "src/package/schema.cpp",
     "src/package/validate.cpp",
@@ -144,6 +150,11 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(exe);
     for (runtime_files) |file| {
         b.getInstallStep().dependOn(&b.addInstallBinFile(b.path(file[0]), file[1]).step);
+    }
+
+    // What `uzvfx export` runs inside Unreal and around it.
+    for (niagara_files) |file| {
+        b.getInstallStep().dependOn(&b.addInstallBinFile(b.path(b.fmt("targets/niagara/{s}", .{file})), b.fmt("niagara/{s}", .{file})).step);
     }
 
     const tests = addProgram(b, "uzvfx-tests", "tests/native_tests.cpp", &.{ own, core }, target, optimize);

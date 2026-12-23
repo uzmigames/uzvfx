@@ -33,12 +33,17 @@ struct Curve {
 float Chance(uint32_t identity, uint32_t slot);
 uint32_t Mix(uint32_t a, uint32_t b);
 
+/// No parameter begins with a capital letter, so this never meets the name of one.
+inline constexpr char kAttachmentPrefix[] = "Attachment_";
+
 /// A value of the format in any of its forms. `time` goes from 0 to 1; `identity` is that of the particle.
 struct Setting {
     enum class Form : uint8_t { Constant, Random, Curve };
     Form form = Form::Constant;
     Numbers from{}, to{};
     Curve curve;
+    /// Of a constant that the game may set: the name of the parameter, or `kAttachmentPrefix` and that of the attachment.
+    std::string variable{};
     uint32_t slot = 0;  ///< Of the random numbers; from the place in the file, so that an edit elsewhere changes nothing here.
 
     Numbers At(float time, uint32_t identity) const;
@@ -102,6 +107,7 @@ struct Emitter {
     std::string id;
     uint32_t seed = 0;
     size_t phase = 0;
+    bool local = false;  ///< Moves with the effect; otherwise particles stay where they were born.
     bool continuous = false;  ///< `amount` is a rate per second, not a count.
     Setting amount;
     double delay = 0;

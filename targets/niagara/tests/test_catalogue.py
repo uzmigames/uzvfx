@@ -13,7 +13,8 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
-from make_catalogue import resolve, text  # noqa: E402
+from make_catalogue import text  # noqa: E402
+from plan import resolve  # noqa: E402
 
 FILE = HERE / "catalogue" / "ue-5.9.json"
 # name → one stack where it must stand, and inputs that must be known with their type

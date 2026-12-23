@@ -184,7 +184,7 @@
         "id": {"$ref": "#/$defs/id"},
         "phase": {"$ref": "#/$defs/id", "x-ref": "phase"},
         "importance": {"enum": ["gameplay", "important", "cosmetic"]},
-        "space": {"enum": ["local", "world"], "description": "local: particles move with the effect. world: they stay where they were born."},
+        "space": {"enum": ["local", "world"], "description": "local: particles move with the effect. world: they stay where they were born, and `acceleration` and the `scroll` of `curl_noise` point along the axes of the world. Everything else is always relative to the effect."},
         "spawn": {
           "oneOf": [
             {

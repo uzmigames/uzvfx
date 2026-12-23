@@ -9,7 +9,7 @@
 
 Visual effects tool for AI agents and automated pipelines. **Describe an effect once, keep it in one file, export it to the engine.**
 
-UzVFX is a C++23 effect compiler, renderer and exporter on a render core vendored from UzEngine. Spells, attacks and level effects are written as an engine-neutral description, packed with their models, shaders and textures into a single `.uzvc` file, and exported to Niagara in Unreal Engine 5.9. The goal is to produce effects at the level of Path of Exile 2 and Lost Ark for the UzmiGames Assets3D pipeline, without opening an editor. UzVFX is in its first phase: an effect can be written by hand, checked, drawn and packed into one file, but not exported yet.
+UzVFX is a C++23 effect compiler, renderer and exporter on a render core vendored from UzEngine. Spells, attacks and level effects are written as an engine-neutral description, packed with their models, shaders and textures into a single `.uzvc` file, and exported to Niagara in Unreal Engine 5.9. The goal is to produce effects at the level of Path of Exile 2 and Lost Ark for the UzmiGames Assets3D pipeline, without opening an editor. UzVFX is in its first phase: an effect can be written by hand, checked, drawn, packed into one file and exported to Niagara, but still without its materials, textures and meshes.
 
 ## Contents
 
@@ -48,7 +48,7 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 
 | Target | Status |
 |--------|--------|
-| **Niagara, Unreal 5.9** | First target. Creating, saving and reading back a system without the editor was tested |
+| **Niagara, Unreal 5.9** | First target. Emitters, movement, curves and renderers are exported; materials, textures and meshes are not yet |
 | **Godot / Unity / UzEngine** | Planned after the three phases below; nothing waits for them |
 
 | Platform | Status |
@@ -64,16 +64,16 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **2** — The quality | Open | A creature attack and a projectile spell, accepted in the engine |
 | **3** — The scale | Open | Recipe library, MCP server, cost measured in the game |
 
-**Active work:** the Niagara adapter (`phase1c_niagara-build-adapter`). Next: the Unreal materials. Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
+**Active work:** the Unreal materials (`phase1d_niagara-material-library`). Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
 
 ## Capabilities
 
 | Area | State | Evidence and limits |
 |------|-------|---------------------|
 | **Render base** | Working | `uzvfx selftest`: six blend modes checked by their pixels; a scene of 900 GPU particles, a mesh emitter, depth fade, bloom and tone mapping, byte-identical between processes, no message from the D3D12 debug layer. Measured on one machine only, with an RTX 4090 |
-| **Effect renderer** | Working | `uzvfx preview`: sprites, meshes, ribbons, decals, lights, distortion and the ten simulation modules; under a second for the brazier, byte-identical between runs ([what was built](docs/analysis/uzvfx-foundation/12-render-base.md)). Not compared with Unreal yet; no tiers, collision or OpenEXR |
+| **Effect renderer** | Working | `uzvfx preview`: sprites, meshes, ribbons, decals, lights, distortion and the ten simulation modules; under a second for the brazier, byte-identical between runs ([what was built](docs/analysis/uzvfx-foundation/12-render-base.md)). The picture is not compared with Unreal yet; no tiers, collision or OpenEXR |
 | **Texture generator** | Working | `uzvfx generate`: tiling noise, masks, ramps and flow maps, from a JSON source |
-| **Niagara without the editor** | Tested in a spike | A system was created, saved, read back and rendered ([analysis](docs/analysis/uzvfx-foundation/03-niagara-5.9-headless.md)). Replacing an asset in use still has to be proven |
+| **Niagara export** | Working, no looks yet | `uzvfx export`: builds the systems without a window, reads them back and compares every value; what was there stays if anything is wrong. The particles were compared with our simulator step by step ([numbers](docs/analysis/uzvfx-foundation/evidence/niagara-conformance.json)). `uzvfx check` lists what is approximated or missing |
 | **Materials, textures and meshes in Unreal** | **Not tested** | The largest open risk; proven first in the material task |
 | **`.uzvc` package** | Working | `validate`, `pack`, `unpack` and `inspect`; same content, same bytes; hostile archives refused. Every rule has a test that breaks it ([format](docs/analysis/uzvfx-foundation/05-file-format.md)) |
 | **Material layers** | Started | Twelve HLSL functions, drawn by our renderer. Not used in Unreal yet |
@@ -87,6 +87,8 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | [`src/package/`](src/package/) | Schemas, rules, ZIP, folder form | C++23 |
 | [`src/render/`](src/render/) | Simulation, materials, review scene, sheet and measurements; their shaders are in [`shaders/review/`](shaders/review/) | C++23 / HLSL |
 | [`src/generate/`](src/generate/) | Noise, masks, ramps and flow maps | C++23 |
+| [`src/niagara/`](src/niagara/) | From an effect to a plan for Niagara, the table of what Niagara supports, the call of the adapter | C++23 |
+| [`targets/niagara/`](targets/niagara/) | Unreal 5.9 adapter: catalogue of modules, build, read-back, safe replacement | Python |
 | [`src/registry/`](src/registry/) | The operations, from which the command line is made | C++23 |
 | [`src/gpu/`](src/gpu/) | Device, drawing layer, shader cache, read-back | C++23 |
 | [`src/selftest/`](src/selftest/) | The checks of `uzvfx selftest`; their shaders are in [`shaders/selftest/`](shaders/selftest/) | C++23 / HLSL |
@@ -104,7 +106,7 @@ Planned by the [architecture](docs/analysis/uzvfx-foundation/06-architecture.md)
 ```
 UzVFX/
 ├── src/              also: MCP
-├── targets/niagara/  Unreal 5.9 adapter and master materials
+├── targets/niagara/  also: master materials
 └── library/          Recipes, curves, ramps, textures and meshes of our own
 ```
 
@@ -115,6 +117,7 @@ UzVFX/
 - Windows 10/11 x64
 - **[Zig 0.15.2](https://ziglang.org/download/0.15.2/release-notes.html) exactly**; it brings the C++ compiler
 - A GPU and driver with DX12 and Shader Model 6.6
+- For the export: Unreal Engine 5.9, and a project with the plugins ToolsetRegistry and NiagaraToolsets
 - For the quality gate: Python 3.13 with `ruff`, `mypy`, `pytest` and `jsonschema`
 
 ### Build and check
@@ -132,6 +135,12 @@ The brazier of the tests is a complete effect to start from:
 .\zig-out\bin\uzvfx.exe preview tests\fixtures\brazier --out zig-out\brazier    # look at sheet.png
 .\zig-out\bin\uzvfx.exe pack tests\fixtures\brazier --out zig-out\brazier.uzvc
 .\zig-out\bin\uzvfx.exe inspect zig-out\brazier.uzvc
+```
+
+The same effect in an Unreal project, which must not be open in an editor (one to three minutes):
+
+```powershell
+.\zig-out\bin\uzvfx.exe export tests\fixtures\brazier --target niagara --project C:\Game\Game.uproject --engine C:\UE_5.9
 ```
 
 | Command | Runs |
@@ -153,6 +162,8 @@ Exit codes: 0 passed, 1 invalid input, 2 a check failed. Every command prints a 
 | `uzvfx inspect <folder or .uzvc>` | Identity, emitters, parameters, files and sizes |
 | `uzvfx preview <folder or .uzvc> --out <folder> [--breakdown] [--validate]` | Poster, sheet of 16 frames, view from the game camera, and measurements. `--breakdown` adds the effect without each emitter and each layer |
 | `uzvfx generate <source.json> --out <file.png>` | A texture: tiling noise, masks, ramps, flow maps ([source](schemas/texture.schema.json)) |
+| `uzvfx check <folder or .uzvc> --target niagara [--plan <file>]` | What Niagara gets as it is, approximated or not at all, without opening Unreal |
+| `uzvfx export <folder or .uzvc> --target niagara --project <.uproject> [--folder /Game/VFX] [--engine <folder>]` | Systems in the Unreal project, read back and compared. The engine can also come from `UZVFX_UNREAL` |
 | `uzvfx selftest [--out <folder>] [--validate] [--no-cache]` | Device, shaders, blend modes, drawing and read-back. `--validate` turns the D3D12 debug layer on, and any message fails the test |
 
 Planned:
@@ -160,8 +171,6 @@ Planned:
 | Command | Description |
 |---------|-------------|
 | `uzvfx new`, `render-recipe` | An effect from a template and parameters |
-| `uzvfx check --target niagara` | What the target supports, without opening the engine |
-| `uzvfx export --target niagara` | Assets in the Unreal project, and a report |
 | `uzvfx review --target niagara` | Sheet of the final look, rendered by Unreal |
 | `uzvfx publish` | Copy to the catalogue folder |
 
@@ -245,7 +254,8 @@ An effect passes five gates: the file, the engine, the movement, the look and th
 |----------|--------|------|
 | `codespell.yml` | Ubuntu | Codespell on the tree |
 
-GitHub-hosted runners have no suitable GPU and no Unreal, so `zig build gate` and the export checks run on the owner's machine.
+GitHub-hosted runners have no suitable GPU and no Unreal, so `zig build gate` and the export checks run on the owner's machine. The comparison with Niagara is separate, because it needs Unreal and some minutes:
+`python -B -m targets.niagara.tests.conformance <.uproject>`.
 
 ## Thirdparty Dependencies
 

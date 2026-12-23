@@ -74,8 +74,8 @@ A **small set of master materials with instances**, not one generated material p
 ## F-031 — Each target declares what it supports
 
 - **Evidence:** Niagara has gaps on this path (F-018); Godot, Unity and UzEngine will each have their own.
-- **Impact:** every exporter ships a **capability table**: supported, approximated (with a note in the report) or refused. `uzvfx check --target niagara`
-  answers before Unreal is opened. No feature is ever dropped without a message. Our renderer has the same table, so a preview never hides a missing feature.
+- **Impact:** every exporter ships a **capability table**: supported, approximated or missing, the last two with a note in the report. `uzvfx check --target niagara`
+  answers before Unreal is opened. A missing feature does not stop the export. No feature is ever dropped without a message. Our renderer has the same table, so a preview never hides a missing feature.
 - **Confidence:** high.
 
 ## How the effect becomes Niagara
@@ -83,12 +83,14 @@ A **small set of master materials with instances**, not one generated material p
 | UzVFX | Niagara 5.9 |
 |---|---|
 | effect | `NS_<Name>`, one system |
-| emitters with the same particles | one emitter with several renderers (F-010) |
-| fewer than about 100 particles, or a light renderer | CPU simulation |
+| emitter with several renderers | one emitter with the same renderers (F-010); a copy for each one that needs other attributes, such as a second light |
+| up to about 100 particles alive, or a ribbon, light or decal | CPU simulation |
 | more | GPU simulation with fixed bounds |
+| spawn, first values, noise, last step of the movement | modules of Epic |
+| other simulation modules | "Set Parameters" with the formulas of our simulator, because Epic's modules have others |
 | parameters, attachments | user variables `User.*` |
 | curve | dynamic input with curve keys (tested) |
-| importance, tier | effect type and scalability settings |
+| tier | quality levels and spawn scale of each emitter; importance is missing, it needs an effect type of the game |
 | texture, mesh, material | `T_`, `SM_`, `MI_`, as in Assets3D |
 | channels of a texture | reordered from the names in the format (`13-effect-playbook.md`, section 4) |
 | phases started by an event | separate systems for cast, travel and impact, started by the game |
@@ -97,7 +99,8 @@ A **small set of master materials with instances**, not one generated material p
 match how PoE2 splits a skill (F-005) and do not need events between emitters, which were not tested.
 
 **What "equal" means between our renderer and Niagara:** the same layers give the same picture for the same particle (parity sheet). The path of each random particle does not have to
-match; coverage, brightness and bounds over time do, within a tolerance measured in task 6.
+match; coverage, brightness and bounds over time do, within a tolerance measured in task 6. Particles without chance are compared one by one
+([evidence](evidence/niagara-conformance.json)): place, speed, size, colour and age.
 
 ## Operations
 

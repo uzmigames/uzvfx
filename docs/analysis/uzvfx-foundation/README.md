@@ -47,5 +47,7 @@ Planning of UzVFX: a headless system to create visual effects, stored in a singl
 | [evidence/poe2-anatomy.json](evidence/poe2-anatomy.json) | composition by kind of effect, blend modes, real particle counts; made by `tools/research/poe2_anatomy.py` |
 | [evidence/niagara-probe.json](evidence/niagara-probe.json), [sheet](evidence/niagara-probe-sheet.png) | steps, times, compile state and frames; made by `spikes/niagara-headless/` |
 | [evidence/render-core-spike.json](evidence/render-core-spike.json), [sheet](evidence/render-core-spike-sheet.png) | times, checks and frames; made by `spikes/render-core/` |
+| [evidence/niagara-replacement.json](evidence/niagara-replacement.json) | ways to replace a system that a level uses; made by `targets/niagara/tests/replacement_proof.py` |
+| [evidence/niagara-conformance.json](evidence/niagara-conformance.json) | how far the particles of Niagara are from those of our simulator; made by `targets/niagara/tests/conformance.py` |
 
 **Assumption:** written in English, as `.rulebook/rulebook.json` sets (`outputLanguage: "en"`) and as the analyses of the sister projects are.

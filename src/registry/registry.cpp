@@ -4,6 +4,7 @@
 #include "core/png.h"
 #include "core/sha256.h"
 #include "generate/generate.h"
+#include "niagara/export.h"
 #include "package/package.h"
 #include "package/validate.h"
 #include "render/preview.h"
@@ -194,6 +195,51 @@ Outcome Preview(const Arguments& arguments) {
                            {PathFromUtf8(arguments.Text("out")), arguments.Has("breakdown"), arguments.Has("validate")});
 }
 
+void WantNiagara(const Arguments& arguments) {
+    if (arguments.Text("target") != "niagara") throw InputError("--target: 'niagara' is the only one so far");
+}
+
+/// What the target makes of the features that the effect uses.
+void Describe(Object& report, const niagara::Plan& plan) {
+    Array full, approximated, missing;
+    for (const std::string& feature : plan.features) {
+        const niagara::Capability& capability = niagara::Capabilities().at(feature);
+        if (capability.support == niagara::Support::Full) full.emplace_back(feature);
+        else (capability.support == niagara::Support::Approximate ? approximated : missing).emplace_back(Object{{"feature", feature}, {"note", capability.note}});
+    }
+    report["supported"] = std::move(full);
+    report["approximated"] = std::move(approximated);
+    report["missing"] = std::move(missing);
+}
+
+Outcome Check(const Arguments& arguments) {
+    WantNiagara(arguments);
+    Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
+    if (!checked.outcome.passed) return std::move(checked.outcome);
+    const niagara::Plan plan = niagara::MakePlan(checked.validation);
+    Describe(checked.outcome.report, plan);
+    if (arguments.Has("plan")) WriteFile(PathFromUtf8(arguments.Text("plan")), json::WriteReadable(plan.document));
+    return std::move(checked.outcome);
+}
+
+Outcome Export(const Arguments& arguments) {
+    WantNiagara(arguments);
+    Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
+    if (!checked.outcome.passed) return std::move(checked.outcome);
+    Object& report = checked.outcome.report;
+    const niagara::Plan plan = niagara::MakePlan(checked.validation);
+    Describe(report, plan);
+    const Object answer = niagara::Export(plan, {.engine = PathFromUtf8(arguments.Text("engine")),
+                                                 .project = PathFromUtf8(arguments.Text("project")),
+                                                 .folder = arguments.Has("folder") ? arguments.Text("folder") : "/Game/VFX"});
+    checked.outcome.passed = std::get<bool>(answer.at("passed").data);
+    report["systems"] = answer.at("systems");
+    Array errors;
+    for (const Value& problem : std::get<Array>(answer.at("problems").data)) errors.emplace_back(Object{{"file", arguments.Text("project")}, {"path", ""}, {"message", problem}});
+    report["errors"] = std::move(errors);
+    return std::move(checked.outcome);
+}
+
 Outcome Selftest(const Arguments& arguments) {
     selftest::Options options;
     options.out = PathFromUtf8(arguments.Text("out"));
@@ -231,6 +277,18 @@ const std::vector<Operation>& Operations() {
           {"breakdown", Kind::Flag, "also breakdown.png: every emitter alone and missing, every layer missing"},
           {"validate", Kind::Flag, "with the D3D12 debug layer; any message fails"}},
          Preview},
+        {"check",
+         "Tells what an engine makes of an effect: supported, approximated or missing. Opens no engine.",
+         {kInput, {"target", Kind::Text, "niagara", true}, {"plan", Kind::Path, "a file for the plan that the exporter would build"}},
+         Check},
+        {"export",
+         "Builds an effect inside an engine, reads it back and compares. If anything is wrong, what was there stays.",
+         {kInput,
+          {"target", Kind::Text, "niagara", true},
+          {"project", Kind::Path, "a .uproject with the plugins ToolsetRegistry and NiagaraToolsets; not open in an editor", true},
+          {"folder", Kind::Text, "of the content; /Game/VFX by default"},
+          {"engine", Kind::Path, "the folder of Unreal 5.9; else the environment variable UZVFX_UNREAL"}},
+         Export},
         {"selftest",
          "Checks the GPU device, shaders, blend modes, drawing and read-back.",
          {{"out", Kind::Path, "a folder for the frames of the test scene and the log"},

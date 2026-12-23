@@ -40,7 +40,7 @@ The plan can start with the defaults.
 ## Not tested in this analysis
 
 - materials, textures and meshes from a package into Unreal, and the same HLSL layer in both renderers;
-- replacing an asset that a level or an animation already uses;
+- replacing a system that an animation uses; one that a level uses was tested (`evidence/niagara-replacement.json`);
 - simulation stages, events between emitters, lightweight emitters;
 - an Unreal picture with bloom, light and a real scene;
 - compile state of GPU scripts, and any cost on the target hardware;

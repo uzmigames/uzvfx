@@ -78,9 +78,13 @@ def replacing(project: Path, package: str) -> Iterator[None]:
     aside.unlink(missing_ok=True)
 
 
-def run(project: Path, script: Path, name: str, job: dict[str, Any], timeout: float = 600) -> Outcome:
+def run(
+    project: Path, script: Path, name: str, job: dict[str, Any], timeout: float = 600, gpu: bool = False
+) -> Outcome:
     """Runs `script` in the editor commandlet, without window or GPU.
 
+    With `gpu` it runs in the whole editor instead, off screen: Niagara simulates nothing in the commandlet. Such a
+    script starts with `main_over_frames` of job.py, which also closes the editor.
     Job, answer and log stay in <project>/Saved/uzvfx.
     """
     folder = project.resolve().parent / "Saved" / "uzvfx"
@@ -91,12 +95,14 @@ def run(project: Path, script: Path, name: str, job: dict[str, Any], timeout: fl
     command = [
         str(ENGINE / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"),
         str(project.resolve()),
-        "-run=pythonscript",
-        f"-script={script.resolve().as_posix()}",
+        *(
+            [f"-ExecCmds=py {script.resolve().as_posix()}", "-RenderOffscreen"]
+            if gpu
+            else ["-run=pythonscript", f"-script={script.resolve().as_posix()}", "-NullRHI"]
+        ),
         "-unattended",
         "-nop4",
         "-nosplash",
-        "-NullRHI",
         "-stdout",
         "-FullStdOutLogOutput",
     ]

@@ -3,8 +3,8 @@
     python -B targets/niagara/make_catalogue.py PROJECT.uproject           scan and write
     python -B targets/niagara/make_catalogue.py PROJECT.uproject --check   scan and compare: exit code 2 if it changed
 
-The exporter finds a module by name with `resolve`, never by a path of its own. Two scans of one engine give the same
-bytes.
+The exporter finds a module by name with `resolve` of plan.py, never by a path of its own. Two scans of one engine give
+the same bytes.
 
     modules         path → name, exposed, stacks where it may stand, inputs
     dynamic_inputs  path → name, exposed, types that it can feed ("fits"), inputs
@@ -29,19 +29,6 @@ from typing import Any
 import host
 
 CATALOGUE = Path(__file__).resolve().parent / "catalogue"
-
-
-def resolve(catalogue: dict[str, Any], section: str, name: str) -> str:
-    """The path of the one exposed script with this name.
-
-    Names are not unique: Epic keeps old versions beside the new ones.
-    """
-    found: list[str] = [
-        path for path, script in catalogue[section].items() if script["name"] == name and script["exposed"]
-    ]
-    if len(found) != 1:
-        raise LookupError(f"{section}: {len(found)} exposed scripts are named {name!r}: {found}")
-    return found[0]
 
 
 def line(value: Any) -> str:

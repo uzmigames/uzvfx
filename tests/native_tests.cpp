@@ -1,5 +1,6 @@
 // Native tests: what the command line cannot reach. `zig build test` runs them beside the program,
-// where the runtime DLLs are; files go to the folder given as the only argument.
+// where the runtime DLLs are; files go to the folder given as the only argument. With `simulate` it writes instead what
+// the simulator makes of an effect, for the tests that compare an engine with it.
 
 #include "core/files.h"
 #include "core/json.h"
@@ -9,7 +10,9 @@
 #include "gpu/commands.h"
 #include "gpu/core_log.h"
 #include "gpu/shaders.h"
+#include "package/package.h"
 #include "package/schema.h"
+#include "package/validate.h"
 #include "render/assets.h"
 #include "render/snapshot.h"
 
@@ -304,7 +307,7 @@ void TestBirths() {
     CHECK(rate.Alive() == 0);
     while (rate.Steps() < 48) rate.Step();
     const std::vector<render::Particle>& alive = rate.Emitters()[0].particles;
-    CHECK(alive.size() == 25 || alive.size() == 24);
+    CHECK(alive.size() == 25);
     bool even = true;
     for (size_t i = 1; i < alive.size(); ++i) even = even && std::fabs(alive[i - 1].age - alive[i].age - 0.02) < 1e-4;
     CHECK(even);
@@ -501,9 +504,48 @@ void TestTimeout() {
 
 }  // namespace
 
+/// The particles of each emitter after each of the first `steps` steps.
+int Simulate(const fs::path& input, int steps, const fs::path& out) {
+    const package::Package package = package::Read(input);
+    const package::Validation checked = package::Validate(package.files);
+    if (!checked.passed()) {
+        std::fprintf(stderr, "%s is not valid\n", input.string().c_str());
+        return 2;
+    }
+    const render::Effect effect = render::Load(checked);
+    const auto list = [](render::Vec3 v) { return json::Array{double{v.x}, double{v.y}, double{v.z}}; };
+    render::Simulation simulation(effect);
+    json::Array all;
+    while (simulation.Steps() < steps) {
+        simulation.Step();
+        json::Object emitters;
+        for (size_t e = 0; e < effect.emitters.size(); ++e) {
+            json::Array particles;
+            for (const render::Particle& p : simulation.Emitters()[e].particles) {
+                particles.emplace_back(json::Object{{"age", p.age},
+                                                    {"life", double{p.life}},
+                                                    {"position", list(p.position)},
+                                                    {"velocity", list(p.velocity)},
+                                                    {"size", json::Array{double{p.width * p.sizeFactor}, double{p.height * p.sizeFactor}}},
+                                                    {"scale", double{p.scale * p.sizeFactor}},
+                                                    {"rotation", double{p.rotation + p.spun}},
+                                                    {"orientation", list(p.orientation)},
+                                                    {"spun", double{p.spun}},
+                                                    {"color", list(p.color * p.colorFactor)},
+                                                    {"opacity", double{p.opacity * p.opacityFactor}}});
+            }
+            emitters[effect.emitters[e].id] = std::move(particles);
+        }
+        all.emplace_back(std::move(emitters));
+    }
+    WriteFile(out, json::WriteCanonical(json::Value(std::move(all))));
+    return 0;
+}
+
 int main(int count, char** arguments) {
+    if (count == 5 && std::string_view(arguments[1]) == "simulate") return Simulate(arguments[2], std::atoi(arguments[3]), arguments[4]);
     if (count != 2) {
-        std::fprintf(stderr, "usage: uzvfx-tests <folder for its files>\n");
+        std::fprintf(stderr, "usage: uzvfx-tests <folder for its files>\n       uzvfx-tests simulate <effect> <steps> <file>\n");
         return 1;
     }
     const fs::path folder = arguments[1];

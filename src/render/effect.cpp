@@ -136,9 +136,12 @@ private:
                 for (size_t i = 1; i < key.size(); ++i) added.value[i - 1] = Number(key[i]);
             }
         } else if (const json::Value* parameter = Find(form, "parameter")) {
-            out.from = List(AsObject(Section(m_effect, "parameters").at(AsText(*parameter))).at("default"));
+            out.variable = AsText(*parameter);
+            out.from = List(AsObject(Section(m_effect, "parameters").at(out.variable)).at("default"));
         } else {
-            out.from = List(AsObject(Section(m_effect, "attachments").at(AsText(form.at("attachment")))).at("position"));
+            const std::string& attachment = AsText(form.at("attachment"));
+            out.variable = kAttachmentPrefix + attachment;
+            out.from = List(AsObject(Section(m_effect, "attachments").at(attachment)).at("position"));
         }
         return out;
     }
@@ -207,6 +210,7 @@ private:
         emitter.id = AsText(source.at("id"));
         emitter.seed = Mix(m_seed, HashOf(emitter.id));
         emitter.phase = IndexOf(m_out.phases, AsText(source.at("phase")));
+        emitter.local = AsText(source.at("space")) == "local";
         const Object& spawn = AsObject(source.at("spawn"));
         emitter.continuous = spawn.contains("rate");
         emitter.amount = Read(spawn.at(emitter.continuous ? "rate" : "count"), "amount");

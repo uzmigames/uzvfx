@@ -1,6 +1,6 @@
 # Design: phase1c_niagara-build-adapter
 
-Covers items 1.1 and 1.2. The other items will add their own sections.
+How the exporter to Niagara works, and what was measured to get there. Sections have the numbers of the items in `tasks.md`.
 
 ## 1.1 Replacing an asset that is in use
 
@@ -67,8 +67,8 @@ It is the better way if one day the export must run inside an editor that a pers
 - Never trust `delete_asset`; look at the file.
 - Never create or save at a path where a file exists, except in place, with the old asset loaded.
 - Compare the content without the emitter fields `Id` and `IdName`: they are new at each creation.
-- `replacing` handles packages below `/Game/` only, and one asset at a time. An effect with materials and textures needs all of them moved aside together, or a stable
-  set that is not rebuilt; this belongs to item 1.5.
+- `replacing` handles packages below `/Game/` only, and one asset at a time. The systems of an effect go aside together (`export.py`). Materials and textures will need the
+  same, or a stable set that is not rebuilt.
 - A file that `replacing` finds aside is the good one. What is then at the path of the asset was left by a killed export, and is thrown away
   (`targets/niagara/tests/test_host.py`; found in review, after the runs in the evidence).
 
@@ -90,6 +90,93 @@ What the exporter must respect:
 
 Limits: only `/Niagara` was scanned, not the plugins, and one option of `Noise/Waveform` was not read completely.
 
+## 1.3 The plan, and who does what
+
+```text
+effect ──(C++)──► plan ──(Python, outside Unreal)──► recipe ──(Python, inside)──► systems ──(another process)──► what is there
+        MakePlan          recipe, with the catalogue          systems.py: build           systems.py: read
+                                    └───────────────────────── differences ─────────────────────────┘
+```
+
+- **`src/niagara/plan.cpp`** knows the format and how its features become Niagara. It writes names as a person reads them in Unreal ("Direct Set"),
+  and no path of an asset.
+- **`targets/niagara/plan.py`** knows the engine. `recipe` finds each name in the catalogue and refuses what is not there: a module, an input, an option,
+  a type that does not fit, an input that is not in use yet, a property of a renderer. All of it before Unreal starts, and in the tests of the gate.
+- **`targets/niagara/systems.py`** knows nothing: it calls the toolset in the order of the recipe.
+
+**The rule of the mapping:** Unreal does what the preview shows. Epic's modules do life cycle, spawn, first values, velocity at birth, noise and the last step
+from velocity to position. Everything between is in "Set Parameters" modules with the formulas of `render::Simulation`. Epic's `Drag`, `PointAttraction`,
+`VortexForce` or `ScaleColor` have other formulas, masses and defaults; using them would mean to tune each effect twice.
+
+Decisions that are not visible in the plan itself:
+
+- **Order:** clock, `EmitterState`, phase, spawn → random numbers and curves, place in the shape, `InitializeParticle`, `AddVelocity`, first values → `ParticleState`,
+  curves, one module per `simulate` entry in its order, `SolveForcesAndVelocity`, what the renderers read.
+- **A copy of the emitter for each renderer that needs other attributes** (each light, each decal, sprites with another stretch, meshes that point along the
+  movement). The toolset cannot write the bindings of a renderer, so each reads the usual attributes. The copy has the same seed and the same modules at birth,
+  so its particles are the same.
+- **Order of drawing:** `sortOrderHint` counts over all renderers of the effect.
+- **Tiers:** `disable` becomes the quality levels of the emitter, `spawn_scale` its scalability override. Low, medium and high are Unreal's levels 0 to 2.
+- **CPU or GPU:** more than about 100 particles alive and only sprites or meshes: GPU, with the bounds of the effect as fixed bounds.
+- **Events:** the emitters of one event are a system of their own, `NS_<Name>_<Event>`, which the game starts.
+
+## 1.4 Capability table
+
+`Capabilities()` in `src/niagara/plan.cpp`: full, approximate or missing, the last two with a note. `check` reports only what the effect uses. A test takes every
+module, shape, velocity and renderer from the schema and fails when one has no line, so the format cannot grow without a decision for the target.
+"Missing" stands for "refused" in the architecture: the export goes on without that feature and says so. Today these are the materials, textures and meshes of
+`phase1d_niagara-material-library`, `start_frame`, materials per tier, and `importance`.
+
+## 1.5 Export
+
+`uzvfx export <effect> --target niagara --project <uproject>` writes the plan to `<project>/Saved/uzvfx/plan.json` and starts `export.py` with the Python that Unreal
+brings, so nothing has to be installed. The old systems of the effect are moved aside together; they come back if the build fails, if Niagara's compiler reports
+an error, or if one value differs on reading.
+
+- **Time:** 60 to 70 s to build the brazier (7 emitters) and about 28 s to read it, on a busy machine. Each call of the toolset opens the whole system anew, 0.03 s in a small
+  system and 0.2 s in a large one, so only the number of calls counts. The export skips what is Unreal's default already (it is still compared) and reads whole stacks.
+- **What "equal" means:** every value of the plan is there, as the same float32, in the same order, and there is no emitter, module or renderer more. Other
+  properties keep Unreal's defaults and are not looked at.
+
+## 1.6 Does it do the same?
+
+`python -B -m targets.niagara.tests.conformance PROJECT.uproject` exports two effects (`tests/fixtures/conformance.py`), plays them in Unreal step by step, and compares
+the particles with those of our simulator. The system stands away from the origin and turned by 90 degrees. Each plays twice: with our steps of 1/60 s, and with
+steps from 1/60 to 4/60 s in turn, as a game has them. Exit status 2 when a limit is passed. Evidence:
+`docs/analysis/uzvfx-foundation/evidence/niagara-conformance.json`.
+
+| What | Difference | Limit |
+|---|---|---|
+| Particles without chance: number, place, speed, size, colour, turn | at most 0.5% | 1% |
+| Age, also with uneven steps | at most 0.00005 s | 0.01 |
+| A loop of particles that live one period | always exactly one, in every step | none |
+| Particles with chance (400 at once): the spread of place, speed, size, colour, life | 0.36 to 0.83 of what chance alone passes once in a thousand times | 1 |
+| Curl noise: mean speed, size of the swirls | 5%, 14% | 15%, 30% |
+| Uneven steps, emission that ends: number alive | at most one | one |
+
+The brazier was played over two loops of 4 s as well: always one light, with even and with uneven steps.
+
+What the comparison found, which no reading of the values could:
+
+- `Particles.Initial.*` cannot be read in an expression, so first values are kept in `Particles.UZV.First*`.
+- **The clock of an emitter leaves out the first step.** When a system starts, Niagara updates its emitters with a step of 0.0001 s and its particles with the real one
+  (`NiagaraSystemSimulation.cpp`, `UpdateOnSpawnParameters`). From then on `Emitter.LoopedAge` is late by the length of the first step: rates lose what they emit in it, bursts
+  with a delay come late, and in a loop of particles that live one period nothing is there for one step, such as a light that goes out. The plan starts the clock with that
+  step. A clock measured with even steps only looks like "`LoopedAge` is the start of the step", which is wrong as soon as the steps are uneven.
+- At a birth, `LoopedAge` is a mix of the two ends of the step, and in the step that closes a loop that is nonsense. The phase at birth comes from `Emitter.Age`.
+- A window of emission lost its last particle by rounding, in Niagara and in our simulator. Both are corrected.
+- An emitter that runs once stops emitting in the step that reaches its end, and Epic's burst passes over what belongs into the step that closes a loop. The plan lets the
+  emitter last 0.25 s longer, and gives such a burst its time before 0.
+- `asin` gave wrong angles on the CPU of Niagara; `atan2` is right.
+- The noise of Epic is another one. With strength × 1.26 and frequency × 830 it has our mean push and our size of swirls (six and eight frequencies, 800 particles each).
+- With uneven steps Epic's `SpawnRate` spreads what is born in the first and the last step of a window over that whole step, so those births are off by less than a step.
+  Left as it is.
+
+## 1.7 Three exports in a row
+
+`uzvfx export` three times over the same effect, each time with another lifetime in it, in Unreal 5.9: status 0, read back equal, one file in the folder, nothing left aside,
+no crash. 49 to 76 s each with other work on the machine; the brazier took 199 s then, and 101 s on a quieter one.
+
 ## Facts about the toolset found on the way
 
 - `CreateNiagaraSystem` with `templateSystem: null` gives an empty system (F-019 left this open). The argument must be present.
@@ -98,6 +185,10 @@ Limits: only `/Niagara` was scanned, not the plugins, and one option of `Noise/W
 - `NiagaraBool` is written as -1 for true and 0 for false.
 - `GetSystemCompileState` waits for the end of the compile. For a system with a GPU emitter it returned nothing in the commandlet, so the state of such a system is
   known only in the preview stage (F-016). For CPU systems it read `UpToDate` without errors.
+
+- A property that another one brings into use is refused when both come in one call. The booleans go first, in a call of their own.
+- A system that was loaded compiles at its first use, and that goes on only between the frames of the editor: `main_over_frames` in `job.py`.
+- `NiagaraComponent` does not simulate in the commandlet; the whole editor off screen does.
 
 ## Not tested
 

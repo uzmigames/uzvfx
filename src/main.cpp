@@ -28,6 +28,7 @@ std::string Usage(const Operation& operation) {
     for (const Parameter& parameter : operation.parameters) {
         std::string form = parameter.kind == Parameter::Kind::Input ? "<" + parameter.name + ">" : "--" + parameter.name;
         if (parameter.kind == Parameter::Kind::Path) form += " <path>";
+        if (parameter.kind == Parameter::Kind::Text) form += " <text>";
         line += parameter.required ? " " + form : " [" + form + "]";
         form.resize(std::max<size_t>(form.size() + 1, 18), ' ');
         details += "      " + form + parameter.help + "\n";
@@ -53,7 +54,7 @@ uzvfx::Arguments Read(const Operation& operation, const std::vector<std::string>
         if (parameter->kind == Parameter::Kind::Flag) values[parameter->name] = true;
         else if (!named) values[parameter->name] = given[i];
         else if (i + 1 < given.size()) values[parameter->name] = given[++i];
-        else throw InputError("'" + given[i] + "' needs a path");
+        else throw InputError("'" + given[i] + "' needs a value");
     }
     for (const Parameter& parameter : operation.parameters) {
         if (parameter.required && !values.contains(parameter.name)) throw InputError("'" + parameter.name + "' is missing");
