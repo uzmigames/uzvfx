@@ -1,0 +1,56 @@
+{
+  "version": "7.7.0",
+  "installedAt": "2026-12-23T12:15:23.604Z",
+  "updatedAt": "2026-12-23T12:15:23.794Z",
+  "projectId": "837eb835-3b63-4f57-bba9-880556f68ae2",
+  "mode": "full",
+  "features": {
+    "logging": true,
+    "gitHooks": false,
+    "templates": false,
+    "context": false,
+    "health": false,
+    "parallel": false,
+    "smartContinue": false
+  },
+  "coverageThreshold": 95,
+  "language": "en",
+  "outputLanguage": "en",
+  "cliTools": [],
+  "maxParallelTasks": 1,
+  "timeouts": {
+    "taskExecution": 300000,
+    "cliResponse": 60000,
+    "testRun": 120000
+  },
+  "agentsMode": "lean",
+  "orchestration": "judgment",
+  "monorepo": {
+    "detected": false,
+    "tool": null,
+    "packages": []
+  },
+  "languages": [
+    "cpp"
+  ],
+  "modules": [],
+  "modular": true,
+  "rulebookDir": ".rulebook",
+  "gitPushMode": "manual",
+  "skills": {
+    "enabled": [
+      "languages/cpp",
+      "core/karpathy-guidelines",
+      "core/rulebook"
+    ]
+  },
+  "permissions": {
+    "autoApprove": true
+  },
+  "integrations": {
+    "typesafe": {
+      "enabled": true,
+      "askedAt": "2026-12-23T12:15:23.793Z"
+    }
+  }
+}

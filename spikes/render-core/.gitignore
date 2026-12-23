@@ -1,0 +1,4 @@
+# built and generated here
+.zig-cache/
+zig-out/
+out/

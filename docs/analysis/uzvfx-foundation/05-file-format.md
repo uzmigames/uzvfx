@@ -1,0 +1,121 @@
+# 05 — The single file: `.uzvc`
+
+**Owner's decision, 2026-12-23 (D1):** the extension is `.uzvc`, "c" for compressed. It is a ZIP with the models, the shaders, the textures and everything else that makes up the effect,
+in one place. The rest of this file is a proposal built on that.
+
+## F-028 — No engine-neutral particle format exists to adopt
+
+- **Evidence:** the search found formats tied to their own runtime, such as Effekseer (`https://effekseer.github.io/en`) and PopcornFX. No
+  common exchange format with import into Niagara, Godot and Unity was found.
+- **Impact:** UzVFX defines its own format and one exporter per engine.
+- **Confidence:** medium (based on a search, not on a full market survey).
+
+## F-029 — A ZIP serves this file better than UzPainter's SQLite
+
+- **Evidence:** `.uzp` is SQLite because it keeps a revision history and writes in transactions
+  (`UzPainter\docs\architecture\09-project-file-format.md`, sections 1 and 4). A `.uzvc` is written whole and then **read** by others: Unreal's Python and
+  `portal.py` read ZIP with the standard library, and any person can open it.
+- **Compression:** UzPainter's ZIP writer only stores, without compressing (`src\store\bundle_codec.h`, method 0). UzVFX adds deflate with the zlib that UzPainter already vendors.
+- **Impact:** every consumer can open the file without a UzVFX library. History stays in git, as the source is text.
+- **Confidence:** high.
+
+## Three levels, one file
+
+| Level | What it is | Who writes it |
+|---|---|---|
+| **Recipe** | few artistic parameters over a template: "fire projectile, large, 0.9 s, abyssal palette" | person or agent |
+| **Effect** | the full description: phases, emitters, curves, materials, attachments. Contains no engine names | generated from the recipe, or written directly |
+| **Target** | what an exporter produced: Niagara system, material instances | only the exporter; never the source of truth |
+
+The recipe and the effect are stored. The target is not stored: it can always be rebuilt.
+
+## Contents
+
+```text
+flame.uzvc                   ZIP with deflate, entries sorted by name, fixed dates
+├─ manifest.json             format, version, identity, category, list of every file with its hash
+├─ recipe.json               optional: template and parameters that generated the effect
+├─ effect.json               the full engine-neutral description, with curves and gradients
+├─ models/                   meshes (GLB)
+├─ shaders/                  HLSL source of every material layer that the effect uses
+├─ textures/                 masks, noises, ramps, flipbooks, motion vectors (PNG, EXR)
+└─ preview/                  poster.png, sheet.png, report.json (measurements, exporter and engine version)
+```
+
+**The file is complete.** It opens, draws and exports on a machine that has only UzVFX and the target engine: no path to a library, no download. What is **not** inside: working files (`.blend`, `.hip`),
+which the manifest only names as origin, and what an exporter produced, which can always be rebuilt.
+
+**Compression.** PNG is already compressed and gains nothing (976 KB → 975 KB in the sheet of the spike), so PNG entries are stored. JSON and HLSL do shrink
+(24.2 → 3.9 KB; 10.4 → 3.8 KB). The zlib version and level are fixed, because rule 2 depends on them.
+
+### Shaders in the package
+
+- They are **source**, never compiled code: compiled shaders depend on the engine, its version and the graphics API.
+- Each one is a layer function (F-039) with name, version and hash. `effect.json` says which layers are used, in which order and with which values; the shader says how a layer is computed.
+- **An old effect does not change when the library changes**, because it carries the version it was made with.
+- On export, a layer with the same hash as the library uses the shared master material. A different one gets a master generated for that effect, and the report says so, because it costs shader combinations.
+- An effect may bring a layer of its own, written for it alone.
+- Godot does not read HLSL as it is. The names and values of the layers in `effect.json` stay the neutral part, and each target translates or replaces the source.
+
+```json
+{
+  "format": "uzvc", "version": 1,
+  "id": "biomes/abyssal-brazier-flame", "name": "Brazier flame", "category": "Biomes",
+  "tags": ["fire", "loop"], "importance": "cosmetic",
+  "conventions": {"length": "cm", "time": "s", "angle": "deg", "up": "+Z", "forward": "+X", "handedness": "left", "color": "linear-rec709"},
+  "assets": [{"id": "flame_book", "file": "textures/flame_book.png", "sha256": "3f…c1", "kind": "flipbook",
+              "columns": 8, "rows": 8, "frames": 64, "fps": 30, "loop": true, "color_space": "linear",
+              "channels": {"r": "density", "g": "temperature", "b": "edge", "a": "alpha"},
+              "origin": {"tool": "blender", "source": "sources/flame.blend", "license": "own"}},
+             {"id": "layer.erosion", "file": "shaders/erosion.hlsl", "sha256": "a7…09", "kind": "layer", "layer_version": 1,
+              "origin": {"tool": "uzvfx", "source": "shaders/layers/erosion.hlsl", "license": "own"}}]
+}
+```
+
+## The effect
+
+| Part | Content |
+|---|---|
+| `duration`, `loop`, `seed`, `bounds` | explicit, never guessed by the exporter |
+| `parameters` | what the game may change: colour, intensity, scale, target point |
+| `attachments` | named points: `root`, `hand_r`, `impact`; the project maps them to bones or sockets |
+| `phases` | `anticipation`, `cast`, `travel`, `impact`, `dissipation`: start, duration, or the event that starts them |
+| `emitters` | spawn, start values, simulation modules in order, renderers, importance |
+| `materials` | an ordered stack of layers in fixed stages (below) |
+| `curves` | shared curves and gradients, with keys and interpolation |
+| `tiers` | what changes at each quality level: spawn multiplier, emitters turned off, cheaper material |
+
+**One value, five forms.** Every number of a module accepts a constant, a random range, a curve over life, a parameter, or an
+attachment. This keeps the format small while covering "value over life", present in 81.0% of the PoE2 passes (F-004).
+
+**Three ways to count.** `spawn` accepts a fixed number, a random range or a rate per second. PoE2 uses the three (F-001), so none of them is an extra.
+
+**Six blend modes:** `solid`, `masked`, `alpha`, `additive`, `cover` and `distort`. `cover` is premultiplied alpha, where one layer can darken and glow. The mode is always written in the file,
+because an effect that is additive by omission is a common defect (F-041).
+
+**Channels have names, not positions.** A texture says what each channel holds (`density`, `motion_x`, `light_top`), and the exporter reorders them for the engine. Six-way smoke has no
+single order that is right in Unreal (`13-effect-playbook.md`, section 4).
+
+**Material stages**, in this order: `coordinates` (tile, scroll, distort, polar, flipbook) → `source` (texture, noise, shape) → `shape` (mask, erode,
+fresnel) → `color` (ramp, tint, intensity) → `fade` (soft against geometry, camera distance, over life) → `output` (blend, lighting,
+refraction, vertex displacement). Several layers may share a stage and are applied in order.
+
+```json
+{
+  "id": "flame_body", "importance": "cosmetic",
+  "spawn": {"rate": 14}, "life": {"random": [0.7, 1.1]},
+  "init": {"shape": {"kind": "disc", "radius": 18}, "size": {"random": [55, 80]}, "rotation": {"random": [-12, 12]}, "start_frame": {"random": [0, 63]}},
+  "simulate": [{"module": "acceleration", "value": [0, 0, 140]}, {"module": "curl_noise", "strength": 35, "scale": 0.02}, {"module": "drag", "value": 0.8}],
+  "render": [{"kind": "sprite", "material": "flame", "facing": "camera", "pivot": [0.5, 0.15]}]
+}
+```
+
+## Rules
+
+1. **Strict reading.** Unknown fields, missing assets, wrong hashes and wrong units are errors. Nothing is corrected silently.
+2. **Same input, same bytes.** Sorted keys and entries, fixed dates, fixed number format, fixed compression; so a hash identifies a version.
+3. **Versioned.** `version` grows on any incompatible change, and the reader migrates older files explicitly.
+4. **Safe to open.** No absolute paths or `..` in entry names; limits on entry count, unpacked size and compression ratio. A shader is code: it may include nothing from outside the package, it
+   has a size limit, and it runs under the time limit of the GPU work.
+5. **Origin on every asset.** Tool, source and licence are required. Nothing taken from PoE2 or another game may enter.
+6. **An unpacked folder is equivalent.** `uzvfx pack` and `uzvfx unpack` convert between them, so git shows readable changes.

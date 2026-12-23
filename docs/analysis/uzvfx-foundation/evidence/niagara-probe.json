@@ -1,0 +1,450 @@
+{
+ "engine": "UE 5.9.0 (CL 61469031)",
+ "steps": [
+  {
+   "tool": "CreateNiagaraSystem",
+   "note": "",
+   "ms": 508,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddEmitter",
+   "note": "from the Minimal template",
+   "ms": 262,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddModule",
+   "note": "SpawnBurst_Instantaneous",
+   "ms": 151,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddModule",
+   "note": "ShapeLocation",
+   "ms": 251,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddModule",
+   "note": "AddVelocity",
+   "ms": 244,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddModule",
+   "note": "GravityForce",
+   "ms": 224,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddModule",
+   "note": "Drag",
+   "ms": 225,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddModule",
+   "note": "ScaleColor",
+   "ms": 251,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddModule",
+   "note": "DynamicMaterialParameters",
+   "ms": 312,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddModule",
+   "note": "SolveForcesAndVelocity",
+   "ms": 301,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "SetStackInputData",
+   "note": "SpawnBurst_Instantaneous.Spawn Count",
+   "ms": 105,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "SetStackInputData",
+   "note": "InitializeParticle.Lifetime",
+   "ms": 178,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "SetStackInputData",
+   "note": "Drag.Drag",
+   "ms": 116,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "SetStackInputData",
+   "note": "GravityForce.Gravity",
+   "ms": 86,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "SetStackInputData",
+   "note": "a curve as dynamic input",
+   "ms": 92,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "GetDynamicInputSchemaFromAsset",
+   "note": "",
+   "ms": 0,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "SetStackInputData",
+   "note": "the keys of the curve",
+   "ms": 83,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "SetStackInputData",
+   "note": "an HLSL expression",
+   "ms": 85,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "SetEmitterData",
+   "note": "fixed seed and bounds",
+   "ms": 81,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "SetEmitterData",
+   "note": "GPU",
+   "ms": 73,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "GetEmitterData",
+   "note": "",
+   "ms": 73,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddUserVariables",
+   "note": "",
+   "ms": 148,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "AddRenderer",
+   "note": "ribbon",
+   "ms": 80,
+   "complete": true,
+   "error": ""
+  },
+  {
+   "tool": "GetSystemCompileState",
+   "note": "after the save",
+   "ms": 200,
+   "complete": true,
+   "error": ""
+  }
+ ],
+ "save_seconds_total": 17.16,
+ "compile_after_save": {
+  "aggregateStatus": "UpToDate",
+  "bIsCompiling": true,
+  "bIsStale": true,
+  "bHasErrors": false,
+  "bHasWarnings": false,
+  "scripts": [
+   {
+    "emitterName": "None",
+    "scriptName": "ENiagaraScriptUsage::SystemSpawnScript",
+    "lastCompileStatus": "UpToDate",
+    "errorSummary": "",
+    "compileEvents": []
+   },
+   {
+    "emitterName": "None",
+    "scriptName": "ENiagaraScriptUsage::SystemUpdateScript",
+    "lastCompileStatus": "UpToDate",
+    "errorSummary": "",
+    "compileEvents": []
+   },
+   {
+    "emitterName": "Fountain",
+    "scriptName": "ENiagaraScriptUsage::ParticleSpawnScriptInterpolated",
+    "lastCompileStatus": "UpToDate",
+    "errorSummary": "",
+    "compileEvents": []
+   },
+   {
+    "emitterName": "Fountain",
+    "scriptName": "ENiagaraScriptUsage::ParticleUpdateScript",
+    "lastCompileStatus": "UpToDate",
+    "errorSummary": "",
+    "compileEvents": []
+   },
+   {
+    "emitterName": "Sparks",
+    "scriptName": "ENiagaraScriptUsage::ParticleSpawnScriptInterpolated",
+    "lastCompileStatus": "UpToDate",
+    "errorSummary": "",
+    "compileEvents": []
+   },
+   {
+    "emitterName": "Sparks",
+    "scriptName": "ENiagaraScriptUsage::ParticleUpdateScript",
+    "lastCompileStatus": "UpToDate",
+    "errorSummary": "",
+    "compileEvents": []
+   },
+   {
+    "emitterName": "Sparks",
+    "scriptName": "ENiagaraScriptUsage::ParticleGPUComputeScript",
+    "lastCompileStatus": "Unknown",
+    "errorSummary": "",
+    "compileEvents": []
+   }
+  ]
+ },
+ "preview": [
+  {
+   "asset": "/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion",
+   "seconds": 7.7,
+   "ok": true,
+   "errors": [],
+   "warnings": [],
+   "bounds_extent_cm": [
+    341.8,
+    359.2,
+    581.6
+   ],
+   "frames": [
+    [
+     0.0,
+     0.0138,
+     0.006
+    ],
+    [
+     0.143,
+     0.0065,
+     0.0042
+    ],
+    [
+     0.286,
+     0.0079,
+     0.0049
+    ],
+    [
+     0.429,
+     0.009,
+     0.0055
+    ],
+    [
+     0.571,
+     0.0106,
+     0.006
+    ],
+    [
+     0.714,
+     0.0117,
+     0.0065
+    ],
+    [
+     0.857,
+     0.0129,
+     0.0065
+    ],
+    [
+     1.0,
+     0.013,
+     0.0061
+    ]
+   ]
+  },
+  {
+   "asset": "/Niagara/DefaultAssets/Templates/Systems/RadialBurst.RadialBurst",
+   "seconds": 5.49,
+   "ok": true,
+   "errors": [],
+   "warnings": [],
+   "bounds_extent_cm": [
+    387.0,
+    409.5,
+    464.9
+   ],
+   "frames": [
+    [
+     0.0,
+     0.0014,
+     0.0002
+    ],
+    [
+     0.143,
+     0.0032,
+     0.0006
+    ],
+    [
+     0.286,
+     0.0031,
+     0.0005
+    ],
+    [
+     0.429,
+     0.0027,
+     0.0004
+    ],
+    [
+     0.571,
+     0.0024,
+     0.0004
+    ],
+    [
+     0.714,
+     0.002,
+     0.0003
+    ],
+    [
+     0.857,
+     0.0016,
+     0.0002
+    ],
+    [
+     1.0,
+     0.0013,
+     0.0002
+    ]
+   ]
+  },
+  {
+   "asset": "/Game/Probe/NS_NoGpu.NS_NoGpu",
+   "seconds": 0.2,
+   "ok": true,
+   "errors": [],
+   "warnings": [],
+   "bounds_extent_cm": [
+    100.0,
+    100.0,
+    199.5
+   ],
+   "frames": [
+    [
+     0.0,
+     0.0041,
+     0.0015
+    ],
+    [
+     0.143,
+     0.0792,
+     0.0583
+    ],
+    [
+     0.286,
+     0.0773,
+     0.0568
+    ],
+    [
+     0.429,
+     0.0016,
+     0.0007
+    ],
+    [
+     0.571,
+     0.002,
+     0.0009
+    ],
+    [
+     0.714,
+     0.0026,
+     0.001
+    ],
+    [
+     0.857,
+     0.0033,
+     0.0012
+    ],
+    [
+     1.0,
+     0.0034,
+     0.0012
+    ]
+   ]
+  },
+  {
+   "asset": "/Game/Probe/NS_B.NS_B",
+   "seconds": 0.35,
+   "ok": true,
+   "errors": [],
+   "warnings": [],
+   "bounds_extent_cm": [
+    100.0,
+    114.9,
+    193.3
+   ],
+   "frames": [
+    [
+     0.0,
+     0.0037,
+     0.0014
+    ],
+    [
+     0.143,
+     0.0795,
+     0.0561
+    ],
+    [
+     0.286,
+     0.0737,
+     0.0397
+    ],
+    [
+     0.429,
+     0.0016,
+     0.0006
+    ],
+    [
+     0.571,
+     0.0021,
+     0.0008
+    ],
+    [
+     0.714,
+     0.0026,
+     0.001
+    ],
+    [
+     0.857,
+     0.0031,
+     0.0012
+    ],
+    [
+     1.0,
+     0.004,
+     0.0015
+    ]
+   ]
+  }
+ ]
+}

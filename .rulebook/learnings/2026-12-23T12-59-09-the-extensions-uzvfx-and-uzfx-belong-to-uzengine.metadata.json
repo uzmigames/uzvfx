@@ -1,0 +1,14 @@
+{
+  "id": "2026-12-23T12-59-09-the-extensions-uzvfx-and-uzfx-belong-to-uzengine",
+  "title": "The extensions .uzvfx and .uzfx belong to UzEngine",
+  "content": "Do not use them for the UzVFX file. The owner chose .uzvc (c for compressed), a ZIP with everything that makes up the effect (decision D1, 2026-12-23).",
+  "source": "manual",
+  "tags": [
+    "analysis:uzvfx-foundation",
+    "format",
+    "naming"
+  ],
+  "createdAt": "2026-12-23T12:59:09.707Z",
+  "occurrences": 1,
+  "lastSeenAt": "2026-12-23T12:59:09.707Z"
+}

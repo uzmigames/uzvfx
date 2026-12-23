@@ -1,0 +1,14 @@
+{
+  "id": "2026-12-23T12-59-09-niagara-preview-needs-the-full-editor-loop",
+  "title": "Niagara preview needs the full editor loop",
+  "content": "The commandlet renders black frames because the simulation does not advance, also for Epic systems. Use UnrealEditor.exe -ExecutePythonScript -RenderOffscreen for preview and for GPU compile checks.",
+  "source": "manual",
+  "tags": [
+    "analysis:uzvfx-foundation",
+    "niagara",
+    "preview"
+  ],
+  "createdAt": "2026-12-23T12:59:09.453Z",
+  "occurrences": 1,
+  "lastSeenAt": "2026-12-23T12:59:09.453Z"
+}

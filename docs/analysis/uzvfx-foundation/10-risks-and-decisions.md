@@ -1,0 +1,49 @@
+# 10 — Risks and decisions
+
+## Risks
+
+| Risk | Chance | Effect | Answer |
+|---|---|---|---|
+| Effects work but look generic | high | high | a pilot is accepted by the owner before the next one starts; library first; review beside the reference (gate 4); one-second loop to allow many rounds |
+| Materials are harder to express than systems (F-030) | medium | high | the shared layer is proven as the first item of task 5, before any recipe library |
+| Our preview and Unreal show different pictures | medium | high | same HLSL text in both (F-039), parity sheet in task 5, final verdict always in Unreal |
+| Our renderer grows into a project of its own | medium | high | the limits of `12-render-base.md`; tasks 3 and 4 are independent, so Niagara never waits for it |
+| Epic changes the experimental API (F-014) | medium | medium | thin adapter, pinned to 5.9, conformance test before an upgrade |
+| Re-export breaks references or crashes (F-015) | medium | high | staging name and replacement from a new process; first item of task 4 |
+| Too many shader combinations | medium | medium | few masters, combinations counted in each report |
+| Effects too heavy in a real fight | unknown | high | measured in the game scene in task 12; importance required from the start |
+| The format takes the shape of Niagara | low | medium | no Niagara names in the schema; our renderer is a second reader from the first day (F-040) |
+| Three copies of the render core drift apart (engine, Painter, VFX) | high | low | origin and log of changes in each copy; D9 |
+| Two sessions change `portal.py` at once | medium | low | agree before task 7 |
+
+## Decided
+
+| # | Decision | By |
+|---|---|---|
+| D1 | The file is `.uzvc`, "c" for compressed: a ZIP with models, shaders, textures and everything else that makes up the effect | owner, 2026-12-23 |
+| D2 | Effects live in `Assets3D\VFX\<Category>\<Name>\`; categories Biomes, Spells, Bosses, Attacks | owner, 2026-12-23 |
+| D5 | UzVFX becomes a git repository, created by the owner | owner, 2026-12-23 |
+| D7 | The render base is UzEngine's core as vendored by UzPainter: C++23, Zig 0.15.2, DX12. UzEngine's VFX part is not followed. Each piece is taken only if useful | owner, 2026-12-23 |
+
+## Decisions for the owner
+
+The plan can start with the defaults.
+
+| # | Question | Default used in this analysis | Needed before |
+|---|---|---|---|
+| D3 | Depend on an experimental Epic API, pinned to 5.9? | yes, behind an adapter | task 4 |
+| D4 | Is there a Houdini licence to activate? | plan without Houdini | task 8, optional |
+| D6 | Moving pictures in the catalogue | still sheet first | after the pilots |
+| D8 | First pilot, and which creature gets the attack effect | brazier of the Abyssal Dungeon; creature to be named by the owner | tasks 8 and 9 |
+| D9 | One shared repository for the render core, used by Painter and VFX, instead of a copy in each? | copy now, as UzPainter did; decide after the pilots, when it is known what both really share | not blocking |
+
+## Not tested in this analysis
+
+- materials, textures and meshes from a package into Unreal, and the same HLSL layer in both renderers;
+- replacing an asset that a level or an animation already uses;
+- simulation stages, events between emitters, lightweight emitters;
+- an Unreal picture with bloom, light and a real scene;
+- compile state of GPU scripts, and any cost on the target hardware;
+- in our renderer: ribbons, sorting, refraction, textures with mips, Vulkan, and UzEngine's bloom at run time;
+- UzEngine, Godot and Unity as targets;
+- fire or smoke simulation, in Blender or of our own.

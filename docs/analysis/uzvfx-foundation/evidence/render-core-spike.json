@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-23",
+  "source": "spikes/render-core/",
+  "core": "E:/UzmiGames/UzPainter/thirdparty/uzengine-render-core (UzEngine 380c142e + UZP-MOD-001..013), compiled in place",
+  "toolchain": "Zig 0.15.2, C++23, ReleaseFast, DXC and Agility SDK 619 as vendored by UzPainter",
+  "adapter": "NVIDIA GeForce RTX 4090, driver 621.47",
+  "scene": {"size": 640, "particles": 900, "simulation_steps": 162, "frames": 6,
+            "passes": ["compute simulation", "compute draw arguments", "opaque scene + D32 depth", "ring mesh, premultiplied", "sprites, indirect, premultiplied, soft against depth", "bloom + tone mapping"]},
+  "times": {"clean_core_build_s": 19.7, "incremental_build_s": 5, "process_total_s": 0.72, "device_ms": 390, "shader_compile_ms": 229, "simulation_step_ms": 0.13, "frame_ms": 0.86},
+  "repeatability": "6 of 6 PNG files byte-identical in 3 processes (one with the validation layer)",
+  "validation": "D3D12 debug layer enabled, 0 messages",
+  "uzengine_shaders_compiled_alone": {"pass": ["bloom_threshold_cs", "bloom_downsample_cs", "bloom_upsample_cs", "exposure_histogram_cs", "exposure_average_cs", "gtao_cs", "tonemap_ps", "prefilter_cs", "irradiance_cs", "brdf_lut_cs"], "fail": [], "note": "compiled only, not run"},
+  "not_tested": ["Vulkan", "ribbons", "sorting", "refraction", "textures and mips", "UzEngine post-process at run time"]
+}

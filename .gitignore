@@ -1,0 +1,34 @@
+# Rulebook - ignore runtime data, keep specs, tasks and project memory
+/.rulebook/*
+!/.rulebook/specs/
+!/.rulebook/tasks/
+!/.rulebook/archive/
+!/.rulebook/decisions/
+!/.rulebook/knowledge/
+!/.rulebook/learnings/
+!/.rulebook/changes/
+!/.rulebook/rulebook.json
+/.rulebook/tasks/README.md
+/.claude/worktrees/
+
+# Patterns added by @hivellm/rulebook
+# Added at: 2026-12-23T12:15:23.640Z
+
+*.log
+*.swo
+*.swp
+*~
+.DS_Store
+.cache/
+.env
+.env.*.local
+.env.local
+.idea/
+.vscode/
+Thumbs.db
+logs/
+temp/
+tmp/
+
+CLAUDE.local.md
+.rulebook/backup/

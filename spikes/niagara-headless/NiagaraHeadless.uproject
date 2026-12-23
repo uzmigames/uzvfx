@@ -1,0 +1,12 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "UzVFX feasibility probe: author a Niagara system from data without opening the editor.",
+	"Plugins": [
+		{"Name": "PythonScriptPlugin", "Enabled": true},
+		{"Name": "Niagara", "Enabled": true},
+		{"Name": "ToolsetRegistry", "Enabled": true},
+		{"Name": "NiagaraToolsets", "Enabled": true}
+	]
+}
