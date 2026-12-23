@@ -21,6 +21,13 @@ constexpr uint32_t kColumns = 4, kFrames = 16, kCell = 384;
 constexpr uint32_t kPoster = 1024, kGameWidth = 1280, kGameHeight = 720;
 constexpr uint32_t kPartColumns = 6, kPartCell = 256;
 constexpr uint32_t kMostPartRows = 16384 / kPartCell;  // the largest texture of DX12
+// What `judge` looks at, and what it allows (docs/analysis/uzvfx-foundation/08-quality-gates.md, gate 3).
+constexpr uint32_t kMomentColumns = 32, kMomentCell = 128;
+constexpr int64_t kMostMoments = 480;
+constexpr size_t kLooksPerEmitter = 8, kPairsPerEmitter = 24;
+constexpr double kLeastSeen = 0.0001;  ///< Share of the picture, which is as large as the bounds.
+constexpr double kMostTail = 2;        ///< Seconds that something may live after the last phase.
+constexpr double kMostJump = 0.25;     ///< Share of an emitter that may change in one step where a loop starts again.
 /// Particles times steps, where a birth counts as ten: about ten seconds of work.
 constexpr double kMostWork = 20'000'000;
 constexpr double kMostParticles = 100'000;
@@ -78,6 +85,8 @@ struct Course {
     int64_t first = 0, last = 0;  ///< The part to show.
     Box box;
     size_t most = 0, lost = 0;
+    double tail = 0;      ///< Seconds from the end of the last phase to that of the last particle.
+    Object events;        ///< The step at which each happens.
     std::string problem;  ///< Why it cannot be drawn.
 };
 
@@ -116,6 +125,10 @@ Course RunThrough(const Effect& effect, int64_t particles, const std::vector<flo
     }
     course.last = simulation.Steps();
     course.lost = simulation.Lost();
+    course.tail = endless ? 0 : simulation.Time() - simulation.End();
+    for (size_t i = 0; i < effect.phases.size(); ++i) {
+        if (const std::string& event = effect.phases[i].event; !event.empty()) course.events[event] = steps(simulation.EventStart(i));
+    }
     return course;
 }
 
@@ -188,6 +201,7 @@ public:
         std::map<std::string, Drawing> drawings;
         drawings["poster.png"] = renderer.Draw(kPoster, kPoster, {&poster, 1});
         drawings["game.png"] = renderer.Draw(kGameWidth, kGameHeight, {&game, 1});
+        if (m_options.judge) Judge(device, shaders, pictures, meshes, reach, course, close, report);
         if (m_options.breakdown) drawings["breakdown.png"] = TakeApart(renderer, peak, close, report);
         Time(times, "drawing", stage);
 
@@ -197,6 +211,7 @@ public:
             Object moment = ToJson(sheet.measurements[i]);
             const double time = snapshot.time - static_cast<double>(course.first) / Simulation::kStepsPerSecond;
             moment["time"] = Round(time, 3);
+            moment["step"] = static_cast<int64_t>(std::llround(snapshot.time * Simulation::kStepsPerSecond));
             moment["particles"] = static_cast<int64_t>(snapshot.alive);
             if (!snapshot.box.IsEmpty()) moment["bounds"] = Object{{"min", Point(snapshot.box.min)}, {"max", Point(snapshot.box.max)}};
             moments.emplace_back(std::move(moment));
@@ -207,6 +222,7 @@ public:
         drawings["sheet.png"] = std::move(sheet);
         report["frames"] = std::move(moments);
         report["peak_frame"] = static_cast<int64_t>(peak);
+        report["steps"] = Object{{"first", course.first}, {"last", course.last}, {"events", course.events}};
         report["seconds"] = Round(static_cast<double>(course.last - course.first) / Simulation::kStepsPerSecond, 3);
         report["particles_at_most"] = static_cast<int64_t>(course.most);
         report["camera"] = Object{{"eye", Point(close.eye)}, {"pitch", -45}, {"yaw", -90}, {"vertical_field_of_view", 40}};
@@ -241,6 +257,140 @@ private:
             while (simulation.Steps() < step) simulation.Step();
             recorder.Take(simulation);
         }
+    }
+
+    /// One run, or one period of a loop with the step into the next one. Of a long one only pairs of neighbours, because
+    /// nothing else shows a jump.
+    void Judge(Device& device, Shaders& shaders, const std::vector<Picture>& pictures, const std::vector<Triangles>& meshes, const std::vector<float>& reach, const Course& course, const Camera& camera,
+               Object& report) const {
+        const int64_t first = m_effect.loop ? course.first : 0;
+        const int64_t last = m_effect.loop ? first + std::llround(m_effect.duration * Simulation::kStepsPerSecond) : course.last;
+        const int64_t apart = std::max<int64_t>(1, (last - first + kMostMoments - 1) / kMostMoments);
+        Recorder recorder(m_effect, reach, camera.forward);
+        Simulation simulation(m_effect, course.cycles + 1);
+        std::vector<std::vector<Presence>> present(m_effect.emitters.size());
+        std::vector<bool> follows;  // the moment before is the step before
+        while (simulation.Steps() < last) {
+            simulation.Step();
+            const int64_t left = last - simulation.Steps();
+            if (simulation.Steps() < first || left % apart > 1) continue;
+            follows.push_back(!follows.empty() && (apart == 1 || left % apart == 0));
+            recorder.Take(simulation);
+            for (size_t e = 0; e < present.size(); ++e) present[e].push_back(PresenceOf(simulation.Emitters()[e].particles));
+        }
+        const size_t moments = recorder.snapshots.size();
+
+        std::vector<Shot> shots;
+        for (size_t i = 0; i < moments; ++i) shots.push_back({i, camera, {}});
+        const size_t nothing = shots.size();
+        shots.push_back({0, camera, {}, 0});
+        std::vector<Looks> looks;
+        for (size_t e = 0; e < present.size(); ++e) looks.push_back(LooksAt(e, present[e], follows, camera, shots));
+        const auto count = static_cast<uint32_t>(shots.size());
+        for (uint32_t i = 0; i < count; ++i) shots[i].area = {i % kMomentColumns * kMomentCell, i / kMomentColumns * kMomentCell, kMomentCell, kMomentCell};
+        SceneRenderer renderer(device, shaders, m_effect, m_files, pictures, meshes, recorder);
+        const Drawing drawing = renderer.Draw(kMomentColumns * kMomentCell, (count + kMomentColumns - 1) / kMomentColumns * kMomentCell, shots);
+
+        auto &errors = std::get<Array>(report.at("errors").data), &warnings = std::get<Array>(report.at("warnings").data);
+        const auto seen = [&](size_t i) { return drawing.measurements[i].coverage; };
+        const auto time = [&](size_t i) { return Round(recorder.snapshots[i].time - static_cast<double>(first) / Simulation::kStepsPerSecond, 3); };
+        Object movement;
+        size_t begin = moments, end = 0, peak = 0;
+        for (size_t i = 0; i < moments; ++i) {
+            if (seen(i) < kLeastSeen) continue;
+            begin = std::min(begin, i);
+            end = i;
+            if (seen(i) > seen(peak)) peak = i;
+        }
+        if (begin < moments) {
+            movement = {{"first_seen", time(begin)}, {"most_seen", time(peak)}, {"last_seen", time(end)}, {"most_coverage", Round(seen(peak), 4)}};
+        } else if (recorder.lights.empty() || !course.box.IsEmpty()) {  // what a light does to the floor is not counted
+            errors.emplace_back(Finding("effect.json", "/emitters", "it is never seen: in no step does it change the picture"));
+        }
+        movement["tail"] = Round(course.tail, 3);
+        if (course.tail > kMostTail) {
+            char text[160];
+            std::snprintf(text, sizeof(text), "particles live for %.1f s after the last phase, and %.0f s are allowed; what is meant to stay needs a phase", course.tail, kMostTail);
+            errors.emplace_back(Finding("effect.json", "/phases", text));
+        }
+        for (size_t e = 0; e < looks.size(); ++e) {
+            const Emitter& emitter = m_effect.emitters[e];
+            const std::string path = "/emitters/" + std::to_string(e);
+            const bool light = std::all_of(emitter.renderers.begin(), emitter.renderers.end(), [](const Renderer& renderer) { return renderer.kind == Renderer::Kind::Light; });
+            double coverage = 0, whole = 0;
+            for (size_t i = looks[e].first; i < looks[e].pairs; ++i) {
+                coverage = std::max(coverage, seen(i));
+                whole = std::max(whole, Change(drawing, i, nothing));
+            }
+            if (coverage == 0 && !light) warnings.emplace_back(Finding("effect.json", path, "'" + emitter.id + "' alone is never seen"));
+            if (!m_effect.loop || whole == 0) continue;
+            // A jump at the seam is wrong when the rest of the loop has none like it: then it is no rhythm.
+            const double seam = Change(drawing, looks[e].end - 2, looks[e].end - 1) / whole;
+            int alike = 0;
+            for (size_t i = looks[e].pairs; i + 2 < looks[e].end; i += 2) alike += Change(drawing, i, i + 1) / whole > seam / 2;
+            if (seam > kMostJump && alike <= 1) {
+                char text[160];
+                std::snprintf(text, sizeof(text), "' jumps where the loop starts again: %.0f%% of what it shows changes in one step", seam * 100);
+                errors.emplace_back(Finding("effect.json", path, "'" + emitter.id + text));
+            }
+        }
+        report["movement"] = std::move(movement);
+    }
+
+    /// Who of an emitter is there: the number of them, and a mark that changes with every birth and death.
+    struct Presence {
+        size_t alive = 0;
+        uint64_t mark = 0;
+    };
+    static Presence PresenceOf(const std::vector<Particle>& particles) {
+        Presence presence{particles.size(), 0};
+        for (const Particle& particle : particles) presence.mark += particle.identity * uint64_t{0x9E3779B97F4A7C15};
+        return presence;
+    }
+
+    /// The shots with one emitter alone: from `first` single moments, from `pairs` two and two neighbours, the seam of the loop last.
+    struct Looks {
+        size_t first = 0, pairs = 0, end = 0;
+    };
+    Looks LooksAt(size_t emitter, const std::vector<Presence>& present, const std::vector<bool>& follows, const Camera& camera, std::vector<Shot>& shots) const {
+        Looks looks{shots.size(), 0, 0};
+        const auto add = [&](size_t moment) { shots.push_back({moment, camera, {}, 1u << emitter}); };
+        const auto some = [](const std::vector<size_t>& of, size_t most, const auto& take) {
+            const size_t count = std::min(most, of.size());
+            for (size_t i = 0; i < count; ++i) take(of[(2 * i + 1) * of.size() / (2 * count)]);
+        };
+        std::vector<size_t> there, changed;
+        for (size_t i = 0; i < present.size(); ++i) {
+            if (present[i].alive > 0) there.push_back(i);
+            if (i + 1 < present.size() && follows[i] && present[i].mark != present[i - 1].mark) changed.push_back(i);
+        }
+        some(there, kLooksPerEmitter, add);
+        looks.pairs = shots.size();
+        if (m_effect.loop) {
+            const auto pair = [&](size_t i) {
+                add(i - 1);
+                add(i);
+            };
+            some(changed, kPairsPerEmitter, pair);
+            pair(present.size() - 1);
+        }
+        looks.end = shots.size();
+        return looks;
+    }
+
+    /// How much two moments differ on the screen: mean of all pixels, as a share of white.
+    static double Change(const Drawing& drawing, size_t one, size_t other) {
+        const auto corner = [&](size_t i) { return &drawing.rgba[(i / kMomentColumns * kMomentCell * drawing.width + i % kMomentColumns * kMomentCell) * 4]; };
+        const std::byte *a = corner(one), *b = corner(other);
+        uint64_t sum = 0;
+        for (size_t y = 0; y < kMomentCell; ++y) {
+            for (size_t x = 0; x < kMomentCell; ++x) {
+                int most = 0;
+                for (size_t c = 0; c < 3; ++c) most = std::max(most, std::abs(std::to_integer<int>(a[(y * drawing.width + x) * 4 + c]) - std::to_integer<int>(b[(y * drawing.width + x) * 4 + c])));
+                sum += static_cast<uint64_t>(most);
+            }
+        }
+        return static_cast<double>(sum) / (255.0 * kMomentCell * kMomentCell);
     }
 
     /// The moment with everything, with one emitter alone or missing, and with one layer of a material missing.
@@ -287,17 +437,17 @@ private:
 
     void CheckBounds(const Course& course, Object& report) const {
         Object bounds{{"declared", Object{{"min", Point(m_effect.boundsMin)}, {"max", Point(m_effect.boundsMax)}}}};
-        auto& warnings = std::get<Array>(report.at("warnings").data);
+        auto &warnings = std::get<Array>(report.at("warnings").data), &found = m_options.judge ? std::get<Array>(report.at("errors").data) : warnings;
         if (course.box.IsEmpty()) {
             warnings.emplace_back(Finding("effect.json", "/emitters", "nothing with a surface is ever drawn"));
         } else {
             const Vec3 a = course.box.min, b = course.box.max, low = m_effect.boundsMin, high = m_effect.boundsMax;
             bounds["measured"] = Object{{"min", Point(a)}, {"max", Point(b)}};
             if (a.x < low.x || a.y < low.y || a.z < low.z || b.x > high.x || b.y > high.y || b.z > high.z) {
-                warnings.emplace_back(Finding("effect.json", "/bounds", "particles leave the box; an engine may stop drawing the effect while it is still seen"));
+                found.emplace_back(Finding("effect.json", "/bounds", "particles leave the box; an engine may stop drawing the effect while it is still seen"));
             }
         }
-        if (course.lost > 0) warnings.emplace_back(Finding("effect.json", "/emitters", std::to_string(course.lost) + " particles were thrown out of range by a force"));
+        if (course.lost > 0) found.emplace_back(Finding("effect.json", "/emitters", std::to_string(course.lost) + " particles were thrown out of range by a force"));
         report["bounds"] = std::move(bounds);
     }
 
@@ -334,6 +484,7 @@ Outcome Preview(const package::Package& package, const package::Validation& chec
         const std::vector<std::string> messages = log.ValidationMessages();
         if (!messages.empty()) fail(Finding("", "", std::to_string(messages.size()) + " messages of the debug layer, first: " + messages.front()));
     }
+    if (!std::get<Array>(outcome.report.at("errors").data).empty()) outcome.passed = false;
     // The file has only what depends on the effect; the times and the machine are for the caller.
     Object file = outcome.report;
     file.erase("adapter");

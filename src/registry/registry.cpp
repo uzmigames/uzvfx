@@ -191,7 +191,8 @@ Outcome Generate(const Arguments& arguments) {
     return outcome;
 }
 
-Outcome Preview(const Arguments& arguments) {
+/// The pictures and the report in the folder `out`.
+Outcome Look(const Arguments& arguments, bool judge) {
     Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
     if (!checked.outcome.passed) return std::move(checked.outcome);
     const fs::path out = PathFromUtf8(arguments.Text("out"));
@@ -200,10 +201,14 @@ Outcome Preview(const Arguments& arguments) {
     // Of an earlier run: if this one fails, they must not look like its result.
     for (const char* name : {"poster.png", "sheet.png", "game.png", "breakdown.png"}) fs::remove(out / name, ignored);
     package::Files files;
-    Outcome outcome = render::Preview(checked.package, checked.validation, {out / "preview.log", arguments.Has("breakdown"), arguments.Has("validate")}, files);
+    Outcome outcome = render::Preview(checked.package, checked.validation, {out / "preview.log", arguments.Has("breakdown"), judge, arguments.Has("validate")}, files);
     for (const auto& [name, bytes] : files) WriteFile(out / name, bytes);
     return outcome;
 }
+
+Outcome Preview(const Arguments& arguments) { return Look(arguments, false); }
+
+Outcome Review(const Arguments& arguments) { return Look(arguments, true); }
 
 /// "Abyssal Brazier" from "abyssal-brazier".
 std::string Words(std::string text) {
@@ -348,6 +353,10 @@ const std::vector<Operation>& Operations() {
           {"breakdown", Kind::Flag, "also breakdown.png: every emitter alone and missing, every layer missing"},
           {"validate", Kind::Flag, "with the D3D12 debug layer; any message fails"}},
          Preview},
+        {"review",
+         "Judges how an effect moves: it is seen, it ends, its loop closes, and it stays inside its bounds.",
+         {kInput, {"out", Kind::Path, "a folder for poster.png, sheet.png, game.png and report.json", true}},
+         Review},
         {"publish",
          "Draws an effect and puts it into a catalogue: <category>/<name>/ with the .uzvc, preview.png and sheet.png.",
          {kInput, {"to", Kind::Path, "the folder of the catalogue, which must exist; what the effect has there is replaced", true}},

@@ -160,6 +160,7 @@ Exit codes: 0 passed, 1 invalid input, 2 a check failed. Every command prints a 
 | `uzvfx unpack <file> --out <folder>` | Checks and writes the folder form; never over something |
 | `uzvfx inspect <folder or .uzvc>` | Identity, emitters, parameters, files and sizes |
 | `uzvfx preview <folder or .uzvc> --out <folder> [--breakdown] [--validate]` | Poster, sheet of 16 frames, view from the game camera, and measurements. `--breakdown` adds the effect without each emitter and each layer |
+| `uzvfx review <folder or .uzvc> --out <folder>` | The preview, and a verdict on the movement: the effect is seen, it ends, its loop closes, and it stays inside its bounds |
 | `uzvfx publish <folder or .uzvc> --to <folder>` | Draws the effect and writes `<Category>/<Name>/` there: the `.uzvc`, `preview.png` and `sheet.png`. Nothing changes when the effect is broken |
 | `uzvfx generate <source.json> --out <file.png>` | A texture: tiling noise, masks, ramps, flow maps ([source](schemas/texture.schema.json)) |
 | `uzvfx check <folder or .uzvc> --target niagara [--plan <file>]` | What Niagara gets as it is, approximated or not at all, without opening Unreal |

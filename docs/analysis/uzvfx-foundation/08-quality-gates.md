@@ -26,10 +26,15 @@ Two different questions: "does it work?" is answered by the machine; "is it at t
 
 Measured first in our renderer, in about a second, and again in Unreal, which returns coverage, luminance and bounds per frame (F-020). The two must agree within the tolerance of task 6:
 
-- first visible frame, peak and last visible frame match the phases of the effect;
-- a loop has no jump between its last and first frame;
-- nothing remains alive after the end of an effect that is not a loop;
-- the measured bounds fit inside the declared ones.
+| `uzvfx review` looks at every step, and fails when | Limit |
+|---|---|
+| the effect is never seen | less than 0.01% of the picture in every step |
+| something remains alive after the last phase | longer than 2 s; what is meant to stay, such as a mark on the ground, needs a phase |
+| an emitter jumps where a loop starts again | a quarter of what it shows changes in one step, and at most one other step of the loop has a change half as large. More of them are a rhythm |
+| particles leave the declared bounds, or are thrown out of range by a force | any |
+
+The jump is measured on each emitter alone: a bed of coals that goes out for a moment is lost in the flicker of the flame above it. An emitter that shows nothing when it
+is alone is a warning, because a distortion may need another emitter behind it. The report has the first, the last and the fullest moment, to be read beside the phases.
 
 ## Gate 4 — The look
 

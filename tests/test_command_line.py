@@ -63,5 +63,5 @@ def test_help_lists_every_operation() -> None:
     assert result.returncode == 0
     assert all(
         f"  uzvfx {name} " in result.stdout
-        for name in ("validate", "pack", "unpack", "inspect", "generate", "preview", "publish", "selftest")
+        for name in ("validate", "pack", "unpack", "inspect", "generate", "preview", "review", "publish", "selftest")
     )

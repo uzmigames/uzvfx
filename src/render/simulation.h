@@ -48,6 +48,9 @@ public:
     double Time() const { return static_cast<double>(m_steps) / kStepsPerSecond; }
     const std::vector<EmitterState>& Emitters() const { return m_emitters; }
     size_t Alive() const;
+    /// Seconds. When a phase starts that an event starts, and when the last phase of all ends.
+    double EventStart(size_t phase) const { return m_eventStarts[phase]; }
+    double End() const { return m_lastBirth; }
     /// Nothing is alive, and nothing will be born.
     bool Finished() const;
     /// Particles removed because a force threw them out of the range of the numbers.
