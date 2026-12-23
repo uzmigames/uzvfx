@@ -42,7 +42,7 @@ struct Buffer {
     State state = State::Common;
 };
 
-/// A texture (one mip, one slice) and the state its last recorded use left it in.
+/// A texture (one slice) and the state its last recorded use left all of it in.
 struct Texture {
     uz::RHITextureHandle handle;
     uint32_t width = 0;
@@ -75,6 +75,9 @@ public:
     /// An upload buffer filled with `data`.
     Buffer& CreateBuffer(const char* name, std::span<const std::byte> data, uint32_t stride, BufferUsage usage);
     Texture& CreateTexture(const char* name, uint32_t width, uint32_t height, Format format, TextureUsage usage);
+    /// A texture to read in shaders, filled with `mips`: the full size first, each one half of the one
+    /// before, rows without padding.
+    Texture& CreateTexture(const char* name, uint32_t width, uint32_t height, Format format, std::span<const std::vector<std::byte>> mips);
 
     /// Shaders and pipelines created outside are released with the device.
     void Own(uz::RHIShaderHandle shader) { m_shaders.push_back(shader); }
@@ -85,8 +88,12 @@ public:
 
     /// The texels of a 4- or 8-byte texture, rows packed without padding.
     std::vector<std::byte> Read(Texture& texture);
+    std::vector<std::byte> Read(Buffer& buffer);
 
 private:
+    /// Fills a read-back buffer with `copy`, and gives its bytes to `use`.
+    void ReadBack(uint64_t bytes, const std::function<void(Commands&, Buffer&)>& copy, const std::function<void(const std::byte*)>& use);
+
     std::unique_ptr<uz::IRHIDevice> m_rhi;
     std::string m_adapter;
     std::chrono::milliseconds m_timeout;

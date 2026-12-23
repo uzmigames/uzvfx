@@ -54,7 +54,8 @@ which the manifest only names as origin, and what an exporter produced, which ca
 **What the hashes cover.** The manifest has the SHA-256 of every model, shader and texture. The JSON files and the preview have no hash there: the checksums of the ZIP catch damage, and the hash of
 the whole file identifies a version. After an asset is changed on purpose, `uzvfx pack --update-hashes` writes the new hash; nothing does it silently.
 
-**Folder form.** The same files, unpacked. `sources/` may hold working files; it never enters the package, and the report of `pack` lists what stayed out.
+**Folder form.** The same files, unpacked. `sources/` may hold working files, such as the source of a generated texture; it never enters the package, and the report of `pack` lists what stayed out.
+`uzvfx preview <folder> --out <folder>/preview` may write into the effect itself: the poster, the sheet and the report enter the package, and the rest stays out.
 
 ### Shaders in the package
 
@@ -64,6 +65,8 @@ the whole file identifies a version. After an asset is changed on purpose, `uzvf
 - **An old effect does not change when the library changes**, because it carries the version it was made with.
 - On export, a layer with the same hash as the library uses the shared master material. A different one gets a master generated for that effect, and the report says so, because it costs shader combinations.
 - An effect may bring a layer of its own, written for it alone.
+- An input is a number (`float` to `float4`), a whole `texture`, one `channel` of a texture, or a `flipbook`: one channel, and the grid, the number of frames and the speed of its sheet. A flipbook with
+  `loop` plays at its `fps`; without it, once over the life of the particle.
 - Godot does not read HLSL as it is. The names and values of the layers in `effect.json` stay the neutral part, and each target translates or replaces the source.
 
 ```json
@@ -103,6 +106,9 @@ everywhere else. This keeps the format small while covering "value over life", p
 `mesh`, `ribbon`, `decal` and `light`. Both lists are closed and grow with the pilots.
 
 **Three ways to count.** `spawn` accepts a fixed number, a random range or a rate per second. PoE2 uses the three (F-001), so none of them is an extra.
+
+**What the words mean**, exactly, is in the descriptions of [`schemas/effect.schema.json`](../../../schemas/effect.schema.json): which way a rotation turns, where the top of a decal points, what `drag` and
+`curl_noise` measure. Our renderer follows them, and `tests/test_preview_parts.py` checks the directions in the picture; an exporter has to give the same.
 
 **Six blend modes:** `solid`, `masked`, `alpha`, `additive`, `cover` and `distort`. `cover` is premultiplied alpha, where one layer can darken and glow. The mode is always written in the file,
 because an effect that is additive by omission is a common defect (F-041).

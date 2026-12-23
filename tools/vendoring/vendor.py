@@ -34,7 +34,6 @@ PACKAGES = (
     "dxc",
     "spdlog",
     "spirv-reflect",
-    "stb",
     "tracy",
     "vma",
     "volk",

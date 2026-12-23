@@ -1,9 +1,12 @@
 #include "registry/registry.h"
 
 #include "core/files.h"
+#include "core/png.h"
 #include "core/sha256.h"
+#include "generate/generate.h"
 #include "package/package.h"
 #include "package/validate.h"
+#include "render/preview.h"
 #include "selftest/selftest.h"
 
 #include <set>
@@ -19,6 +22,8 @@ using package::Package;
 using package::Validation;
 
 namespace {
+
+constexpr uint64_t kMaxSourceBytes = 1 << 20;
 
 int64_t Count(size_t value) { return static_cast<int64_t>(value); }
 
@@ -154,6 +159,41 @@ Outcome Inspect(const Arguments& arguments) {
     return std::move(checked.outcome);
 }
 
+Outcome Generate(const Arguments& arguments) {
+    const fs::path input = PathFromUtf8(arguments.Text("input")), out = PathFromUtf8(arguments.Text("out"));
+    if (out.extension() != ".png") throw InputError("--out: the file must end in .png");
+    const std::string text = ReadFile(input, kMaxSourceBytes);
+    std::vector<Finding> errors;
+    Value source;
+    try {
+        source = json::Parse(text);
+        for (const package::Problem& problem : generate::Check(source)) errors.push_back({Utf8(input), problem.path, problem.message});
+    } catch (const json::ParseError& error) {
+        errors.push_back({Utf8(input), "", "not valid JSON at byte " + std::to_string(error.offset()) + ": " + error.what()});
+    }
+    Outcome outcome;
+    outcome.passed = errors.empty();
+    outcome.report["errors"] = ToJson(errors);
+    if (!outcome.passed) return outcome;
+    const generate::Texture texture = generate::Make(source);
+    const std::string bytes = EncodePng(texture.width, texture.height, texture.channels, texture.pixels);
+    WriteFile(out, bytes);
+    outcome.report["file"] = Utf8(out);
+    outcome.report["bytes"] = Count(bytes.size());
+    outcome.report["sha256"] = Sha256Hex(bytes);
+    // What the manifest of the effect must say of it.
+    outcome.report["color_space"] = texture.srgb ? "srgb" : "linear";
+    outcome.report["tiling"] = texture.tiling;
+    return outcome;
+}
+
+Outcome Preview(const Arguments& arguments) {
+    Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
+    if (!checked.outcome.passed) return std::move(checked.outcome);
+    return render::Preview(checked.package, checked.validation,
+                           {PathFromUtf8(arguments.Text("out")), arguments.Has("breakdown"), arguments.Has("validate")});
+}
+
 Outcome Selftest(const Arguments& arguments) {
     selftest::Options options;
     options.out = PathFromUtf8(arguments.Text("out"));
@@ -180,6 +220,17 @@ const std::vector<Operation>& Operations() {
          {{"input", Kind::Input, "the .uzvc file", true}, {"out", Kind::Path, "a folder that is new or empty", true}},
          Unpack},
         {"inspect", "Describes an effect: identity, emitters, parameters, files and sizes.", {kInput}, Inspect},
+        {"generate",
+         "Makes a texture from its source: noise that repeats, masks, colour ramps and flow maps.",
+         {{"input", Kind::Input, "a JSON file (schemas/texture.schema.json)", true}, {"out", Kind::Path, "the .png file to write; replaced if it exists", true}},
+         Generate},
+        {"preview",
+         "Draws an effect in the review scene, and measures coverage, brightness, bounds and overdraw.",
+         {kInput,
+          {"out", Kind::Path, "a folder for poster.png, sheet.png, game.png and report.json", true},
+          {"breakdown", Kind::Flag, "also breakdown.png: every emitter alone and missing, every layer missing"},
+          {"validate", Kind::Flag, "with the D3D12 debug layer; any message fails"}},
+         Preview},
         {"selftest",
          "Checks the GPU device, shaders, blend modes, drawing and read-back.",
          {{"out", Kind::Path, "a folder for the frames of the test scene and the log"},

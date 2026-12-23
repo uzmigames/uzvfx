@@ -77,10 +77,29 @@ Evidence: [evidence/render-core-spike.json](evidence/render-core-spike.json) and
 ## F-040 — Our renderer keeps the format honest and opens the GPU generators
 
 - **Impact 1:** the `.uzvc` has two readers from the first day, our renderer and Niagara. A feature that only makes sense in Niagara shows up at once.
-- **Impact 2:** noise, masks, ramps and flow maps can be generated on the GPU with the same base.
+- **Impact 2:** noise, masks, ramps and flow maps can be generated with the same base. *Built on the CPU instead: 1024 × 1024 with four channels takes 1.3 s, and the bytes do not depend on the driver.*
 - **Impact 3:** a small smoke and fire simulation that writes flipbooks with motion vectors becomes possible. It is the way out if Houdini stays without a licence (F-032) and
   Blender is not good enough. It is an **optional** task, decided after the first pilot, not part of the base.
 - **Confidence:** high for 1 and 2 (compute works); 3 was not tested.
+
+## F-043 — What was built, and why it is so
+
+| Choice | Why |
+|---|---|
+| **The simulation runs on the CPU**, in fixed steps of 1/60 s | an effect has tens to hundreds of particles (F-001), and this way the result does not depend on the GPU. The limits are 100,000 particles alive, about ten seconds of simulation, 2 GiB of textures and 1 GiB of particles; above them there is a clear error |
+| **Chance comes from the place of a value in the file**, the seed and the number of the particle | two runs are equal, and an edit in one emitter does not move the particles of another |
+| **A material becomes one shader**, made of the layer files that the package carries; the numbers travel in a buffer | a changed curve compiles nothing. Six shaders take 0.5 s the first time, and then come from the cache |
+| **Every layer can be turned off** by a mask in the shader | `--breakdown` draws the effect without each layer, which shows what a layer is good for |
+| **Drawn at twice the size**, with bloom and tone mapping | thin sparks and ribbons do not flicker between frames |
+| **A loop is shown after all its particles were replaced once** | the first second of a loop is not what the player sees |
+
+- **Evidence:** `tests/test_preview.py`, `tests/test_preview_parts.py`, `tests/native_tests.cpp`. The brazier takes 0.6 to 0.8 s per run, 1.1 s when its shaders are new; pictures and report are byte for byte equal in every run and between
+  the folder and the file; the debug layer is silent. Measured on one machine, with an RTX 4090.
+- **Scene:** floor half dark and half light with lines every metre, a figure of 1.80 m, a camera at 45° looking along −Y with 40° of field of view. `poster.png` and `sheet.png` frame the declared box;
+  `game.png` is seen from 15 m, as in the game.
+- **Measured per frame:** particles, box, share of the picture that the effect changes, light that it adds, brightest pixel, mean and largest overdraw.
+- **Not there:** tiers, parameters other than their default, a root that moves, collision with the floor, shadows, textures in OpenEXR (refused with an error).
+- **Confidence:** high for what the tests check. The look was judged by eye on two effects only, and has not been compared with Unreal yet (parity sheet, task 5).
 
 ## Limits, so that the renderer does not become the project
 

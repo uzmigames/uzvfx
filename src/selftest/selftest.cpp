@@ -1,9 +1,10 @@
 #include "selftest/selftest.h"
 
+#include "core/files.h"
+#include "core/png.h"
 #include "core/xxhash64.h"
 #include "gpu/commands.h"
 #include "gpu/core_log.h"
-#include "gpu/png.h"
 #include "gpu/shaders.h"
 #include "selftest/scene.h"
 
@@ -131,7 +132,7 @@ std::string CheckFrames(const std::vector<std::vector<std::byte>>& frames) {
 Outcome Run(const Options& options) {
     using Clock = std::chrono::steady_clock;
     Report report;
-    if (!options.out.empty()) std::filesystem::create_directories(options.out);
+    if (!options.out.empty()) MakeFolder(options.out);
     CoreLog log((options.out.empty() ? ExecutableFolder() : options.out) / "selftest.log");
     try {
         const auto start = Clock::now();
@@ -155,7 +156,7 @@ Outcome Run(const Options& options) {
         json::Array hashes;
         for (size_t i = 0; i < frames.size(); ++i) {
             hashes.emplace_back(Hex(Xxh64(frames[i])));
-            if (!options.out.empty()) WritePng(options.out / ("frame_" + std::to_string(i) + ".png"), kSceneSize, kSceneSize, frames[i]);
+            if (!options.out.empty()) WriteFile(options.out / ("frame_" + std::to_string(i) + ".png"), EncodePng(kSceneSize, kSceneSize, 4, frames[i]));
         }
         report.root["frames_xxh64"] = std::move(hashes);
         report.root["shaders"] = json::Object{{"cached", static_cast<int64_t>(shaders.GetStats().hits)},

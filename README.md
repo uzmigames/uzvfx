@@ -9,7 +9,7 @@
 
 Visual effects tool for AI agents and automated pipelines. **Describe an effect once, keep it in one file, export it to the engine.**
 
-UzVFX is a C++23 effect compiler, renderer and exporter on a render core vendored from UzEngine. Spells, attacks and level effects are written as an engine-neutral description, packed with their models, shaders and textures into a single `.uzvc` file, and exported to Niagara in Unreal Engine 5.9. The goal is to produce effects at the level of Path of Exile 2 and Lost Ark for the UzmiGames Assets3D pipeline, without opening an editor. UzVFX is in its first phase: an effect can be written by hand, checked and packed into one file, but not drawn or exported yet.
+UzVFX is a C++23 effect compiler, renderer and exporter on a render core vendored from UzEngine. Spells, attacks and level effects are written as an engine-neutral description, packed with their models, shaders and textures into a single `.uzvc` file, and exported to Niagara in Unreal Engine 5.9. The goal is to produce effects at the level of Path of Exile 2 and Lost Ark for the UzmiGames Assets3D pipeline, without opening an editor. UzVFX is in its first phase: an effect can be written by hand, checked, drawn and packed into one file, but not exported yet.
 
 ## Contents
 
@@ -64,29 +64,33 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **2** — The quality | Open | A creature attack and a projectile spell, accepted in the engine |
 | **3** — The scale | Open | Recipe library, MCP server, cost measured in the game |
 
-**Active work:** the Niagara adapter (`phase1c_niagara-build-adapter`). Next: the effect renderer (`phase1c_effect-renderer`). The render base has one decision open. Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
+**Active work:** the Niagara adapter (`phase1c_niagara-build-adapter`). Next: the Unreal materials. The render base has one decision open. Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
 
 ## Capabilities
 
 | Area | State | Evidence and limits |
 |------|-------|---------------------|
-| **Render base** | Working | `uzvfx selftest`: six blend modes checked by their pixels; a scene of 900 GPU particles, a mesh emitter, depth fade, bloom and tone mapping, byte-identical between processes, no message from the D3D12 debug layer. Measured on one machine only, with an RTX 4090. Ribbons, sorting and refraction do not exist yet |
+| **Render base** | Working | `uzvfx selftest`: six blend modes checked by their pixels; a scene of 900 GPU particles, a mesh emitter, depth fade, bloom and tone mapping, byte-identical between processes, no message from the D3D12 debug layer. Measured on one machine only, with an RTX 4090 |
+| **Effect renderer** | Working | `uzvfx preview`: sprites, meshes, ribbons, decals, lights, distortion and the ten simulation modules; under a second for the brazier, byte-identical between runs ([what was built](docs/analysis/uzvfx-foundation/12-render-base.md)). Not compared with Unreal yet; no tiers, collision or OpenEXR |
+| **Texture generator** | Working | `uzvfx generate`: tiling noise, masks, ramps and flow maps, from a JSON source |
 | **Niagara without the editor** | Tested in a spike | A system was created, saved, read back and rendered ([analysis](docs/analysis/uzvfx-foundation/03-niagara-5.9-headless.md)). Replacing an asset in use still has to be proven |
 | **Materials, textures and meshes in Unreal** | **Not tested** | The largest open risk; proven first in the material task |
 | **`.uzvc` package** | Working | `validate`, `pack`, `unpack` and `inspect`; same content, same bytes; hostile archives refused. Every rule has a test that breaks it ([format](docs/analysis/uzvfx-foundation/05-file-format.md)) |
-| **Material layers** | Started | Ten HLSL functions that compile; how they look has not been judged |
+| **Material layers** | Started | Twelve HLSL functions, drawn by our renderer. Not used in Unreal yet |
 | **Catalogue** | Designed | The VFX tab of UzCatalog exists and is empty |
 
 ## Repository Layout
 
 | Package | Description | Build |
 |---------|-------------|-------|
-| [`src/core/`](src/core/) | Strict JSON with one canonical form, SHA-256, XXH64, files | C++23 |
+| [`src/core/`](src/core/) | Strict JSON with one canonical form, PNG, SHA-256, XXH64, files | C++23 |
 | [`src/package/`](src/package/) | Schemas, rules, ZIP, folder form | C++23 |
+| [`src/render/`](src/render/) | Simulation, materials, review scene, sheet and measurements; their shaders are in [`shaders/review/`](shaders/review/) | C++23 / HLSL |
+| [`src/generate/`](src/generate/) | Noise, masks, ramps and flow maps | C++23 |
 | [`src/registry/`](src/registry/) | The operations, from which the command line is made | C++23 |
-| [`src/gpu/`](src/gpu/) | Device, drawing layer, shader cache, read-back, PNG | C++23 |
+| [`src/gpu/`](src/gpu/) | Device, drawing layer, shader cache, read-back | C++23 |
 | [`src/selftest/`](src/selftest/) | The checks of `uzvfx selftest`; their shaders are in [`shaders/selftest/`](shaders/selftest/) | C++23 / HLSL |
-| [`schemas/`](schemas/) | JSON Schema of manifest, effect and recipe; built into the program | JSON |
+| [`schemas/`](schemas/) | JSON Schema of manifest, effect, recipe and texture source; built into the program | JSON |
 | [`shaders/layers/`](shaders/layers/) | One HLSL function per material layer, and their contract | HLSL |
 | [`tests/`](tests/) | Native tests, tests of the program and the tooling, and the brazier effect | C++23 / Python |
 | [`thirdparty/`](thirdparty/) | Vendored render core and libraries | C++ |
@@ -99,7 +103,7 @@ Planned by the [architecture](docs/analysis/uzvfx-foundation/06-architecture.md)
 
 ```
 UzVFX/
-├── src/              also: render, MCP
+├── src/              also: MCP
 ├── targets/niagara/  Unreal 5.9 adapter and master materials
 └── library/          Recipes, curves, ramps, textures and meshes of our own
 ```
@@ -125,6 +129,7 @@ The report is printed as JSON; the folder gets the six frames of the test scene 
 The brazier of the tests is a complete effect to start from:
 
 ```powershell
+.\zig-out\bin\uzvfx.exe preview tests\fixtures\brazier --out zig-out\brazier    # look at sheet.png
 .\zig-out\bin\uzvfx.exe pack tests\fixtures\brazier --out zig-out\brazier.uzvc
 .\zig-out\bin\uzvfx.exe inspect zig-out\brazier.uzvc
 ```
@@ -146,6 +151,8 @@ Exit codes: 0 passed, 1 invalid input, 2 a check failed. Every command prints a 
 | `uzvfx pack <folder> --out <file> [--update-hashes]` | Checks and writes the single file |
 | `uzvfx unpack <file> --out <folder>` | Checks and writes the folder form; never over something |
 | `uzvfx inspect <folder or .uzvc>` | Identity, emitters, parameters, files and sizes |
+| `uzvfx preview <folder or .uzvc> --out <folder> [--breakdown] [--validate]` | Poster, sheet of 16 frames, view from the game camera, and measurements. `--breakdown` adds the effect without each emitter and each layer |
+| `uzvfx generate <source.json> --out <file.png>` | A texture: tiling noise, masks, ramps, flow maps ([source](schemas/texture.schema.json)) |
 | `uzvfx selftest [--out <folder>] [--validate] [--no-cache]` | Device, shaders, blend modes, drawing and read-back. `--validate` turns the D3D12 debug layer on, and any message fails the test |
 
 Planned:
@@ -153,8 +160,6 @@ Planned:
 | Command | Description |
 |---------|-------------|
 | `uzvfx new`, `render-recipe` | An effect from a template and parameters |
-| `uzvfx generate` | Noise, masks, ramps and flow maps |
-| `uzvfx preview` | Poster, sheet and measurements by our renderer |
 | `uzvfx check --target niagara` | What the target supports, without opening the engine |
 | `uzvfx export --target niagara` | Assets in the Unreal project, and a report |
 | `uzvfx review --target niagara` | Sheet of the final look, rendered by Unreal |
@@ -255,7 +260,6 @@ Vendored in [`thirdparty/`](thirdparty/) from one commit of UzPainter, with a ha
 | DirectXMath | apr2025 | MIT |
 | D3D12 Memory Allocator | 3.1.0 | MIT |
 | spdlog | 1.17.0 | MIT |
-| stb_image_write | 1.16 | MIT |
 | Tracy | 0.13.1 | BSD-3-Clause |
 | SPIRV-Reflect | vulkan-sdk-1.4.309.0 | Apache-2.0 |
 | Vulkan-Headers | 1.4.342 | Apache-2.0 |

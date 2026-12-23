@@ -3,13 +3,17 @@
 
 #include "core/files.h"
 #include "core/json.h"
+#include "core/png.h"
 #include "core/sha256.h"
 #include "core/xxhash64.h"
 #include "gpu/commands.h"
 #include "gpu/core_log.h"
 #include "gpu/shaders.h"
 #include "package/schema.h"
+#include "render/assets.h"
+#include "render/snapshot.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -148,6 +152,241 @@ void TestBlendModes() {
     CHECK(WritesDepth(BlendMode::Masked) && !WritesDepth(BlendMode::Cover));
 }
 
+void TestPng() {
+    std::vector<std::byte> pixels;
+    for (int i = 0; i < 7 * 5 * 4; ++i) pixels.push_back(static_cast<std::byte>(i * 37));
+    const auto damaged = [](const std::string& file) {
+        try {
+            DecodePng(file);
+        } catch (const PngError&) {
+            return true;
+        }
+        return false;
+    };
+    for (uint32_t channels = 1; channels <= 4; ++channels) {
+        const std::span<const std::byte> part = std::span(pixels).first(7 * 5 * channels);
+        const std::string file = EncodePng(7, 5, channels, part);
+        const Png png = DecodePng(file);
+        CHECK(png.width == 7 && png.height == 5 && png.channels == channels && png.bits == 8);
+        CHECK(png.pixels == std::string_view(reinterpret_cast<const char*>(part.data()), part.size()));
+        int refused = 0;
+        for (size_t size = 0; size < file.size(); ++size) refused += damaged(file.substr(0, size));
+        CHECK(refused == static_cast<int>(file.size()));
+    }
+    std::string palette = EncodePng(7, 5, 1, std::span(pixels).first(35));
+    palette[25] = 3;
+    CHECK(damaged(palette));
+}
+
+void TestHalf() {
+    using render::ToHalf;
+    CHECK(ToHalf(0) == 0 && ToHalf(-0.0f) == 0x8000 && ToHalf(1) == 0x3c00 && ToHalf(-2) == 0xc000 && ToHalf(0.333333f) == 0x3555);
+    CHECK(ToHalf(65504) == 0x7bff && ToHalf(65519) == 0x7bff && ToHalf(65520) == 0x7c00 && ToHalf(NAN) == 0x7e00);
+    // The smallest one, the largest without a leading one, and the two sides of a tie.
+    CHECK(ToHalf(5.9604645e-8f) == 1 && ToHalf(6.0975552e-5f) == 0x3ff && ToHalf(6.1035156e-5f) == 0x400);
+    CHECK(ToHalf(1 + 1 / 2048.0f) == 0x3c00 && ToHalf(1 + 3 / 2048.0f) == 0x3c02 && ToHalf(1.99999f) == 0x4000);
+}
+
+using render::Length, render::Module, render::Setting, render::Vec3;
+
+Setting Fixed(float x, float y = 0, float z = 0) { return {.from = {x, y, z}, .to = {x, y, z}, .curve = {}}; }
+
+/// One particle of one second, still, and 100 cm along +X.
+render::Effect OneParticle(std::vector<Module> modules = {}) {
+    render::Emitter emitter;
+    emitter.id = "one";
+    emitter.seed = 7;
+    emitter.amount = emitter.life = emitter.width = emitter.scale = emitter.opacity = Fixed(1);
+    emitter.position = Fixed(100);
+    emitter.color = Fixed(1, 1, 1);
+    emitter.modules = std::move(modules);
+    render::Effect effect;
+    effect.duration = 1;
+    effect.phases = {{"all", 0, 1, ""}};
+    effect.emitters = {emitter};
+    return effect;
+}
+
+/// The particle after half a second.
+render::Particle Moved(Module module, float speed = 0) {
+    render::Effect effect = OneParticle({std::move(module)});
+    if (speed != 0) effect.emitters[0].velocity = {{false, {1, 0, 0}, 0, Fixed(speed)}};
+    render::Simulation simulation(effect);
+    for (int i = 0; i < 30; ++i) simulation.Step();
+    return simulation.Emitters()[0].particles.at(0);
+}
+
+bool Near(Vec3 a, Vec3 b, float most) { return Length(a - b) <= most; }
+
+Module Pushing(Module::Kind kind, Setting value, Setting point = {}) {
+    Module module;
+    module.kind = kind;
+    module.value = value;
+    module.point = point;
+    module.axis = {0, 0, 1};
+    module.scale = 0.01f;
+    return module;
+}
+
+void TestModules() {
+    using Kind = Module::Kind;
+    CHECK(Near(Moved(Pushing(Kind::Acceleration, Fixed(0, 0, -980))).velocity, {0, 0, -490}, 0.1f));
+    CHECK(Near(Moved(Pushing(Kind::Acceleration, Fixed(0, 0, -980))).position, {100, 0, -122.5f}, 5));
+    CHECK(Near(Moved(Pushing(Kind::Drag, Fixed(2)), 300).velocity, {300 * std::exp(-1.0f), 0, 0}, 0.1f));
+    CHECK(Near(Moved(Pushing(Kind::LimitSpeed, Fixed(50)), 300).velocity, {50, 0, 0}, 0.01f));
+    CHECK(Near(Moved(Pushing(Kind::Attract, Fixed(20), Fixed(100, 0, 500))).velocity, {0, 0, 10}, 0.1f));
+    // Around +Z, what is at +X goes to +Y.
+    const Vec3 around = Moved(Pushing(Kind::Vortex, Fixed(20), Fixed(0))).velocity;
+    CHECK(around.y > 9.9f && std::fabs(around.x) < 0.5f && around.z == 0);
+    CHECK(std::fabs(Moved(Pushing(Kind::Spin, Fixed(90))).spun - 45) < 0.01f);
+    CHECK(Moved(Pushing(Kind::ScaleSize, Fixed(3))).sizeFactor == 3);
+    CHECK(Length(Moved(Pushing(Kind::CurlNoise, Fixed(100))).velocity) > 5);
+}
+
+void TestCurlNoise() {
+    double strength = 0, sources = 0;
+    constexpr int kPlaces = 20000;
+    constexpr float kNear = 0.01f;
+    for (uint32_t i = 0; i < kPlaces; ++i) {
+        const Vec3 at{render::Chance(i, 1) * 200 - 100, render::Chance(i, 2) * 200 - 100, render::Chance(i, 3) * 200 - 100};
+        strength += Length(render::CurlNoise(at));
+        const auto slope = [&](Vec3 step) { return (render::CurlNoise(at + step) - render::CurlNoise(at - step)) * (0.5f / kNear); };
+        sources += std::fabs(slope({kNear, 0, 0}).x + slope({0, kNear, 0}).y + slope({0, 0, kNear}).z);
+    }
+    if (std::fabs(strength / kPlaces - 1) >= 0.03) std::fprintf(stderr, "mean strength of the curl noise: %f\n", strength / kPlaces);
+    CHECK(std::fabs(strength / kPlaces - 1) < 0.03);
+    CHECK(sources / kPlaces < 0.02);
+}
+
+void TestBirths() {
+    // A loop of one second, with a particle of one second: one is always alive, and each is another one.
+    render::Effect effect = OneParticle();
+    effect.loop = true;
+    std::set<uint32_t> identities;
+    bool always = true;
+    render::Simulation loop(effect, 3);
+    for (int i = 0; i < 179; ++i) {
+        loop.Step();
+        always = always && loop.Alive() == 1;
+        for (const render::Particle& particle : loop.Emitters()[0].particles) identities.insert(particle.identity);
+    }
+    CHECK(always && identities.size() == 3 && !loop.Finished());
+
+    // 50 a second for half a second, 0.2 s after the start.
+    effect = OneParticle();
+    render::Emitter& emitter = effect.emitters[0];
+    emitter.continuous = true;
+    emitter.amount = Fixed(50);
+    emitter.delay = 0.2;
+    emitter.window = 0.5;
+    render::Simulation rate(effect);
+    while (rate.Steps() < 12) rate.Step();
+    CHECK(rate.Alive() == 0);
+    while (rate.Steps() < 48) rate.Step();
+    const std::vector<render::Particle>& alive = rate.Emitters()[0].particles;
+    CHECK(alive.size() == 25 || alive.size() == 24);
+    bool even = true;
+    for (size_t i = 1; i < alive.size(); ++i) even = even && std::fabs(alive[i - 1].age - alive[i].age - 0.02) < 1e-4;
+    CHECK(even);
+
+    // A count from 2 to 4 gives each of the three.
+    std::set<size_t> counts;
+    for (uint32_t seed = 0; seed < 40; ++seed) {
+        effect = OneParticle();
+        effect.emitters[0].seed = seed;
+        effect.emitters[0].amount = {.form = Setting::Form::Random, .from = {2}, .to = {4}, .curve = {}};
+        render::Simulation simulation(effect);
+        simulation.Step();
+        counts.insert(simulation.Alive());
+    }
+    CHECK((counts == std::set<size_t>{2, 3, 4}));
+
+    // An event comes after the timed part, and the effect ends when its last particle does.
+    effect = OneParticle();
+    effect.phases.push_back({"hit", 0, 0.5, "landed"});
+    effect.emitters[0].phase = 1;
+    render::Simulation event(effect);
+    while (event.Steps() < 59) event.Step();
+    CHECK(event.Alive() == 0 && !event.Finished());
+    while (!event.Finished() && event.Steps() < 1000) event.Step();
+    CHECK(std::fabs(event.Time() - 2) < 0.02);
+
+    // Phases of one event start together, and the next event waits for the longest of them.
+    effect.phases = {{"all", 0, 1, ""}, {"short", 0, 0.5, "landed"}, {"long", 0, 0.8, "landed"}, {"later", 0, 0.5, "gone"}};
+    effect.emitters.assign(3, effect.emitters[0]);
+    for (size_t i = 0; i < 3; ++i) effect.emitters[i].phase = i + 1;
+    std::vector<double> births(3, 0);
+    render::Simulation events(effect);
+    while (!events.Finished() && events.Steps() < 1000) {
+        events.Step();
+        for (size_t i = 0; i < 3; ++i) births[i] = births[i] == 0 && !events.Emitters()[i].particles.empty() ? events.Time() : births[i];
+    }
+    CHECK(std::fabs(births[0] - 1) < 0.02 && births[0] == births[1] && std::fabs(births[2] - 1.8) < 0.02);
+
+    // What is thrown out of the range of the numbers is removed and counted.
+    effect = OneParticle({Pushing(Module::Kind::Acceleration, Fixed(1e30f))});
+    render::Simulation far(effect);
+    far.Step();
+    far.Step();
+    CHECK(far.Alive() == 0 && far.Lost() == 1);
+}
+
+/// What the renderer gets of the particle after a quarter of a second.
+render::Recorder Recorded(const render::Effect& effect, int steps = 15) {
+    render::Recorder recorder(effect, {10}, {0, -1, 0});
+    render::Simulation simulation(effect);
+    for (int i = 0; i < steps; ++i) simulation.Step();
+    recorder.Take(simulation);
+    return recorder;
+}
+
+void TestSnapshot() {
+    using render::Renderer;
+    const auto close = [](const render::Box& box, Vec3 min, Vec3 max) { return Near(box.min, min, 0.01f) && Near(box.max, max, 0.01f); };
+    render::Effect effect = OneParticle({Pushing(Module::Kind::Spin, Fixed(360))});
+    effect.materials.emplace_back();
+    render::Emitter& emitter = effect.emitters[0];
+    emitter.renderers.emplace_back().kind = Renderer::Kind::Mesh;
+
+    // A mesh that lies on its side turns around its own up axis: a quarter brings its front to its right.
+    emitter.orientation = Fixed(90);
+    emitter.rotation = Fixed(45);  // of sprites and decals only
+    const render::Axes lying = render::Turn({90, 0, 0});
+    const render::GpuParticle mesh = Recorded(effect).particles.at(0);
+    CHECK(Near(mesh.axisZ, lying.z, 1e-4f) && Near(mesh.axisX, lying.y, 1e-4f) && Near(mesh.axisY, lying.x * -1, 1e-4f));
+
+    // The box follows the pivot, the stretch and the turn of what is drawn.
+    emitter.modules.clear();
+    emitter.rotation = Fixed(0);
+    emitter.width = Fixed(40);
+    Renderer& sprite = emitter.renderers[0] = {};
+    sprite.facing = Renderer::Facing::Ground;
+    sprite.pivotX = sprite.pivotY = 0;
+    CHECK(close(Recorded(effect).snapshots[0].box, {100, 0, 0}, {140, 40, 0}));
+    emitter.rotation = Fixed(90);
+    CHECK(close(Recorded(effect).snapshots[0].box, {100, -40, 0}, {140, 0, 0}));
+    sprite = {.kind = Renderer::Kind::Decal, .depth = 20, .color = {}, .intensity = {}, .radius = {}};
+    CHECK(close(Recorded(effect).snapshots[0].box, {80, -20, -20}, {120, 20, 0}));
+    emitter.rotation = Fixed(0);
+    emitter.velocity = {{false, {1, 0, 0}, 0, Fixed(400)}};
+    sprite = {.facing = Renderer::Facing::Velocity, .stretch = 0.5f, .color = {}, .intensity = {}, .radius = {}};
+    CHECK(close(Recorded(effect).snapshots[0].box, {60, -20, -20}, {340, 20, 20}));
+    sprite = {.color = {}, .intensity = {}, .radius = {}};
+    const float corner = std::hypot(20.0f, 20.0f);
+    CHECK(close(Recorded(effect, 0 + 1).snapshots[0].box, Vec3{100 + 400 / 60.0f, 0, 0} - Vec3{corner, corner, corner}, Vec3{100 + 400 / 60.0f, 0, 0} + Vec3{corner, corner, corner}));
+
+    // A ribbon with tiles still knows how far along it a place is.
+    emitter.continuous = true;
+    emitter.amount = Fixed(20);
+    emitter.window = 1;
+    sprite = {.kind = Renderer::Kind::Ribbon, .tileLength = 30, .color = {}, .intensity = {}, .radius = {}};
+    emitter.position = {.form = Setting::Form::Curve, .curve = {render::Curve::Interpolation::Linear, {{0, {0}}, {1, {600}}}}};
+    emitter.velocity.clear();
+    const std::vector<render::GpuSegment> ribbon = Recorded(effect, 45).segments;
+    CHECK(ribbon.size() > 20 && ribbon.front().alongFrom == 0 && ribbon.back().alongTo == 1);
+    CHECK(ribbon.front().uFrom < ribbon.back().uTo - 5);
+}
+
 constexpr std::string_view kFill = R"(
 struct Constants { uint target; uint rounds; };
 ConstantBuffer<Constants> c : register(b0);
@@ -254,6 +493,12 @@ int main(int count, char** arguments) {
     TestJson();
     TestSchema();
     TestBlendModes();
+    TestPng();
+    TestHalf();
+    TestModules();
+    TestCurlNoise();
+    TestBirths();
+    TestSnapshot();
     {
         CoreLog log(folder / "native_tests.log");
         TestLayers();

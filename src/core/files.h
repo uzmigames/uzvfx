@@ -20,6 +20,9 @@ public:
 std::string Utf8(const std::filesystem::path& path);
 std::filesystem::path PathFromUtf8(std::string_view text);
 
+/// Creates the folder for the results, if it is not there. Throws `InputError` when it cannot.
+void MakeFolder(const std::filesystem::path& folder);
+
 /// The bytes of a file. Throws `InputError` when it cannot be read or is larger than `limit`.
 std::string ReadFile(const std::filesystem::path& file, uint64_t limit);
 

@@ -1,0 +1,167 @@
+#pragma once
+
+// An effect ready to be simulated and drawn: the validated effect.json and manifest.json as plain
+// structures. Parameters have their default value, and attachments the position the file gives for a
+// preview. No GPU.
+
+#include "gpu/commands.h"
+#include "package/validate.h"
+#include "render/math.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace uzvfx::render {
+
+using Numbers = std::array<float, 4>;
+
+struct Curve {
+    enum class Interpolation : uint8_t { Smooth, Linear, Step };
+    struct Key {
+        float time = 0;
+        Numbers value{};
+    };
+    Interpolation interpolation = Interpolation::Smooth;
+    std::vector<Key> keys;
+
+    Numbers At(float time) const;
+};
+
+/// Repeatable chance: a number from 0 to 1 that depends only on who asks and for what.
+float Chance(uint32_t identity, uint32_t slot);
+uint32_t Mix(uint32_t a, uint32_t b);
+
+/// A value of the format in any of its forms. `time` goes from 0 to 1; `identity` is that of the particle.
+struct Setting {
+    enum class Form : uint8_t { Constant, Random, Curve };
+    Form form = Form::Constant;
+    Numbers from{}, to{};
+    Curve curve;
+    uint32_t slot = 0;  ///< Of the random numbers; from the place in the file, so that an edit elsewhere changes nothing here.
+
+    Numbers At(float time, uint32_t identity) const;
+    float Number(float time, uint32_t identity) const { return At(time, identity)[0]; }
+    Vec3 Vector(float time, uint32_t identity) const {
+        const Numbers v = At(time, identity);
+        return {v[0], v[1], v[2]};
+    }
+    float Largest() const;
+};
+
+struct Shape {
+    enum class Kind : uint8_t { Point, Disc, Sphere, Box, Line };
+    Kind kind = Kind::Point;
+    float radius = 0, innerRadius = 0;
+    Vec3 size;
+    Setting from, to;
+};
+
+struct Velocity {
+    bool outward = false;
+    Vec3 direction;
+    float angle = 0;  ///< Radians.
+    Setting speed;
+};
+
+struct Module {
+    enum class Kind : uint8_t { Acceleration, Drag, CurlNoise, Vortex, Attract, LimitSpeed, Spin, ScaleSize, ScaleColor, ScaleOpacity };
+    Kind kind = Kind::Acceleration;
+    Setting value;  ///< `strength` where the format calls it so.
+    Setting point;  ///< `center` or `target`.
+    Vec3 axis;
+    Vec3 scroll;
+    float scale = 0;
+};
+
+struct Renderer {
+    enum class Kind : uint8_t { Sprite, Mesh, Ribbon, Decal, Light };
+    enum class Facing : uint8_t { Camera, Velocity, Ground, None };
+    enum class Sort : uint8_t { None, Distance, Age };
+    Kind kind = Kind::Sprite;
+    Facing facing = Facing::Camera;
+    Sort sort = Sort::None;
+    size_t material = 0;
+    size_t mesh = 0;
+    float stretch = 0;
+    float pivotX = 0.5f, pivotY = 0.5f;
+    float tileLength = 0;  ///< 0: one texture covers the ribbon.
+    float depth = 0;
+    Setting color, intensity, radius;
+};
+
+struct Phase {
+    std::string id;
+    double start = 0;
+    double duration = 0;
+    std::string event;  ///< That starts it; empty when it starts at `start`.
+};
+
+struct Emitter {
+    std::string id;
+    uint32_t seed = 0;
+    size_t phase = 0;
+    bool continuous = false;  ///< `amount` is a rate per second, not a count.
+    Setting amount;
+    double delay = 0;
+    double window = 0;  ///< Seconds during which a rate emits.
+    Setting life;
+    Shape shape;
+    Setting position;
+    std::vector<Velocity> velocity;
+    Setting width, height;
+    bool square = true;  ///< `height` is not used.
+    Setting scale, rotation, orientation, color, opacity, startFrame;
+    std::vector<Module> modules;
+    std::vector<Renderer> renderers;
+};
+
+struct TextureAsset {
+    std::string id, file;
+    bool srgb = false;
+    bool tiling = false;
+    Numbers sheet{1, 1, 1, 0};  ///< Of a flipbook: columns, rows, frames, and frames per second (0: once over the life).
+};
+
+struct MeshAsset {
+    std::string id, file;
+};
+
+struct LayerInput {
+    /// Numbers of a value, 1 to 4; 0 for a texture.
+    int numbers = 0;
+    Setting value;
+    size_t texture = 0;
+    int channel = -1;  ///< 0 to 3; -1 for an input that takes the whole texture.
+    bool sheet = false;
+};
+
+struct Layer {
+    std::string id, file, function;
+    std::vector<LayerInput> inputs;
+};
+
+struct Material {
+    std::string id;
+    gpu::BlendMode blend = gpu::BlendMode::Cover;
+    bool lit = false;
+    bool twoSided = true;
+    std::vector<Layer> layers;
+};
+
+struct Effect {
+    double duration = 0;
+    bool loop = false;
+    Vec3 boundsMin, boundsMax;
+    std::vector<Phase> phases;
+    std::vector<Emitter> emitters;
+    std::vector<Material> materials;
+    std::vector<TextureAsset> textures;
+    std::vector<MeshAsset> meshes;
+};
+
+/// `checked` must have passed.
+Effect Load(const package::Validation& checked);
+
+}  // namespace uzvfx::render

@@ -12,6 +12,11 @@ namespace fs = std::filesystem;
 
 namespace {
 
+/// Files that people and `uzvfx preview` leave in the folder of an effect, and that the package does not need.
+bool IsWorkingFile(std::string_view name) {
+    return name.starts_with("sources/") || name == "preview/game.png" || name == "preview/breakdown.png" || name == "preview/preview.log";
+}
+
 Package ReadFolder(const fs::path& folder) {
     Package package;
     uint64_t total = 0;
@@ -19,7 +24,7 @@ Package ReadFolder(const fs::path& folder) {
         const std::string name = Utf8(entry.path().lexically_relative(folder));
         if (entry.is_symlink()) throw PackageError(name, "is a link");
         if (entry.is_directory()) continue;
-        if (name.starts_with("sources/")) {
+        if (IsWorkingFile(name)) {
             package.leftOut.push_back(name);
             continue;
         }

@@ -105,7 +105,7 @@
         "rows": {"type": "integer", "minimum": 1, "maximum": 32},
         "frames": {"type": "integer", "minimum": 2, "maximum": 1024},
         "fps": {"type": "number", "exclusiveMinimum": 0, "maximum": 120},
-        "loop": {"type": "boolean"},
+        "loop": {"type": "boolean", "description": "true: repeats at its own speed. false: plays once over the life of the particle."},
         "origin": {"$ref": "#/$defs/origin"}
       }
     },
@@ -135,13 +135,13 @@
         "stage": {"enum": ["coordinates", "source", "shape", "color", "fade", "output"]},
         "function": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$", "maxLength": 48},
         "inputs": {
-          "description": "Parameters of the function after `inout Layer`, in order. `channel` is one channel of a texture.",
+          "description": "Parameters of the function after `inout Layer`, in order. `channel` is one channel of a texture; `flipbook` is one channel of a flipbook, with its sheet.",
           "type": "array", "maxItems": 12,
           "items": {
             "type": "object", "additionalProperties": false, "required": ["name", "type"],
             "properties": {
               "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
-              "type": {"enum": ["float", "float2", "float3", "float4", "texture", "channel"]}
+              "type": {"enum": ["float", "float2", "float3", "float4", "texture", "channel", "flipbook"]}
             }
           }
         },

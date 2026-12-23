@@ -13,6 +13,12 @@ std::string Utf8(const fs::path& path) {
 
 fs::path PathFromUtf8(std::string_view text) { return fs::path(std::u8string(text.begin(), text.end())); }
 
+void MakeFolder(const fs::path& folder) {
+    std::error_code error;
+    fs::create_directories(folder, error);
+    if (!fs::is_directory(folder, error)) throw InputError(Utf8(folder) + ": not a folder, and none can be created there");
+}
+
 std::string ReadFile(const fs::path& file, uint64_t limit) {
     std::error_code error;
     const uint64_t size = fs::file_size(file, error);

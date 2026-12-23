@@ -36,35 +36,35 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_import_keeps_bytes_and_origin_and_skips_what_is_here(folder: Path) -> None:
-    assert (folder / "stb/LICENSE").read_bytes() == b"licence\r\n"
-    assert vendor.load(folder)["packages"]["stb"]["commit"] == COMMIT
-    (folder / "stb/src/a.cpp").write_bytes(b"int b;\n")
+    assert (folder / "volk/LICENSE").read_bytes() == b"licence\r\n"
+    assert vendor.load(folder)["packages"]["volk"]["commit"] == COMMIT
+    (folder / "volk/src/a.cpp").write_bytes(b"int b;\n")
     assert vendor.import_packages(folder, Path("painter"), "HEAD") == []
-    assert (folder / "stb/src/a.cpp").read_bytes() == b"int b;\n"
+    assert (folder / "volk/src/a.cpp").read_bytes() == b"int b;\n"
 
 
 def test_check_reports_changed_missing_and_unknown_files(folder: Path) -> None:
-    (folder / "stb/src/a.cpp").write_bytes(b"int b;\n")
+    (folder / "volk/src/a.cpp").write_bytes(b"int b;\n")
     (folder / "volk/LICENSE").unlink()
     (folder / "vma/new.h").write_bytes(b"")
     (folder / "other").mkdir()
     assert sorted(vendor.check(folder)) == [
         "other: not a vendored package",
-        "stb/src/a.cpp: differs from its record",
         "vma/new.h: not in the manifest",
         "volk/LICENSE: missing",
+        "volk/src/a.cpp: differs from its record",
     ]
 
 
 def test_a_recorded_change_must_be_named_and_described(folder: Path) -> None:
-    (folder / "stb/src/a.cpp").write_bytes(b"int b;\n")
-    vendor.record(folder, "stb/src/a.cpp", ["UZV-MOD-001"])
+    (folder / "volk/src/a.cpp").write_bytes(b"int b;\n")
+    vendor.record(folder, "volk/src/a.cpp", ["UZV-MOD-001"])
     assert vendor.check(folder) == [
-        "stb/src/a.cpp: does not name UZV-MOD-001",
+        "volk/src/a.cpp: does not name UZV-MOD-001",
         "UZV-MOD-001: used, but not described in MODIFICATIONS.md",
     ]
-    (folder / "stb/src/a.cpp").write_bytes(b"int b;  // UZV-MOD-001\n")
-    vendor.record(folder, "stb/src/a.cpp", ["UZV-MOD-001"])
+    (folder / "volk/src/a.cpp").write_bytes(b"int b;  // UZV-MOD-001\n")
+    vendor.record(folder, "volk/src/a.cpp", ["UZV-MOD-001"])
     log = folder / "MODIFICATIONS.md"
     log.write_text("## UZV-MOD-001: b\n", encoding="utf-8")
     assert vendor.check(folder) == []
@@ -74,7 +74,7 @@ def test_a_recorded_change_must_be_named_and_described(folder: Path) -> None:
 
 def test_record_refuses_a_file_that_is_not_vendored(folder: Path) -> None:
     with pytest.raises(SystemExit):
-        vendor.record(folder, "stb/none.h", ["UZV-MOD-001"])
+        vendor.record(folder, "volk/none.h", ["UZV-MOD-001"])
 
 
 def test_the_vendored_files_agree_with_their_record() -> None:

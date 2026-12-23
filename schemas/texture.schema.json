@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "source of a texture",
+  "description": "What `uzvfx generate` makes into a PNG. Keep it in the sources/ folder of the effect, and name it as the origin of the texture. Noise and flow repeat without a seam. Keywords that start with x- are read by uzvfx only (src/package/schema.h).",
+  "oneOf": [
+    {
+      "title": "channels", "type": "object", "additionalProperties": false, "required": ["size", "channels"],
+      "properties": {
+        "size": {"$ref": "#/$defs/size"},
+        "channels": {
+          "description": "Data, so the texture is linear. Only r: a grey picture. A channel that is not here is black, or opaque for a.",
+          "type": "object", "additionalProperties": false, "required": ["r"],
+          "properties": {
+            "r": {"$ref": "#/$defs/channel"}, "g": {"$ref": "#/$defs/channel"},
+            "b": {"$ref": "#/$defs/channel"}, "a": {"$ref": "#/$defs/channel"}
+          }
+        }
+      }
+    },
+    {
+      "title": "ramp", "type": "object", "additionalProperties": false, "required": ["size", "ramp"],
+      "properties": {
+        "size": {"$ref": "#/$defs/size"},
+        "ramp": {
+          "description": "Colours from left to right. They are written in linear light, as everywhere in the format, and saved as srgb.",
+          "type": "object", "additionalProperties": false, "required": ["stops"],
+          "properties": {
+            "interpolation": {"enum": ["smooth", "linear", "step"], "default": "linear"},
+            "stops": {
+              "description": "[place, red, green, blue], each from 0 to 1.",
+              "type": "array", "minItems": 2, "maxItems": 32,
+              "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": 0, "maximum": 1}}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "size": {
+      "description": "Width and height.",
+      "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 4096}
+    },
+    "share": {"type": "number", "minimum": 0, "maximum": 1},
+    "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0},
+    "cells": {
+      "description": "Largest shapes across and down.",
+      "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 256}
+    },
+    "octaves": {"type": "integer", "minimum": 1, "maximum": 8, "default": 4, "description": "Each one adds shapes of half the size."},
+    "roughness": {"$ref": "#/$defs/share", "default": 0.5, "description": "Strength of each octave, as a share of the one before."},
+    "warp": {"type": "number", "minimum": 0, "maximum": 4, "default": 0, "description": "Bends the noise by another one, in cells."},
+    "channel": {
+      "oneOf": [
+        {
+          "title": "noise", "type": "object", "additionalProperties": false, "required": ["kind", "pattern", "cells"],
+          "properties": {
+            "kind": {"const": "noise"},
+            "pattern": {"enum": ["clouds", "ridges", "bubbles"], "description": "ridges: thin bright lines. bubbles: round cells, dark in the middle."},
+            "cells": {"$ref": "#/$defs/cells"}, "octaves": {"$ref": "#/$defs/octaves"}, "roughness": {"$ref": "#/$defs/roughness"},
+            "warp": {"$ref": "#/$defs/warp"}, "seed": {"$ref": "#/$defs/seed"},
+            "levels": {
+              "description": "The noise first takes the whole range from 0 to 1. Then these two become black and white: the larger the black, the more empty space.",
+              "type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/share"}, "default": [0, 1], "x-ascending": true
+            },
+            "invert": {"type": "boolean", "default": false}
+          }
+        },
+        {
+          "title": "disc", "type": "object", "additionalProperties": false, "required": ["kind", "radius", "softness"],
+          "properties": {
+            "kind": {"const": "disc"}, "radius": {"$ref": "#/$defs/share", "description": "1 reaches the border."},
+            "softness": {"$ref": "#/$defs/share", "description": "Share of the radius that fades."}
+          }
+        },
+        {
+          "title": "ring", "type": "object", "additionalProperties": false, "required": ["kind", "radius", "width"],
+          "properties": {
+            "kind": {"const": "ring"}, "radius": {"$ref": "#/$defs/share", "description": "Of its brightest line; 1 is the border."},
+            "width": {"$ref": "#/$defs/share", "description": "From the brightest line to nothing, inwards."},
+            "outer_width": {"$ref": "#/$defs/share", "description": "The same outwards. Without it, as `width`; a small one gives a hard front."}
+          }
+        },
+        {
+          "title": "streak", "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {
+            "kind": {"const": "streak", "description": "A drop along the picture, for sparks and trails: the head is at the top."},
+            "head": {"$ref": "#/$defs/share", "default": 0.2, "description": "Where it is widest, from the top."}
+          }
+        },
+        {
+          "title": "flow", "type": "object", "additionalProperties": false, "required": ["kind", "axis", "cells"],
+          "properties": {
+            "kind": {"const": "flow", "description": "Direction of a current without sources: 0.5 is still. Use the same numbers and seed for the two axes."},
+            "axis": {"enum": ["x", "y"]},
+            "cells": {"$ref": "#/$defs/cells"}, "octaves": {"$ref": "#/$defs/octaves", "default": 2}, "roughness": {"$ref": "#/$defs/roughness"},
+            "seed": {"$ref": "#/$defs/seed"}
+          }
+        }
+      ]
+    }
+  }
+}

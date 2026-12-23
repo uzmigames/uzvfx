@@ -14,7 +14,7 @@ inline constexpr std::string_view kExtension = ".uzvc";
 
 struct Package {
     Files files;
-    /// Files below `sources/` of a folder: working files, which never enter the package.
+    /// Working files of a folder: `sources/`, and the parts of `preview/` that never enter the package.
     std::vector<std::string> leftOut;
 };
 

@@ -282,18 +282,6 @@
    "modified": {},
    "source": "UzPainter thirdparty/spirv-reflect"
   },
-  "stb": {
-   "commit": "0e6e74a7f34a1543d74d69a5720b76d3f37f3da1",
-   "date": "2026-12-23T09:39:49-03:00",
-   "files": {
-    "LICENSE": "bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63",
-    "MANIFEST.json": "7bcc1cd3371e3e1ba732bcb56b2bb02a72ee6db1820002e14c6ba5abd13acc21",
-    "ORIGIN.md": "60edb524ca8eb6c75ea9bc9853278d987e6b874d9bd04794d7e445aaf98b8c76",
-    "stb_image_write.h": "cbd5f0ad7a9cf4468affb36354a1d2338034f2c12473cf1a8e32053cb6914a05"
-   },
-   "modified": {},
-   "source": "UzPainter thirdparty/stb"
-  },
   "tracy": {
    "commit": "0e6e74a7f34a1543d74d69a5720b76d3f37f3da1",
    "date": "2026-12-23T09:39:49-03:00",

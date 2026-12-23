@@ -47,12 +47,17 @@ struct DrawPipelineDesc {
 uz::RHIPipelineHandle CreateDrawPipeline(Device& device, const DrawPipelineDesc& desc);
 uz::RHIPipelineHandle CreateComputePipeline(Device& device, const char* name, uz::RHIShaderHandle shader);
 
+struct Area {
+    uint32_t x = 0, y = 0, width = 0, height = 0;
+};
+
 /// Where a pass draws. `clear` starts from black (depth: from the far plane).
 struct Pass {
     Texture* color = nullptr;
     bool clearColor = false;
     Texture* depth = nullptr;
     bool clearDepth = false;
+    std::optional<Area> area = std::nullopt;  ///< The part of the picture to draw in; without it, all.
 };
 
 /// Root constants of the core's root layout: 16 values at b0.
@@ -95,6 +100,8 @@ public:
     }
 
     void CopyToBuffer(Texture& texture, Buffer& buffer, uint32_t rowPitch);
+    void CopyToBuffer(Buffer& from, Buffer& to);
+    void CopyToTexture(uz::RHIBufferHandle from, uint64_t offset, uint32_t rowPitch, Texture& texture, uint32_t mip);
 
 private:
     template <class Constants>

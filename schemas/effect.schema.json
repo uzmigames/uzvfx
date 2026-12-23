@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["duration", "loop", "seed", "bounds", "phases", "emitters", "materials"],
   "properties": {
-    "duration": {"type": "number", "exclusiveMinimum": 0, "maximum": 600, "description": "Of the timed phases together; for a loop, its period."},
+    "duration": {"type": "number", "minimum": 0.02, "maximum": 600, "description": "Of the timed phases together; for a loop, its period."},
     "loop": {"type": "boolean"},
     "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
     "bounds": {
@@ -71,7 +71,7 @@
               {"title": "seconds", "type": "number", "minimum": 0},
               {
                 "title": "event", "type": "object", "additionalProperties": false, "required": ["event"],
-                "properties": {"event": {"$ref": "#/$defs/id"}}
+                "properties": {"event": {"$ref": "#/$defs/id", "description": "Phases of the same event start together."}}
               }
             ]
           },
@@ -270,7 +270,7 @@
           ]
         },
         "scale": {"$ref": "#/$defs/positive", "default": 1, "description": "Of a mesh."},
-        "rotation": {"$ref": "#/$defs/scalar", "default": 0, "description": "Of a sprite around its view axis."},
+        "rotation": {"$ref": "#/$defs/scalar", "default": 0, "description": "Of a sprite or decal, counter-clockwise as the camera or the sky sees it."},
         "orientation": {"$ref": "#/$defs/vector", "default": [0, 0, 0], "description": "Of a mesh: roll, pitch and yaw."},
         "color": {"$ref": "#/$defs/color", "default": [1, 1, 1], "description": "Multiplies the material; above 1 is brighter than white."},
         "opacity": {"$ref": "#/$defs/scalar", "default": 1},
@@ -316,7 +316,7 @@
         },
         {
           "title": "drag", "type": "object", "additionalProperties": false, "required": ["module", "value"],
-          "properties": {"module": {"const": "drag"}, "value": {"$ref": "#/$defs/scalar", "description": "Share of the speed lost per second."}}
+          "properties": {"module": {"const": "drag"}, "value": {"$ref": "#/$defs/scalar", "description": "Share of the speed lost per second, at every moment: after a second, e to the power of minus the value is left."}}
         },
         {
           "title": "curl_noise", "type": "object", "additionalProperties": false, "required": ["module", "strength", "scale"],
@@ -346,7 +346,7 @@
         },
         {
           "title": "spin", "type": "object", "additionalProperties": false, "required": ["module", "value"],
-          "properties": {"module": {"const": "spin"}, "value": {"$ref": "#/$defs/scalar", "description": "Degrees per second."}}
+          "properties": {"module": {"const": "spin"}, "value": {"$ref": "#/$defs/scalar", "description": "Degrees per second. A mesh turns around its own up axis."}}
         },
         {
           "title": "scale_size", "type": "object", "additionalProperties": false, "required": ["module", "value"],
@@ -369,9 +369,9 @@
           "title": "sprite", "type": "object", "additionalProperties": false, "required": ["kind", "material"],
           "properties": {
             "kind": {"const": "sprite"}, "material": {"$ref": "#/$defs/id", "x-ref": "material"},
-            "facing": {"enum": ["camera", "velocity", "ground"], "default": "camera"},
+            "facing": {"enum": ["camera", "velocity", "ground"], "default": "camera", "description": "velocity: the top of the sprite points along the movement. ground: it lies flat, with its top towards +X."},
             "stretch": {"type": "number", "minimum": 0, "default": 0, "description": "With facing velocity: seconds of movement added to the length."},
-            "pivot": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}, "default": [0.5, 0.5]},
+            "pivot": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}, "default": [0.5, 0.5], "description": "Where in the sprite the particle is, as a share of width and height, from the lower left corner."},
             "sort": {"$ref": "#/$defs/sort", "default": "distance"}
           }
         },
@@ -379,21 +379,21 @@
           "title": "mesh", "type": "object", "additionalProperties": false, "required": ["kind", "mesh", "material"],
           "properties": {
             "kind": {"const": "mesh"}, "mesh": {"type": "string", "x-ref": "mesh"}, "material": {"$ref": "#/$defs/id", "x-ref": "material"},
-            "facing": {"enum": ["none", "velocity"], "default": "none"},
+            "facing": {"enum": ["none", "velocity"], "default": "none", "description": "velocity: the +X of the mesh points along the movement."},
             "sort": {"$ref": "#/$defs/sort", "default": "distance"}
           }
         },
         {
           "title": "ribbon", "type": "object", "additionalProperties": false, "required": ["kind", "material"],
           "properties": {
-            "kind": {"const": "ribbon"}, "material": {"$ref": "#/$defs/id", "x-ref": "material"},
+            "kind": {"const": "ribbon", "description": "One band through all the particles, from the youngest to the oldest."}, "material": {"$ref": "#/$defs/id", "x-ref": "material"},
             "tile_length": {"type": "number", "exclusiveMinimum": 0, "description": "Centimetres per repeat of the texture. Without it, one texture covers the ribbon."}
           }
         },
         {
           "title": "decal", "type": "object", "additionalProperties": false, "required": ["kind", "material", "depth"],
           "properties": {
-            "kind": {"const": "decal"}, "material": {"$ref": "#/$defs/id", "x-ref": "material"},
+            "kind": {"const": "decal"}, "material": {"$ref": "#/$defs/id", "x-ref": "material", "description": "Not solid and not masked: a decal lies on what is already there."},
             "depth": {"type": "number", "exclusiveMinimum": 0, "description": "Centimetres that the projection reaches down."}
           }
         },
@@ -406,7 +406,7 @@
         }
       ]
     },
-    "sort": {"enum": ["none", "distance", "age"], "description": "Drawing order inside the emitter."},
+    "sort": {"enum": ["none", "distance", "age"], "description": "Drawing order inside the emitter. distance: the farthest first. age: the oldest first, so the youngest is on top."},
 
     "material": {
       "type": "object", "additionalProperties": false, "required": ["blend", "layers"],
@@ -448,7 +448,7 @@
           "title": "texture", "type": "object", "additionalProperties": false, "required": ["texture"],
           "properties": {
             "texture": {"type": "string", "x-ref": "texture"},
-            "channel": {"type": "string", "description": "Name of one channel, for an input of type channel."}
+            "channel": {"type": "string", "description": "Name of one channel, for an input of type channel or flipbook."}
           }
         }
       ]

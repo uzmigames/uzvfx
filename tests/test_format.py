@@ -77,6 +77,11 @@ def flipbook(draft: Draft, **changes: Json) -> None:
     asset |= {"kind": "flipbook", "columns": 4, "rows": 4, "frames": 16, "fps": 24, "loop": True} | changes
 
 
+def masked_decal(draft: Draft) -> None:
+    draft.emitter("smoke")["render"].append({"kind": "decal", "material": "coals", "depth": 9})
+    draft.effect["materials"]["coals"]["blend"] = "masked"
+
+
 def negative_curve(draft: Draft) -> None:
     draft.emitter("smoke")["life"] = {"curve": "grow"}
     draft.effect["curves"]["grow"]["keys"][1][1] = -1
@@ -102,7 +107,7 @@ SCHEMA: dict[str, Case] = {
     ),
     "wrong type": Case(lambda d: put(d.effect, "loop", "yes"), E, "/loop", "must be true or false, not text"),
     "not whole": Case(lambda d: put(d.effect, "seed", 1.5), E, "/seed", "must be a whole number"),
-    "too small": Case(lambda d: put(d.effect, "duration", 0), E, "/duration", "must be greater than 0"),
+    "too small": Case(lambda d: put(d.effect, "duration", 0), E, "/duration", "must be at least 0.02"),
     "too large": Case(lambda d: put(d.effect, "duration", 601), E, "/duration", "must be at most 600"),
     "below the least": Case(lambda d: put(d.effect, "seed", -1), E, "/seed", "must be at least 0"),
     "wrong unit": Case(
@@ -379,13 +384,27 @@ MEANING: dict[str, Case] = {
         "/materials/smoke/layers/1/inputs/map",
         "no channel called",
     ),
+    "decal that hides": Case(
+        masked_decal,
+        E,
+        "/emitters/1/render/1/material",
+        "a decal cannot be masked",
+    ),
+    "texture where a flipbook is needed": Case(
+        lambda d: put(d.asset(d.layers("smoke")[1]["layer"])["inputs"][0], "type", "flipbook"),
+        E,
+        "/materials/coals/layers/1/inputs/map",
+        "is a texture, not a flipbook",
+    ),
     "input by a missing curve": Case(
         lambda d: put(d.layers("smoke")[4]["inputs"], "value", {"curve": "none"}),
         E,
         "/materials/smoke/layers/4/inputs/value",
         "no curve",
     ),
-    "box inside out": Case(lambda d: put(d.effect["bounds"], "min", [0, 90, 0]), E, "/bounds", "min must be below max"),
+    "box inside out": Case(
+        lambda d: put(d.effect["bounds"], "min", [0, 190, 0]), E, "/bounds", "min must be below max"
+    ),
     "default out of range": Case(
         lambda d: put(d.effect["parameters"]["intensity"], "default", 9),
         E,

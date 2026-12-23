@@ -67,8 +67,7 @@ const core_includes = [_][]const u8{
     "thirdparty/spirv-reflect",     "thirdparty/spirv-reflect/include", "thirdparty/vulkan-headers/include",
     "thirdparty/volk",              "thirdparty/vma/include",         "thirdparty/d3d12ma/include",
     "thirdparty/d3d12ma/src",       "thirdparty/directx-headers/include", "thirdparty/directx-headers/include/directx",
-    "thirdparty/agility/build/native/include", "thirdparty/dxc/inc",  "thirdparty/stb",
-    "thirdparty/zlib",
+    "thirdparty/agility/build/native/include", "thirdparty/dxc/inc",  "thirdparty/zlib",
 };
 const system_libraries = [_][]const u8{
     "d3d12", "dxgi", "dxguid", "dbghelp", "winmm", "xinput1_4", "shcore", "ole32", "shell32", "user32", "gdi32",
@@ -82,24 +81,32 @@ const runtime_files = [_][2][]const u8{
 };
 
 const zlib_sources = [_][]const u8{
-    "adler32.c", "crc32.c", "deflate.c", "inffast.c", "inflate.c", "inftrees.c", "trees.c", "zutil.c",
+    "adler32.c",  "compress.c", "crc32.c",   "deflate.c", "inffast.c", "inflate.c",
+    "inftrees.c", "trees.c",    "uncompr.c", "zutil.c",
 };
 
 const own_sources = [_][]const u8{
     "src/core/files.cpp",
     "src/core/json.cpp",
+    "src/core/png.cpp",
     "src/core/sha256.cpp",
     "src/core/xxhash64.cpp",
+    "src/generate/generate.cpp",
     "src/gpu/commands.cpp",
     "src/gpu/core_log.cpp",
     "src/gpu/device.cpp",
-    "src/gpu/png.cpp",
     "src/gpu/shaders.cpp",
     "src/package/package.cpp",
     "src/package/schema.cpp",
     "src/package/validate.cpp",
     "src/package/zip.cpp",
     "src/registry/registry.cpp",
+    "src/render/assets.cpp",
+    "src/render/effect.cpp",
+    "src/render/preview.cpp",
+    "src/render/renderer.cpp",
+    "src/render/simulation.cpp",
+    "src/render/snapshot.cpp",
     "src/selftest/scene.cpp",
     "src/selftest/selftest.cpp",
 };

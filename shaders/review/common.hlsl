@@ -1,0 +1,63 @@
+// First part of every shader that draws the review scene or an effect in it (src/render/renderer.cpp joins the
+// parts). Bindless: every resource is an index in the root constants. Reversed Z: the far plane is 0.
+struct Constants {
+    uint frames, frame, lights, particles;
+    uint first_particle, inputs, first_input, inputs_per_particle;
+    uint bindings, layers, depth, geometry;
+    uint first_segment, indices, facing, is_surface;
+};
+ConstantBuffer<Constants> c : register(b0);
+SamplerState clamped : register(s2);
+SamplerState wrapped : register(s3);
+
+// A camera, and the lights of its moment.
+struct Frame {
+    float3 eye; float tan_x;
+    float3 right; float tan_y;
+    float3 up; uint first_light;
+    float3 forward; uint light_count;
+    float3 figure; uint emitters;     // one bit for each emitter that is shown
+};
+struct PointLight { float3 position; float radius; float3 color; uint emitter; };
+
+struct Particle {
+    float3 position; float age;       // 0 to 1
+    float3 velocity; float seconds;
+    float2 size; float rotation; float random;
+    float3 color; float opacity;
+    float3 axis_x; float scale;       // of a mesh
+    float3 axis_y; float start_frame;
+    float3 axis_z; float unused;
+};
+
+static const float kNear = 5;
+
+Frame CurrentFrame() { StructuredBuffer<Frame> frames = ResourceDescriptorHeap[c.frames]; return frames[c.frame]; }
+
+float4 Project(Frame frame, float3 position) {
+    float3 d = position - frame.eye;
+    return float4(dot(d, frame.right) / frame.tan_x, dot(d, frame.up) / frame.tan_y, kNear, dot(d, frame.forward));
+}
+
+// The solid scene behind a pixel, in centimetres from the camera plane.
+float SceneDepth(float2 pixel) {
+    Texture2D<float> depth = ResourceDescriptorHeap[c.depth];
+    return kNear / max(depth.Load(int3(pixel, 0)), 1e-7);
+}
+
+// Light that a white surface gives back. `spread` 1 is for smoke, which has no side in the dark.
+float3 SceneLight(Frame frame, float3 position, float3 normal, float spread) {
+    float3 light = lerp(float3(0.05, 0.052, 0.06), float3(0.10, 0.12, 0.16), normal.z * 0.5 + 0.5);
+    light += lerp(saturate(dot(normal, normalize(float3(-0.45, 0.5, 0.75)))), 0.5, spread) * 0.22;
+    StructuredBuffer<PointLight> lights = ResourceDescriptorHeap[c.lights];
+    for (uint i = 0; i < frame.light_count; ++i) {
+        PointLight p = lights[frame.first_light + i];
+        if (!(frame.emitters >> p.emitter & 1)) continue;
+        float3 to = p.position - position;
+        float metres = max(dot(to, to) * 1e-4, 1e-3), reach = dot(to, to) / (p.radius * p.radius);
+        float window = saturate(1 - reach * reach);
+        // Candela over metres squared, as in Unreal.
+        light += p.color * lerp(saturate(dot(normal, normalize(to))), 0.5, spread) * window * window / (metres * 3.14159);
+    }
+    return light;
+}

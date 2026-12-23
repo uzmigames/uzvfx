@@ -136,10 +136,9 @@ void Commands::BeginPass(const Pass& pass) {
         native.depthAttachment.clear = pass.clearDepth;
     }
     m_list.BeginRenderPass(native);
-    const auto width = static_cast<int32_t>(pass.color->width);
-    const auto height = static_cast<int32_t>(pass.color->height);
-    m_list.SetViewport({0, 0, static_cast<float>(width), static_cast<float>(height), 0, 1});
-    m_list.SetScissor({0, 0, width, height});
+    const Area area = pass.area.value_or(Area{0, 0, pass.color->width, pass.color->height});
+    m_list.SetViewport({static_cast<float>(area.x), static_cast<float>(area.y), static_cast<float>(area.width), static_cast<float>(area.height), 0, 1});
+    m_list.SetScissor({static_cast<int32_t>(area.x), static_cast<int32_t>(area.y), static_cast<int32_t>(area.x + area.width), static_cast<int32_t>(area.y + area.height)});
     m_inPass = true;
 }
 
@@ -151,6 +150,16 @@ void Commands::EndPass() {
 void Commands::CopyToBuffer(Texture& texture, Buffer& buffer, uint32_t rowPitch) {
     Use(texture, State::CopySrc);
     m_list.CopyTextureToBuffer(texture.handle, 0, buffer.handle, 0, rowPitch, 0);
+}
+
+void Commands::CopyToBuffer(Buffer& from, Buffer& to) {
+    Use(from, State::CopySrc);
+    m_list.CopyBuffer(from.handle, 0, to.handle, 0, from.bytes);
+}
+
+void Commands::CopyToTexture(uz::RHIBufferHandle from, uint64_t offset, uint32_t rowPitch, Texture& texture, uint32_t mip) {
+    Use(texture, State::CopyDst);
+    m_list.CopyBufferToTexture(from, offset, rowPitch, texture.handle, mip, 0);
 }
 
 }  // namespace uzvfx::gpu

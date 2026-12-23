@@ -1,0 +1,74 @@
+#pragma once
+
+// Moves the particles of an effect, on the CPU: effects have at most some hundreds of particles, and this way
+// the result is the same on any GPU. The step is fixed, and chance comes from the seed, so two runs are equal.
+
+#include "render/effect.h"
+
+#include <vector>
+
+namespace uzvfx::render {
+
+struct Particle {
+    uint32_t identity = 0;  ///< Of its random numbers.
+    double age = 0;         ///< Seconds.
+    float life = 0;
+    Vec3 position, velocity;
+    // As it was born.
+    float width = 0, height = 0, scale = 1;
+    Vec3 orientation, color;
+    float rotation = 0;  ///< Degrees.
+    float opacity = 1, startFrame = 0;
+    float path = 0;  ///< Length of the ribbon from its first particle to this one, measured when it was born.
+    // As it is now.
+    float spun = 0;  ///< Degrees that `spin` has turned it.
+    float sizeFactor = 1, opacityFactor = 1;
+    Vec3 colorFactor{1, 1, 1};
+
+    /// 0 when it is born, 1 at the end of its life.
+    float Age() const { return static_cast<float>(age / life); }
+};
+
+struct EmitterState {
+    std::vector<Particle> particles;  ///< Oldest first.
+    double owed = 0;                  ///< Part of a particle that a rate has not given yet.
+    uint32_t born = 0;
+};
+
+class Simulation {
+public:
+    static constexpr int kStepsPerSecond = 60;
+    static constexpr double kShortestLife = 1e-3;  ///< Seconds.
+
+    /// A loop repeats for `cycles` periods; then its events happen one after another, if it has any. Without events it never ends.
+    explicit Simulation(const Effect& effect, int64_t cycles = 1);
+
+    void Step();
+    int64_t Steps() const { return m_steps; }
+    double Time() const { return static_cast<double>(m_steps) / kStepsPerSecond; }
+    const std::vector<EmitterState>& Emitters() const { return m_emitters; }
+    size_t Alive() const;
+    /// Nothing is alive, and nothing will be born.
+    bool Finished() const;
+    /// Particles removed because a force threw them out of the range of the numbers.
+    size_t Lost() const { return m_lost; }
+
+private:
+    void Emit(const Emitter& emitter, EmitterState& state, double phaseStart, double from, double to, uint32_t cycle);
+    void Birth(const Emitter& emitter, EmitterState& state, double phaseStart, double when, double now);
+    void Advance(const Emitter& emitter, Particle& particle, double seconds, double now) const;
+
+    const Effect& m_effect;
+    int64_t m_cycles = 1;
+    bool m_endless = false;
+    std::vector<double> m_eventStarts;  ///< Per phase; not used for the timed ones.
+    double m_lastBirth = 0;
+    std::vector<EmitterState> m_emitters;
+    int64_t m_steps = 0;
+    size_t m_lost = 0;
+};
+
+/// The noise that `curl_noise` pushes with: it has no sources and no sinks, and its mean strength is 1.
+Vec3 CurlNoise(Vec3 at);
+
+}  // namespace uzvfx::render

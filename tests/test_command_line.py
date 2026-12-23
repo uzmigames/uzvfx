@@ -43,6 +43,11 @@ def test_selftest_draws_the_same_bytes_in_two_processes_without_debug_messages(t
         (("pack", "tests/fixtures/brazier", "--out", "a.zip"), "must end in .uzvc"),
         (("pack", "none", "--out", "a.uzvc"), "none: not a folder"),
         (("unpack", "tests/fixtures/brazier", "--out", "a"), "already a folder"),
+        (("preview", "none", "--out", "a"), "none: neither a folder nor a .uzvc file"),
+        (("preview", "tests/fixtures/brazier"), "'out' is missing"),
+        (("preview", "tests/fixtures/brazier", "--out", "README.md"), "README.md: not a folder"),
+        (("generate", "none.json", "--out", "a.png"), "none.json: not a readable file"),
+        (("generate", "none.json", "--out", "a.jpg"), "must end in .png"),
     ],
 )
 def test_invalid_input_is_status_1_with_the_reason_and_the_usage(arguments: tuple[str, ...], reason: str) -> None:
@@ -55,4 +60,7 @@ def test_invalid_input_is_status_1_with_the_reason_and_the_usage(arguments: tupl
 def test_help_lists_every_operation() -> None:
     result = run("--help")
     assert result.returncode == 0
-    assert all(f"  uzvfx {name} " in result.stdout for name in ("validate", "pack", "unpack", "inspect", "selftest"))
+    assert all(
+        f"  uzvfx {name} " in result.stdout
+        for name in ("validate", "pack", "unpack", "inspect", "generate", "preview", "selftest")
+    )

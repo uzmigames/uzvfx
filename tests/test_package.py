@@ -89,8 +89,17 @@ def test_working_files_stay_out(packed: Path, tmp_path: Path) -> None:
     shutil.copytree(BRAZIER, folder)
     (folder / "sources").mkdir()
     (folder / "sources" / "Flame v2.blend").write_bytes(b"x")
+    # What `preview` writes beside the three files that do enter.
+    (folder / "preview").mkdir(exist_ok=True)
+    for name in ("breakdown.png", "game.png", "preview.log"):
+        (folder / "preview" / name).write_bytes(b"x")
     result = report("pack", folder, "--out", tmp_path / "out.uzvc")
-    assert result["left_out"] == ["sources/Flame v2.blend"]
+    assert result["left_out"] == [
+        "preview/breakdown.png",
+        "preview/game.png",
+        "preview/preview.log",
+        "sources/Flame v2.blend",
+    ]
     assert (tmp_path / "out.uzvc").read_bytes() == packed.read_bytes()
 
 

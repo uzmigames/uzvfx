@@ -1,5 +1,6 @@
 #include "package/validate.h"
 
+#include "core/json_access.h"
 #include "core/sha256.h"
 #include "package/schema.h"
 
@@ -14,9 +15,7 @@
 
 namespace uzvfx::package {
 
-using json::Array;
-using json::Object;
-using json::Value;
+using namespace json;
 
 namespace {
 
@@ -40,24 +39,6 @@ constexpr double kMaxNumber = 1e9;
 // Starting values of gate 5 (docs/analysis/uzvfx-foundation/08-quality-gates.md), until measured.
 constexpr size_t kManyEmitters = 8, kManyPasses = 10, kManyTextures = 3;
 constexpr double kManyParticles = 250, kManyParticlesInLevel = 400, kManyInOneFrame = 100;
-
-const Object kEmpty;
-
-// The schema has checked types and required fields before any of these is used.
-const Value* Find(const Object& object, std::string_view key) {
-    const auto found = object.find(key);
-    return found == object.end() ? nullptr : &found->second;
-}
-const Object& AsObject(const Value& value) { return std::get<Object>(value.data); }
-const Array& AsArray(const Value& value) { return std::get<Array>(value.data); }
-const std::string& AsText(const Value& value) { return std::get<std::string>(value.data); }
-double AsNumber(const Value& value) {
-    return value.IsInt() ? static_cast<double>(std::get<int64_t>(value.data)) : std::get<double>(value.data);
-}
-const Object& Section(const Object& root, std::string_view key) {
-    const Value* found = Find(root, key);
-    return found ? AsObject(*found) : kEmpty;
-}
 
 uint32_t BigEndian(std::string_view bytes, size_t at) {
     uint32_t value = 0;
@@ -394,13 +375,14 @@ private:
     void CheckInput(const std::string& path, const std::string& type, const Value& value, std::set<std::string>& textures) {
         const auto* form = std::get_if<Object>(&value.data);
         const Value* texture = form ? Find(*form, "texture") : nullptr;
-        if (type == "texture" || type == "channel") {
+        if (type == "texture" || type == "channel" || type == "flipbook") {
             const Value* channel = form ? Find(*form, "channel") : nullptr;
-            if (!texture || (type == "channel") != (channel != nullptr)) {
+            if (!texture || (type != "texture") != (channel != nullptr)) {
                 Error(kEffect, path, type == "texture" ? "must be {\"texture\": id}" : "must be {\"texture\": id, \"channel\": name}");
                 return;
             }
             textures.insert(AsText(*texture));
+            if (type == "flipbook" && AsText(m_assets.at(AsText(*texture))->at("kind")) != "flipbook") Error(kEffect, path, "'" + AsText(*texture) + "' is a texture, not a flipbook");
             if (!channel) return;
             for (const auto& [slot, name] : AsObject(m_assets.at(AsText(*texture))->at("channels"))) {
                 if (name == *channel) return;
@@ -442,6 +424,12 @@ private:
             passes += AsArray(emitter.at("render")).size();
             total += CheckSpawn(path + "/spawn", emitter);
             CheckShape(path + "/init", Section(emitter, "init"));
+            for (size_t r = 0; r < AsArray(emitter.at("render")).size(); ++r) {
+                const Object& renderer = AsObject(AsArray(emitter.at("render"))[r]);
+                if (AsText(renderer.at("kind")) != "decal") continue;
+                const std::string& blend = AsText(AsObject(Section(*m_effect, "materials").at(AsText(renderer.at("material")))).at("blend"));
+                if (blend == "solid" || blend == "masked") Error(kEffect, Step(path + "/render", r) + "/material", "a decal cannot be " + blend + "; use alpha, additive or cover");
+            }
             if (const Value* modules = Find(emitter, "simulate")) {
                 for (size_t m = 0; m < AsArray(*modules).size(); ++m) {
                     const Value* axis = Find(AsObject(AsArray(*modules)[m]), "axis");
@@ -449,7 +437,7 @@ private:
                 }
             }
         }
-        m_out.particles = static_cast<int64_t>(std::ceil(total));
+        m_out.particles = static_cast<int64_t>(std::ceil(std::min(total, 1e15)));
         const bool level = AsText(AsObject(m_out.manifest).at("category")) == "Biomes";
         if (emitters.size() > kManyEmitters) Warn("/emitters", std::to_string(emitters.size()) + " emitters; more than " + std::to_string(kManyEmitters) + " is unusual");
         if (passes > kManyPasses) Warn("/emitters", std::to_string(passes) + " render passes; more than " + std::to_string(kManyPasses) + " is unusual");
