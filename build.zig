@@ -157,7 +157,7 @@ pub fn build(b: *std.Build) void {
     b.step("test", "Run the native tests").dependOn(&run_tests.step);
 
     const gate = b.step("gate", "Full quality gate");
-    const lint = b.addSystemCommand(&.{ "python", "-m", "ruff", "check", "--no-cache", "tools", "tests" });
+    const lint = b.addSystemCommand(&.{ "python", "-m", "ruff", "check", "--no-cache", "tools", "tests", "targets" });
     const types = b.addSystemCommand(&.{ "python", "-m", "mypy" });
     const vendored = b.addSystemCommand(&.{ "python", "tools/vendoring/vendor.py", "check" });
     for ([_]*std.Build.Step.Run{ lint, types, vendored }) |command| {
@@ -167,25 +167,27 @@ pub fn build(b: *std.Build) void {
     }
     gate.dependOn(&run_tests.step);
     // One process per file, side by side, each with its own folder for files.
-    var folder = b.build_root.handle.openDir("tests", .{ .iterate = true }) catch @panic("tests/ is missing");
-    defer folder.close();
-    var files = folder.iterate();
-    while (files.next() catch @panic("tests/ cannot be read")) |file| {
-        if (!std.mem.startsWith(u8, file.name, "test_") or !std.mem.endsWith(u8, file.name, ".py")) continue;
-        const run = b.addSystemCommand(&.{ "python", "-m", "pytest", "-q", "-p", "no:cacheprovider" });
-        run.addArgs(&.{ b.fmt("--basetemp=zig-out/pytest/{s}", .{std.fs.path.stem(file.name)}), b.fmt("tests/{s}", .{file.name}) });
-        run.setCwd(b.path("."));
-        run.has_side_effects = true;
-        run.step.dependOn(b.getInstallStep());
-        gate.dependOn(&run.step);
+    for ([_][]const u8{ "tests", "targets/niagara/tests" }) |tests_path| {
+        var folder = b.build_root.handle.openDir(tests_path, .{ .iterate = true }) catch @panic("a folder of tests is missing");
+        defer folder.close();
+        var files = folder.iterate();
+        while (files.next() catch @panic("a folder of tests cannot be read")) |file| {
+            if (!std.mem.startsWith(u8, file.name, "test_") or !std.mem.endsWith(u8, file.name, ".py")) continue;
+            const run = b.addSystemCommand(&.{ "python", "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider" });
+            run.addArgs(&.{ b.fmt("--basetemp=zig-out/pytest/{s}", .{std.fs.path.stem(file.name)}), b.fmt("{s}/{s}", .{ tests_path, file.name }) });
+            run.setCwd(b.path("."));
+            run.has_side_effects = true;
+            run.step.dependOn(b.getInstallStep());
+            gate.dependOn(&run.step);
+        }
     }
 }
 
 fn addIncludes(b: *std.Build, module: *std.Build.Module) void {
     module.addIncludePath(b.path("src"));
+    module.addIncludePath(b.path(math_include));
     for (core_includes) |dir| module.addSystemIncludePath(b.path(dir));
 }
-    module.addIncludePath(b.path(math_include));
 
 fn addProgram(
     b: *std.Build,

@@ -19,13 +19,14 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["tools/vendoring", "tests"]
+files = ["tools/vendoring", "tests", "targets/niagara"]
+mypy_path = "targets/niagara"
 explicit_package_bases = true
 cache_dir = ".zig-cache/mypy"
 
 [[tool.mypy.overrides]]
-# jsonschema ships no type information.
-module = ["jsonschema"]
+# jsonschema ships no type information; unreal exists only inside the editor.
+module = ["jsonschema", "unreal"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
