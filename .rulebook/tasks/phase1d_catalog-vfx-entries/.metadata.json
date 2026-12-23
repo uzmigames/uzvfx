@@ -1,5 +1,30 @@
 {
-  "status": "in-progress",
+  "status": "blocked",
   "createdAt": "2026-12-23T13:26:26.078Z",
-  "updatedAt": "2026-12-23T19:59:32.853Z"
+  "updatedAt": "2026-12-23T20:05:08.456Z",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "May UzVFX change the Assets3D project: create the folder VFX there, and add vfx_entries() with the categories Biomes, Spells, Bosses and Attacks to Pipeline/panel/portal.py?",
+      "status": "open",
+      "askedAt": "2026-12-23T20:05:08.456Z",
+      "context": "The owner's rule is that no other project is changed from here. Items 1.2 to 1.5 are in Assets3D. The command `uzvfx publish` (1.1) is ready and tested inside UzVFX. The only effect so far is the test brazier.",
+      "options": [
+        {
+          "label": "Yes, both",
+          "description": "the tab shows the test brazier now"
+        },
+        {
+          "label": "Another session of Assets3D does it",
+          "description": "UzVFX only gives the files"
+        },
+        {
+          "label": "Wait for the pilot brazier",
+          "description": "the tab stays empty until then"
+        }
+      ],
+      "recommended": "Yes, both",
+      "blocks": "1.2"
+    }
+  ]
 }

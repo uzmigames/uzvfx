@@ -64,7 +64,7 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **2** — The quality | Open | A creature attack and a projectile spell, accepted in the engine |
 | **3** — The scale | Open | Recipe library, MCP server, cost measured in the game |
 
-**Active work:** `uzvfx publish` for the catalogue (`phase1d_catalog-vfx-entries`). Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
+**Active work:** the review picture and the gates in Unreal (`phase1e_review-and-gates`). Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
 
 ## Capabilities
 
@@ -77,7 +77,7 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **Materials, textures and meshes in Unreal** | Working | One master material for each different stack of layers, shared by all effects; instances with the numbers and textures. Compared with our renderer picture by picture ([sheet](docs/analysis/uzvfx-foundation/evidence/parity.png), [numbers](docs/analysis/uzvfx-foundation/evidence/parity.json)); lit materials were not |
 | **`.uzvc` package** | Working | `validate`, `pack`, `unpack` and `inspect`; same content, same bytes; hostile archives refused. Every rule has a test that breaks it ([format](docs/analysis/uzvfx-foundation/05-file-format.md)) |
 | **Material layers** | Started | Twelve HLSL functions, drawn by our renderer and by Unreal from the same files |
-| **Catalogue** | Designed | The VFX tab of UzCatalog exists and is empty |
+| **Catalogue** | Started | `uzvfx publish` puts an effect with its pictures into a folder of the catalogue. UzCatalog does not read that folder yet, so its VFX tab is empty |
 
 ## Repository Layout
 
@@ -160,6 +160,7 @@ Exit codes: 0 passed, 1 invalid input, 2 a check failed. Every command prints a 
 | `uzvfx unpack <file> --out <folder>` | Checks and writes the folder form; never over something |
 | `uzvfx inspect <folder or .uzvc>` | Identity, emitters, parameters, files and sizes |
 | `uzvfx preview <folder or .uzvc> --out <folder> [--breakdown] [--validate]` | Poster, sheet of 16 frames, view from the game camera, and measurements. `--breakdown` adds the effect without each emitter and each layer |
+| `uzvfx publish <folder or .uzvc> --to <folder>` | Draws the effect and writes `<Category>/<Name>/` there: the `.uzvc`, `preview.png` and `sheet.png`. Nothing changes when the effect is broken |
 | `uzvfx generate <source.json> --out <file.png>` | A texture: tiling noise, masks, ramps, flow maps ([source](schemas/texture.schema.json)) |
 | `uzvfx check <folder or .uzvc> --target niagara [--plan <file>]` | What Niagara gets as it is, approximated or not at all, without opening Unreal |
 | `uzvfx export <folder or .uzvc> --target niagara --project <.uproject> [--folder /Game/VFX] [--engine <folder>]` | Systems in the Unreal project, read back and compared. The engine can also come from `UZVFX_UNREAL` |
@@ -171,7 +172,6 @@ Planned:
 |---------|-------------|
 | `uzvfx new`, `render-recipe` | An effect from a template and parameters |
 | `uzvfx review --target niagara` | Sheet of the final look, rendered by Unreal |
-| `uzvfx publish` | Copy to the catalogue folder |
 
 ## File Formats
 

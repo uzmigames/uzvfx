@@ -1,6 +1,5 @@
 #include "render/preview.h"
 
-#include "core/files.h"
 #include "core/png.h"
 #include "gpu/core_log.h"
 #include "render/renderer.h"
@@ -138,7 +137,7 @@ public:
         : m_files(package.files), m_checked(checked), m_options(options), m_effect(Load(checked)) {}
 
     /// Fills `report`, and `errors` and `warnings` in it.
-    void Run(Object& report, Object& times) {
+    void Run(Object& report, Object& times, package::Files& out) {
         const auto start = Clock::now();
         std::vector<Picture> pictures;
         std::vector<Triangles> meshes;
@@ -218,7 +217,7 @@ public:
         for (const auto& [name, drawing] : drawings) files[name] = std::async(std::launch::async, [&drawing] { return ToPng(drawing); });
         Array written;
         for (auto& [name, file] : files) {
-            WriteFile(m_options.out / name, file.get());
+            out[name] = file.get();
             written.emplace_back(name);
         }
         report["files"] = std::move(written);
@@ -310,24 +309,20 @@ private:
 
 }  // namespace
 
-Outcome Preview(const package::Package& package, const package::Validation& checked, const PreviewOptions& options) {
+Outcome Preview(const package::Package& package, const package::Validation& checked, const PreviewOptions& options, package::Files& files) {
     Outcome outcome;
     outcome.report["errors"] = Array{};
     Array warnings;
     for (const package::Finding& warning : checked.warnings) warnings.emplace_back(Finding(warning.file, warning.path, warning.message));
     outcome.report["warnings"] = std::move(warnings);
-    MakeFolder(options.out);
-    std::error_code ignored;
-    // Of an earlier run: if this one fails, they must not look like its result.
-    for (const char* name : {"poster.png", "sheet.png", "game.png", "breakdown.png"}) std::filesystem::remove(options.out / name, ignored);
-    CoreLog log(options.out / "preview.log");
+    CoreLog log(options.log);
     Object times;
     const auto fail = [&](Object finding) {
         outcome.passed = false;
         std::get<Array>(outcome.report.at("errors").data).emplace_back(std::move(finding));
     };
     try {
-        Previewer(package, checked, options).Run(outcome.report, times);
+        Previewer(package, checked, options).Run(outcome.report, times, files);
     } catch (const package::PackageError& error) {
         fail(Finding(error.file(), "", error.what()));
     } catch (const GpuError& error) {
@@ -343,7 +338,7 @@ Outcome Preview(const package::Package& package, const package::Validation& chec
     Object file = outcome.report;
     file.erase("adapter");
     file.erase("shaders");
-    WriteFile(options.out / "report.json", json::WriteReadable(std::move(file)));
+    files["report.json"] = json::WriteReadable(std::move(file));
     outcome.report["times_ms"] = std::move(times);
     return outcome;
 }

@@ -5,6 +5,7 @@
 #include "core/png.h"
 #include "core/sha256.h"
 #include "generate/generate.h"
+#include "gpu/device.h"
 #include "niagara/export.h"
 #include "package/package.h"
 #include "package/validate.h"
@@ -193,8 +194,59 @@ Outcome Generate(const Arguments& arguments) {
 Outcome Preview(const Arguments& arguments) {
     Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
     if (!checked.outcome.passed) return std::move(checked.outcome);
-    return render::Preview(checked.package, checked.validation,
-                           {PathFromUtf8(arguments.Text("out")), arguments.Has("breakdown"), arguments.Has("validate")});
+    const fs::path out = PathFromUtf8(arguments.Text("out"));
+    MakeFolder(out);
+    std::error_code ignored;
+    // Of an earlier run: if this one fails, they must not look like its result.
+    for (const char* name : {"poster.png", "sheet.png", "game.png", "breakdown.png"}) fs::remove(out / name, ignored);
+    package::Files files;
+    Outcome outcome = render::Preview(checked.package, checked.validation, {out / "preview.log", arguments.Has("breakdown"), arguments.Has("validate")}, files);
+    for (const auto& [name, bytes] : files) WriteFile(out / name, bytes);
+    return outcome;
+}
+
+/// "Abyssal Brazier" from "abyssal-brazier".
+std::string Words(std::string text) {
+    bool start = true;
+    for (char& c : text) {
+        if (start && c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+        if (c == '-') c = ' ';
+        start = c == ' ';
+    }
+    return text;
+}
+
+Outcome Publish(const Arguments& arguments) {
+    const fs::path to = PathFromUtf8(arguments.Text("to"));
+    std::error_code error;
+    if (!fs::is_directory(to, error)) throw InputError("--to: " + Utf8(to) + " is not a folder");
+    Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
+    if (!checked.outcome.passed) return std::move(checked.outcome);
+
+    // New pictures, because those in the package may be of an earlier state of the effect.
+    package::Files pictures;
+    const Outcome drawn = render::Preview(checked.package, checked.validation, {.log = gpu::ExecutableFolder() / "publish.log"}, pictures);
+    Object& report = checked.outcome.report;
+    for (const char* key : {"errors", "warnings"}) report[key] = drawn.report.at(key);
+    checked.outcome.passed = drawn.passed;
+    if (!drawn.passed) return std::move(checked.outcome);
+    for (const char* name : {"poster.png", "sheet.png", "report.json"}) checked.package.files["preview/" + std::string(name)] = pictures.at(name);
+    const std::string bytes = package::Pack(checked.package);
+    package::ListZip(bytes);
+
+    const Object& manifest = std::get<Object>(checked.validation.manifest.data);
+    const std::string id = std::get<std::string>(manifest.at("id").data), name = id.substr(id.find('/') + 1);
+    const fs::path folder = to / std::get<std::string>(manifest.at("category").data) / Words(name);
+    MakeFolder(folder);
+    // The package last: the catalogue lists what has one.
+    WriteFile(folder / "preview.png", pictures.at("poster.png"));
+    WriteFile(folder / "sheet.png", pictures.at("sheet.png"));
+    WriteFile(folder / (name + std::string(package::kExtension)), bytes);
+    report["folder"] = Utf8(folder);
+    report["files"] = Array{"preview.png", "sheet.png", name + std::string(package::kExtension)};
+    report["bytes"] = Count(bytes.size());
+    report["sha256"] = Sha256Hex(bytes);
+    return std::move(checked.outcome);
 }
 
 void WantNiagara(const Arguments& arguments) {
@@ -296,6 +348,10 @@ const std::vector<Operation>& Operations() {
           {"breakdown", Kind::Flag, "also breakdown.png: every emitter alone and missing, every layer missing"},
           {"validate", Kind::Flag, "with the D3D12 debug layer; any message fails"}},
          Preview},
+        {"publish",
+         "Draws an effect and puts it into a catalogue: <category>/<name>/ with the .uzvc, preview.png and sheet.png.",
+         {kInput, {"to", Kind::Path, "the folder of the catalogue, which must exist; what the effect has there is replaced", true}},
+         Publish},
         {"check",
          "Tells what an engine makes of an effect: supported, approximated or missing. Opens no engine.",
          {kInput, {"target", Kind::Text, "niagara", true}, {"plan", Kind::Path, "a file for the plan that the exporter would build"}},

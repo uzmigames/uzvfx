@@ -1,5 +1,5 @@
 ## 1. Implementation
-- [ ] 1.1 `uzvfx publish`: writes the `.uzvc`, the poster and the sheet to `Assets3D/VFX/<Category>/<Name>/`
+- [x] 1.1 `uzvfx publish`: writes the `.uzvc`, the poster and the sheet to `<folder of the catalogue>/<Category>/<Name>/`
 - [ ] 1.2 `vfx_entries()` and the categories Biomes, Spells, Bosses and Attacks in `index()` of portal.py
 - [ ] 1.3 Check how the viewer draws the steps Recipe, Export, Preview and Accepted
 - [ ] 1.4 Test with a valid effect and with a broken file, which must be reported without hiding the others

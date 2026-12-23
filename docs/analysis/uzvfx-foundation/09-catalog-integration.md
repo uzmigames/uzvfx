@@ -17,7 +17,12 @@ E:\UzmiGames\Assets3D\VFX\<Category>\<Name>\
 └─ sheet.png         frames of the movement
 ```
 
-`uzvfx publish` writes the three files. The pictures are also inside the `.uzvc`; the copies exist because the viewer opens image files.
+`uzvfx publish <effect> --to <folder VFX>` writes the three files. The pictures are also inside the `.uzvc`; the copies exist because the viewer opens image files.
+
+- The names come from the `id` of the effect: `biomes/abyssal-brazier-flame` goes to `Biomes\Abyssal Brazier Flame\abyssal-brazier-flame.uzvc`.
+- The pictures are always drawn anew, so they cannot belong to an earlier state of the effect.
+- An effect that is broken or cannot be drawn changes nothing in the catalogue. The `.uzvc` is written last, because it is what makes the entry.
+- The folder must exist: a wrong path is an error and does not become a new catalogue.
 
 ## Categories
 
