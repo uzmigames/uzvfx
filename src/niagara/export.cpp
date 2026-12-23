@@ -3,6 +3,7 @@
 #include "niagara/export.h"
 
 #include "core/files.h"
+#include "core/json_access.h"
 
 #include <windows.h>
 
@@ -87,7 +88,7 @@ std::string Output(const std::vector<std::wstring>& command) {
 
 }  // namespace
 
-json::Object Export(const Plan& plan, const Destination& destination) {
+json::Object Export(const Plan& plan, const package::Files& files, const Destination& destination) {
     std::error_code error;
     fs::path engine = destination.engine;
     if (engine.empty()) {
@@ -99,12 +100,19 @@ json::Object Export(const Plan& plan, const Destination& destination) {
     if (!destination.folder.starts_with("/Game/")) throw InputError("--folder: must start with /Game/");
     const fs::path python = PythonOf(engine), script = OwnFolder() / "niagara/export.py";
 
-    const fs::path file = fs::absolute(destination.project).parent_path() / "Saved/uzvfx/plan.json";
-    MakeFolder(file.parent_path());
+    const fs::path folder = fs::absolute(destination.project).parent_path() / "Saved/uzvfx", file = folder / "plan.json", assets = folder / "files";
+    MakeFolder(folder);
     WriteFile(file, json::WriteReadable(plan.document));
+    for (const char* list : {"textures", "meshes"}) {
+        for (const json::Value& asset : json::AsArray(plan.document.at(list))) {
+            const std::string& name = json::AsText(json::AsObject(asset).at("file"));
+            MakeFolder((assets / PathFromUtf8(name)).parent_path());
+            WriteFile(assets / PathFromUtf8(name), files.at(name));
+        }
+    }
     // -B: no files beside the scripts. -E and -s: nothing from the user's own Python.
-    const std::string answer = Output({python.wstring(), L"-B", L"-E", L"-s", script.wstring(), file.wstring(), fs::absolute(destination.project).wstring(), L"--folder",
-                                       PathFromUtf8(destination.folder).wstring(), L"--engine", engine.wstring()});
+    const std::string answer = Output({python.wstring(), L"-B", L"-E", L"-s", script.wstring(), file.wstring(), fs::absolute(destination.project).wstring(), L"--files",
+                                       assets.wstring(), L"--folder", PathFromUtf8(destination.folder).wstring(), L"--engine", engine.wstring()});
     try {
         return std::get<json::Object>(json::Parse(answer).data);
     } catch (const std::exception&) {

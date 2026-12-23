@@ -16,7 +16,8 @@ Planning of UzVFX: a headless system to create visual effects, stored in a singl
 4. **PoE2 quality is composition, not mass.** Half of the emitters of player spells hold up to 2 particles, 60% draw meshes, and a pass has about 14 material steps over a single texture.
    Only 15% of the passes are purely additive, and 36% of the effects distort the picture behind them ([01](01-reference-measurements.md)). A working guide by kind of effect is in
    [13](13-effect-playbook.md).
-5. **The largest open risk is the materials in Unreal**, not Niagara. That half was not tested; its proof is the first item of task 5.
+5. **The materials look the same in Unreal.** This was the largest open risk. The same layer files draw the same picture in both renderers, layer by layer
+   ([sheet](evidence/parity.png), [numbers](evidence/parity.json)). What is open now is the light: lit materials were not compared.
 6. **The file is a `.uzvc`** (compressed): a ZIP with everything that makes up the effect, models, shaders and textures included ([05](05-file-format.md)).
 7. **The catalogue is almost ready.** The VFX tab exists and is empty; it needs one function in the panel. It shows still pictures only ([09](09-catalog-integration.md)).
 8. **Machine checks do not prove beauty.** Each pilot is finished only when the owner accepts it in the engine ([08](08-quality-gates.md)).

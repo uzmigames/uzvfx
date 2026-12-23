@@ -36,7 +36,6 @@ constexpr std::string_view Text(const char (&source)[size]) {
 constexpr Format kLight = Format::RGBA16Float;
 constexpr Format kCount = Format::R32Float;  // half floats stop counting at 2048
 constexpr uint32_t kSceneVertices = 6 + 24 * 11 * 6;  // floor, and the figure of scene.hlsl
-constexpr uint32_t kDetail = 2;                       // pixels drawn for one of the picture, on each side
 constexpr uint32_t kBloomSizes = 6;
 constexpr float kBloom = 0.08f;
 constexpr uint32_t kTile = 16;
@@ -237,7 +236,7 @@ SceneRenderer::Targets& SceneRenderer::TargetsOf(uint32_t width, uint32_t height
     const uint32_t w = width * kDetail, h = height * kDetail;
     targets->alone = color("scene alone", w, h);
     targets->light = color("light", w, h);
-    targets->moved = color("moved", w, h);
+    targets->moved = &m_device.CreateTexture("moved", w, h, kLight, TextureUsage::RenderTarget | TextureUsage::ShaderResource | TextureUsage::CopySrc);
     targets->offsets = color("offsets", w, h);
     targets->painted = color("painted", w, h, kCount);
     targets->depth = &m_device.CreateTexture("depth", w, h, Format::D32Float, TextureUsage::DepthStencil | TextureUsage::ShaderResource);
@@ -277,7 +276,7 @@ void SceneRenderer::DrawEffect(Commands& commands, const Shot& shot, Constants c
     }
 }
 
-Drawing SceneRenderer::Draw(uint32_t width, uint32_t height, std::span<const Shot> shots) {
+Drawing SceneRenderer::Draw(uint32_t width, uint32_t height, std::span<const Shot> shots, std::vector<std::byte>* light) {
     std::vector<GpuFrame> frames;
     std::vector<uint32_t> firstTile;
     uint32_t tiles = 0;
@@ -353,6 +352,7 @@ Drawing SceneRenderer::Draw(uint32_t width, uint32_t height, std::span<const Sho
         });
     }
 
+    if (light) *light = m_device.Read(*TargetsOf(shots.back().area.width, shots.back().area.height).moved);
     Drawing drawing{width, height, m_device.Read(picture), {}};
     const std::vector<std::byte> bytes = m_device.Read(results);
     for (size_t i = 0; i < shots.size(); ++i) {

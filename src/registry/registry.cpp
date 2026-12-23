@@ -1,6 +1,7 @@
 #include "registry/registry.h"
 
 #include "core/files.h"
+#include "core/json_access.h"
 #include "core/png.h"
 #include "core/sha256.h"
 #include "generate/generate.h"
@@ -10,6 +11,7 @@
 #include "render/preview.h"
 #include "selftest/selftest.h"
 
+#include <optional>
 #include <set>
 
 namespace uzvfx {
@@ -210,30 +212,47 @@ void Describe(Object& report, const niagara::Plan& plan) {
     report["supported"] = std::move(full);
     report["approximated"] = std::move(approximated);
     report["missing"] = std::move(missing);
+    Array masters;
+    for (const Value& master : json::AsArray(plan.document.at("masters"))) masters.emplace_back(json::AsObject(master).at("name"));
+    report["masters"] = std::move(masters);
+}
+
+/// The plan of the effect, or none and the reason in the outcome.
+std::optional<niagara::Plan> PlanOf(Checked& checked) {
+    if (!checked.outcome.passed) return {};
+    try {
+        niagara::Plan plan = niagara::MakePlan(checked.package.files, checked.validation);
+        Describe(checked.outcome.report, plan);
+        return plan;
+    } catch (const package::PackageError& error) {
+        checked.outcome.passed = false;
+        checked.outcome.report["errors"] = Array{Object{{"file", error.file()}, {"path", ""}, {"message", error.what()}}};
+        return {};
+    }
 }
 
 Outcome Check(const Arguments& arguments) {
     WantNiagara(arguments);
     Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
-    if (!checked.outcome.passed) return std::move(checked.outcome);
-    const niagara::Plan plan = niagara::MakePlan(checked.validation);
-    Describe(checked.outcome.report, plan);
-    if (arguments.Has("plan")) WriteFile(PathFromUtf8(arguments.Text("plan")), json::WriteReadable(plan.document));
+    const std::optional<niagara::Plan> plan = PlanOf(checked);
+    if (plan && arguments.Has("plan")) WriteFile(PathFromUtf8(arguments.Text("plan")), json::WriteReadable(plan->document));
     return std::move(checked.outcome);
 }
 
 Outcome Export(const Arguments& arguments) {
     WantNiagara(arguments);
     Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
-    if (!checked.outcome.passed) return std::move(checked.outcome);
+    const std::optional<niagara::Plan> plan = PlanOf(checked);
+    if (!plan) return std::move(checked.outcome);
     Object& report = checked.outcome.report;
-    const niagara::Plan plan = niagara::MakePlan(checked.validation);
-    Describe(report, plan);
-    const Object answer = niagara::Export(plan, {.engine = PathFromUtf8(arguments.Text("engine")),
-                                                 .project = PathFromUtf8(arguments.Text("project")),
-                                                 .folder = arguments.Has("folder") ? arguments.Text("folder") : "/Game/VFX"});
+    const Object answer = niagara::Export(*plan, checked.package.files,
+                                          {.engine = PathFromUtf8(arguments.Text("engine")),
+                                           .project = PathFromUtf8(arguments.Text("project")),
+                                           .folder = arguments.Has("folder") ? arguments.Text("folder") : "/Game/VFX"});
     checked.outcome.passed = std::get<bool>(answer.at("passed").data);
-    report["systems"] = answer.at("systems");
+    for (const char* key : {"systems", "new_masters", "masters_in_project"}) {
+        if (const Value* found = json::Find(answer, key)) report[key] = *found;
+    }
     Array errors;
     for (const Value& problem : std::get<Array>(answer.at("problems").data)) errors.emplace_back(Object{{"file", arguments.Text("project")}, {"path", ""}, {"message", problem}});
     report["errors"] = std::move(errors);

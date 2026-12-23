@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import re
+import shutil
 import struct
 import sys
 from collections.abc import Callable
@@ -15,7 +16,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parents[1])]
-from plan import TYPES, PlanError, differences, recipe  # noqa: E402
+from plan import DYNAMIC, TYPES, PlanError, differences, recipe  # noqa: E402
 
 from tests.fixtures import conformance, variety  # noqa: E402
 from tests.program import BRAZIER, report, run  # noqa: E402
@@ -53,8 +54,9 @@ def module_of(plan: Json, name: str) -> Json:
 
 @pytest.mark.parametrize("name", ["brazier", "variety", "conformance", "conformance-loop"])
 def test_the_engine_has_everything_that_a_plan_asks_for(name: str, checks: dict[str, tuple[Json, Json]]) -> None:
-    systems = recipe(checks[name][1], CATALOGUE)
-    assert systems and all(system["emitters"] for system in systems)
+    made = recipe(checks[name][1], CATALOGUE, "/Game/VFX")
+    assert made["systems"] and all(system["emitters"] for system in made["systems"])
+    assert made["materials"] and all(m["master"].startswith("/Game/VFX/Masters/M_UZV_") for m in made["materials"])
 
 
 def test_every_feature_of_the_format_is_judged(checks: dict[str, tuple[Json, Json]]) -> None:
@@ -128,6 +130,25 @@ def change_engine(plan: Json) -> None:
     plan["engine"] = "6.0"
 
 
+def of_particles(plan: Json) -> tuple[Json, list[Any]]:
+    """The first emitter whose material takes numbers from its particles, and all that is set for its renderers."""
+    for emitter in plan["systems"][0]["emitters"]:
+        for module in emitter["modules"]:
+            if any(name == DYNAMIC for name, _ in module.get("set", [])):
+                return emitter, module["set"]
+    raise AssertionError("no material takes numbers")
+
+
+def forget_a_number(plan: Json) -> None:
+    outputs = of_particles(plan)[1]
+    outputs[:] = [given for given in outputs if given[0] != DYNAMIC]
+
+
+def give_an_unread_number(plan: Json) -> None:
+    outputs = of_particles(plan)[1]
+    outputs.append([f"{DYNAMIC}3", {"type": "vector4", "value": [0, 0, 0, 0]}])
+
+
 @pytest.mark.parametrize(
     ("edit", "message"),
     [
@@ -140,6 +161,8 @@ def change_engine(plan: Json) -> None:
         (change_property, "no property 'facing'"),
         (change_choice, "sortMode has no choice 'ByName'"),
         (change_engine, "the plan is for 6.0"),
+        (forget_a_number, "reads ['Particles.DynamicMaterialParameter'], and"),
+        (give_an_unread_number, "sets ['Particles.DynamicMaterialParameter3'], and none of its materials reads it"),
     ],
 )
 def test_a_plan_that_the_engine_cannot_follow_is_refused(
@@ -147,7 +170,79 @@ def test_a_plan_that_the_engine_cannot_follow_is_refused(
 ) -> None:
     edit(plan)
     with pytest.raises(PlanError, match=re.escape(message)):
-        recipe(plan, CATALOGUE)
+        recipe(plan, CATALOGUE, "/Game/VFX")
+
+
+def test_a_master_has_its_name_from_its_content(checks: dict[str, tuple[Json, Json]]) -> None:
+    """So effects share it, and a project keeps what it has."""
+    masters = {name: {m["name"]: m for m in made["masters"]} for name, (_, made) in checks.items()}
+    assert masters["conformance"].keys() & masters["variety"].keys()
+    known: dict[str, Json] = {}
+    for own in masters.values():
+        for name, master in own.items():
+            assert known.setdefault(name, master) == master
+    codes = [json.dumps({**master, "name": ""}, sort_keys=True) for master in known.values()]
+    assert len(set(codes)) == len(codes), "no two names for one content"
+    for master in known.values():
+        inputs = [entry["name"] for entry in master["inputs"]]
+        assert len(set(inputs)) == len(inputs)
+        assert all(re.search(rf"\b{name}\b", master["code"]) for name in inputs), "nothing is asked for in vain"
+
+
+def changed(folder: Path, edit: Callable[[Json], None]) -> Path:
+    """The brazier with another effect.json."""
+    shutil.copytree(BRAZIER, folder)
+    file = folder / "effect.json"
+    effect = json.loads(file.read_text("utf8"))
+    edit(effect)
+    file.write_text(json.dumps(effect), "utf8")
+    return folder
+
+
+def plan_of(effect: Path) -> Json:
+    file = effect.parent / "plan.json"
+    report("check", effect, "--target", "niagara", "--plan", file)
+    content: Json = json.loads(file.read_text("utf8"))
+    return content
+
+
+@pytest.mark.parametrize(
+    ("other", "emitters"),
+    [
+        ("ember", [(None, {"Flame": 28, "Ember": 3})]),
+        # The two need other numbers from their particles, so each has an emitter, which rests at the other levels.
+        ("smoke", [(28, {"Flame": 28}), (3, {"Smoke": 3})]),
+    ],
+)
+def test_a_cheaper_material_takes_the_place_of_another_at_its_quality_level(
+    tmp_path: Path, other: str, emitters: list[tuple[int | None, dict[str, int]]]
+) -> None:
+    def cheapen(effect: Json) -> None:
+        effect["tiers"] = {level: {"materials": {"flame": other}} for level in ("low", "medium")}
+
+    made = plan_of(changed(tmp_path / "effect", cheapen))
+
+    def levels(part: Json) -> int | None:
+        mask: int | None = part["properties"].get("platforms", {}).get("qualityLevelMask")
+        return mask
+
+    found = [
+        (levels(e), {r["material"].removeprefix("MI_AbyssalBrazierFlame_"): levels(r) for r in e["renderers"]})
+        for e in made["systems"][0]["emitters"]
+        if e["name"].startswith("flame_body")
+    ]
+    assert found == emitters
+    assert recipe(made, CATALOGUE, "/Game/VFX")["systems"]
+
+
+def test_a_material_that_wants_too_much_from_its_particles_is_refused(tmp_path: Path) -> None:
+    def crowd(effect: Json) -> None:
+        fade = {"layer": "layer.opacity", "inputs": {"value": {"random": [0.5, 1]}}}
+        effect["materials"]["ember"]["layers"] = [fade] * 17
+
+    result = run("check", changed(tmp_path / "effect", crowd), "--target", "niagara")
+    errors = json.loads(result.stdout)["errors"]
+    assert result.returncode != 0 and "takes 17 numbers that differ between particles" in errors[0]["message"]
 
 
 def as_read(wanted: Json) -> Json:
@@ -165,7 +260,7 @@ def as_read(wanted: Json) -> Json:
 
 
 def test_what_comes_back_equals_the_plan_or_the_place_is_named(plan: Json) -> None:
-    wanted = recipe(plan, CATALOGUE)[0]
+    wanted = recipe(plan, CATALOGUE, "/Game/VFX")["systems"][0]
     found = as_read(wanted)
     assert differences(wanted, found) == []
 

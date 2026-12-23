@@ -21,33 +21,46 @@ import host  # noqa: E402
 from tests.program import BRAZIER, PROGRAM, report  # noqa: E402
 
 Json = dict[str, Any]
-SYSTEM = "/Game/VFX/Biomes/AbyssalBrazierFlame/NS_AbyssalBrazierFlame"
+FOLDER = "/Game/VFX/Biomes/AbyssalBrazierFlame"
+SYSTEM = f"{FOLDER}/NS_AbyssalBrazierFlame"
+KINDS = ("textures", "meshes", "materials", "systems")
 
 
 class Unreal:
-    """Saves "new" as every system, and gives back what `edit` makes of the plan."""
+    """Saves "new" as every asset, and gives back what `edit` makes of the plan."""
 
     def __init__(self, project: Path) -> None:
         self.project = project
         self.compile: Json | None = None
-        self.edit: Callable[[list[Json]], None] = lambda systems: None
+        self.edit: Callable[[Json], None] = lambda found: None
+        self.errors: list[str] = []
         self.steps: list[str] = []
 
-    def run(self, project: Path, script: Path, name: str, job: Json) -> host.Outcome:
+    def save(self, path: str) -> None:
+        file = host.content_file(self.project, path)
+        assert not file.exists(), "Unreal crashes when it finds the old file"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("new")
+
+    def run(self, project: Path, script: Path, name: str, job: Json, gpu: bool = False) -> host.Outcome:
         assert project == self.project and script.exists()
         self.steps.append(name)
         log = project.parent / "log"
         log.write_text("")
-        systems = copy.deepcopy(job["systems"])
+        assert gpu == (name == "masters"), "only the whole editor compiles materials"
+        if name == "masters":
+            for master in job["masters"] if not self.errors else []:
+                self.save(f"{job['folder']}/{master['name']}")
+            answers = [{"name": master["name"], "errors": self.errors} for master in job["masters"]]
+            return host.Outcome(0, 1, {"error": None, "masters": answers}, log)
+        found = copy.deepcopy({kind: job[kind] for kind in KINDS})
         if name == "read":
-            self.edit(systems)
-            return host.Outcome(0, 1, {"error": None, "systems": systems}, log)
-        for system in systems:
-            file = host.content_file(project, f"{job['folder']}/{system['name']}")
-            assert not file.exists(), "Unreal crashes when it finds the old file"
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text("new")
-        return host.Outcome(0, 1, {"error": None, "systems": [{"compile": self.compile} for _ in systems]}, log)
+            self.edit(found)
+            return host.Outcome(0, 1, {"error": None, **found}, log)
+        for asset in (asset for kind in KINDS for asset in found[kind]):
+            self.save(f"{job['folder']}/{asset['name']}")
+        built = [{"compile": self.compile} for _ in found["systems"]]
+        return host.Outcome(0, 1, {"error": None, "systems": built}, log)
 
 
 @pytest.fixture
@@ -69,6 +82,10 @@ def plan(tmp_path_factory: pytest.TempPathFactory) -> Json:
     return content
 
 
+def export(unreal: Unreal, plan: Json) -> Json:
+    return exporter.export(plan, unreal.project, BRAZIER, "/Game/VFX")
+
+
 def old_system(unreal: Unreal) -> Path:
     file = host.content_file(unreal.project, SYSTEM)
     file.parent.mkdir(parents=True)
@@ -78,21 +95,62 @@ def old_system(unreal: Unreal) -> Path:
 
 def test_a_good_export_takes_the_place_of_the_old_one(unreal: Unreal, plan: Json) -> None:
     file = old_system(unreal)
-    assert exporter.export(plan, unreal.project, "/Game/VFX") == [SYSTEM]
-    assert file.read_text() == "new" and unreal.steps == ["build", "read"]
+    made = export(unreal, plan)
+    assert made["systems"] == [SYSTEM] and len(made["new_masters"]) == made["masters_in_project"] == len(
+        plan["masters"]
+    )
+    assert file.read_text() == "new" and unreal.steps == ["masters", "build", "read"]
+    # The masters are there now, and are not made again.
+    again = export(unreal, plan)
+    assert again == {**made, "new_masters": []}
+    assert unreal.steps[3:] == ["build", "read"]
+    assert not list((unreal.project.parent / "Saved").rglob("*.uasset")), "nothing old is left aside"
 
 
-def test_what_differs_from_the_plan_is_not_kept(unreal: Unreal, plan: Json) -> None:
+def lose_a_module(found: Json) -> None:
+    found["systems"][0]["emitters"][0]["modules"].pop()
+
+
+def another_number(found: Json) -> None:
+    next(iter(found["materials"][0]["vectors"].values()))[0] += 1
+
+
+def another_colour_space(found: Json) -> None:
+    found["textures"][0]["srgb"] = not found["textures"][0]["srgb"]
+
+
+def turned_mesh(found: Json) -> None:
+    mesh = found["meshes"][0]
+    mesh["min"], mesh["max"] = [0, -30, -30], [0, 30, 30]
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (lose_a_module, "emitters[0].modules"),
+        (another_number, "MI_AbyssalBrazierFlame_Coals: vectors."),
+        (another_colour_space, "T_AbyssalBrazierFlame_Noise: srgb"),
+        (turned_mesh, "SM_AbyssalBrazierFlame_CoalBed: goes from [0, -30, -30]"),
+    ],
+)
+def test_what_differs_from_the_plan_is_not_kept(
+    unreal: Unreal, plan: Json, edit: Callable[[Json], None], message: str
+) -> None:
     file = old_system(unreal)
-
-    def lose(systems: list[Json]) -> None:
-        systems[0]["emitters"][0]["modules"].pop()
-
-    unreal.edit = lose
+    unreal.edit = edit
     with pytest.raises(exporter.ExportError) as caught:
-        exporter.export(plan, unreal.project, "/Game/VFX")
-    assert "emitters[0].modules" in caught.value.problems[0]
+        export(unreal, plan)
+    assert len(caught.value.problems) == 1 and message in caught.value.problems[0]
     assert file.read_text() == "old"
+    assert [f.name for f in file.parent.iterdir()] == [file.name], "nothing of the failed export stays"
+
+
+def test_a_material_that_does_not_compile_stops_the_export(unreal: Unreal, plan: Json) -> None:
+    file = old_system(unreal)
+    unreal.errors = ["undeclared identifier"]
+    with pytest.raises(exporter.ExportError, match=r"^M_UZV_.*: undeclared identifier$"):
+        export(unreal, plan)
+    assert file.read_text() == "old" and unreal.steps == ["masters"]
 
 
 def test_what_does_not_compile_is_not_kept(unreal: Unreal, plan: Json) -> None:
@@ -100,7 +158,7 @@ def test_what_does_not_compile_is_not_kept(unreal: Unreal, plan: Json) -> None:
     script = {"emitterName": "embers", "scriptName": "Usage::ParticleSpawnScript", "errorSummary": "unknown variable"}
     unreal.compile = {"bHasErrors": True, "scripts": [script]}
     with pytest.raises(exporter.ExportError) as caught:
-        exporter.export(plan, unreal.project, "/Game/VFX")
+        export(unreal, plan)
     assert caught.value.problems == ["NS_AbyssalBrazierFlame, embers, ParticleSpawnScript: unknown variable"]
     assert file.read_text() == "old"
 
@@ -108,7 +166,7 @@ def test_what_does_not_compile_is_not_kept(unreal: Unreal, plan: Json) -> None:
 def test_another_engine_than_that_of_the_plan_is_refused(unreal: Unreal, plan: Json) -> None:
     (host.ENGINE / "Engine/Build/Build.version").write_text('{"MajorVersion": 5, "MinorVersion": 7}')
     with pytest.raises(exporter.ExportError, match=r"the plan is for Unreal 5\.9"):
-        exporter.export(plan, unreal.project, "/Game/VFX")
+        export(unreal, plan)
     assert unreal.steps == []
 
 

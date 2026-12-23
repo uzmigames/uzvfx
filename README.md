@@ -9,7 +9,7 @@
 
 Visual effects tool for AI agents and automated pipelines. **Describe an effect once, keep it in one file, export it to the engine.**
 
-UzVFX is a C++23 effect compiler, renderer and exporter on a render core vendored from UzEngine. Spells, attacks and level effects are written as an engine-neutral description, packed with their models, shaders and textures into a single `.uzvc` file, and exported to Niagara in Unreal Engine 5.9. The goal is to produce effects at the level of Path of Exile 2 and Lost Ark for the UzmiGames Assets3D pipeline, without opening an editor. UzVFX is in its first phase: an effect can be written by hand, checked, drawn, packed into one file and exported to Niagara, but still without its materials, textures and meshes.
+UzVFX is a C++23 effect compiler, renderer and exporter on a render core vendored from UzEngine. Spells, attacks and level effects are written as an engine-neutral description, packed with their models, shaders and textures into a single `.uzvc` file, and exported to Niagara in Unreal Engine 5.9. The goal is to produce effects at the level of Path of Exile 2 and Lost Ark for the UzmiGames Assets3D pipeline, without opening an editor. UzVFX is in its first phase: an effect can be written by hand, checked, drawn, packed into one file and exported to Niagara with its materials, textures and meshes.
 
 ## Contents
 
@@ -48,7 +48,7 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 
 | Target | Status |
 |--------|--------|
-| **Niagara, Unreal 5.9** | First target. Emitters, movement, curves and renderers are exported; materials, textures and meshes are not yet |
+| **Niagara, Unreal 5.9** | First target. Emitters, movement, curves, renderers, materials, textures and meshes are exported |
 | **Godot / Unity / UzEngine** | Planned after the three phases below; nothing waits for them |
 
 | Platform | Status |
@@ -64,19 +64,19 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **2** — The quality | Open | A creature attack and a projectile spell, accepted in the engine |
 | **3** — The scale | Open | Recipe library, MCP server, cost measured in the game |
 
-**Active work:** the Unreal materials (`phase1d_niagara-material-library`). Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
+**Active work:** `uzvfx publish` for the catalogue (`phase1d_catalog-vfx-entries`). Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
 
 ## Capabilities
 
 | Area | State | Evidence and limits |
 |------|-------|---------------------|
 | **Render base** | Working | `uzvfx selftest`: six blend modes checked by their pixels; a scene of 900 GPU particles, a mesh emitter, depth fade, bloom and tone mapping, byte-identical between processes, no message from the D3D12 debug layer. Measured on one machine only, with an RTX 4090 |
-| **Effect renderer** | Working | `uzvfx preview`: sprites, meshes, ribbons, decals, lights, distortion and the ten simulation modules; under a second for the brazier, byte-identical between runs ([what was built](docs/analysis/uzvfx-foundation/12-render-base.md)). The picture is not compared with Unreal yet; no tiers, collision or OpenEXR |
+| **Effect renderer** | Working | `uzvfx preview`: sprites, meshes, ribbons, decals, lights, distortion and the ten simulation modules; under a second for the brazier, byte-identical between runs ([what was built](docs/analysis/uzvfx-foundation/12-render-base.md)). No tiers, collision or OpenEXR |
 | **Texture generator** | Working | `uzvfx generate`: tiling noise, masks, ramps and flow maps, from a JSON source |
-| **Niagara export** | Working, no looks yet | `uzvfx export`: builds the systems without a window, reads them back and compares every value; what was there stays if anything is wrong. The particles were compared with our simulator step by step ([numbers](docs/analysis/uzvfx-foundation/evidence/niagara-conformance.json)). `uzvfx check` lists what is approximated or missing |
-| **Materials, textures and meshes in Unreal** | **Not tested** | The largest open risk; proven first in the material task |
+| **Niagara export** | Working | `uzvfx export`: builds the systems without a window, reads them back and compares every value; what was there stays if anything is wrong. The particles were compared with our simulator step by step ([numbers](docs/analysis/uzvfx-foundation/evidence/niagara-conformance.json)). `uzvfx check` lists what is approximated or missing |
+| **Materials, textures and meshes in Unreal** | Working | One master material for each different stack of layers, shared by all effects; instances with the numbers and textures. Compared with our renderer picture by picture ([sheet](docs/analysis/uzvfx-foundation/evidence/parity.png), [numbers](docs/analysis/uzvfx-foundation/evidence/parity.json)); lit materials were not |
 | **`.uzvc` package** | Working | `validate`, `pack`, `unpack` and `inspect`; same content, same bytes; hostile archives refused. Every rule has a test that breaks it ([format](docs/analysis/uzvfx-foundation/05-file-format.md)) |
-| **Material layers** | Started | Twelve HLSL functions, drawn by our renderer. Not used in Unreal yet |
+| **Material layers** | Started | Twelve HLSL functions, drawn by our renderer and by Unreal from the same files |
 | **Catalogue** | Designed | The VFX tab of UzCatalog exists and is empty |
 
 ## Repository Layout
@@ -106,7 +106,6 @@ Planned by the [architecture](docs/analysis/uzvfx-foundation/06-architecture.md)
 ```
 UzVFX/
 ├── src/              also: MCP
-├── targets/niagara/  also: master materials
 └── library/          Recipes, curves, ramps, textures and meshes of our own
 ```
 
@@ -255,7 +254,7 @@ An effect passes five gates: the file, the engine, the movement, the look and th
 | `codespell.yml` | Ubuntu | Codespell on the tree |
 
 GitHub-hosted runners have no suitable GPU and no Unreal, so `zig build gate` and the export checks run on the owner's machine. The comparison with Niagara is separate, because it needs Unreal and some minutes:
-`python -B -m targets.niagara.tests.conformance <.uproject>`.
+`python -B -m targets.niagara.tests.conformance <.uproject>` for the particles, and `targets.niagara.tests.parity` for the pictures.
 
 ## Thirdparty Dependencies
 

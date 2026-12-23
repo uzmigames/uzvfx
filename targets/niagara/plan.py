@@ -25,9 +25,11 @@ TYPES = {
     "vector": "/Script/CoreUObject.Vector3f",
     "position": "/Script/Niagara.NiagaraPosition",
     "color": "/Script/CoreUObject.LinearColor",
+    "vector4": "/Script/CoreUObject.Vector4f",
     "quaternion": "/Script/CoreUObject.Quat4f",
 }
-PARTS = {"vector2": "xy", "vector": "xyz", "position": "xyz", "color": "rgba", "quaternion": "xyzw"}
+PARTS = {"vector2": "xy", "vector": "xyz", "position": "xyz", "color": "rgba", "vector4": "xyzw", "quaternion": "xyzw"}
+DYNAMIC = "Particles.DynamicMaterialParameter"  # and the same with 1, 2 and 3 behind it
 CURVES = {
     "/Script/Niagara.NiagaraDataInterfaceCurve": ("curve",),
     "/Script/Niagara.NiagaraDataInterfaceVectorCurve": ("xCurve", "yCurve", "zCurve"),
@@ -107,8 +109,12 @@ def write(names: list[str], data: Json) -> Json:
 
 
 class Translator:
-    def __init__(self, catalogue: Json) -> None:
+    """`folder`: where the assets of the effect go. `dynamic`: by instance the dynamic parameters that it reads."""
+
+    def __init__(self, catalogue: Json, folder: str, dynamic: dict[str, set[str]]) -> None:
         self.catalogue = catalogue
+        self.folder = folder
+        self.dynamic = dynamic
 
     def script(self, section: str, name: str) -> tuple[str, Json]:
         try:
@@ -197,6 +203,10 @@ class Translator:
         writes = self.inputs([], module["module"], script, module["inputs"])
         return {"stack": stack, "asset": ref(path)["refPath"], "sets": [], "parameters": [], "writes": writes}
 
+    def asset(self, name: str) -> Json:
+        """One of the effect by its name, or one of the engine by its path."""
+        return ref(name if name.startswith("/") else f"{self.folder}/{name}")
+
     def renderer(self, renderer: Json) -> Json:
         path = f"/Script/Niagara.Niagara{renderer['kind']}RendererProperties"
         if path not in self.catalogue["renderers"]:
@@ -207,9 +217,24 @@ class Translator:
                 raise PlanError(f"{renderer['kind']} renderer: no property {name!r}")
             if "enum" in known[name] and value not in known[name]["enum"]:
                 raise PlanError(f"{renderer['kind']} renderer: {name} has no choice {value!r}")
-        return {"class": path, "properties": renderer["properties"]}
+        looks: Json = {}
+        if "material" in renderer:
+            material = self.asset(renderer["material"])
+            looks = {"material": material}
+        if "mesh" in renderer:
+            every = [{"explicitMat": material} for _ in range(renderer["materials"])]
+            meshes = [{"mesh": self.asset(renderer["mesh"])}]
+            looks = {"meshes": meshes, "bOverrideMaterials": True, "overrideMaterials": every}
+        return {"class": path, "properties": {**renderer["properties"], **looks}}
 
     def emitter(self, emitter: Json) -> Json:
+        given = {name for m in emitter["modules"] for name, _ in m.get("set", []) if name.startswith(DYNAMIC)}
+        materials = [renderer["material"] for renderer in emitter["renderers"] if "material" in renderer]
+        for name in materials:
+            if missing := self.dynamic[name] - given:
+                raise PlanError(f"{name} reads {sorted(missing)}, and {emitter['name']} does not set it")
+        if unread := given - {parameter for name in materials for parameter in self.dynamic[name]}:
+            raise PlanError(f"{emitter['name']} sets {sorted(unread)}, and none of its materials reads it")
         return {
             "name": emitter["name"],
             "properties": emitter["properties"],
@@ -230,13 +255,38 @@ class Translator:
         return {"name": system["name"], "properties": system["properties"], "users": users, "emitters": emitters}
 
 
-def recipe(plan: Json, catalogue: Json) -> list[Json]:
-    """The systems of the plan, with every name found in the catalogue and every value as the tools take it."""
+def recipe(plan: Json, catalogue: Json, folder: str) -> Json:
+    """The systems of the plan, with every name found in the catalogue and every value as the tools take it, and the
+    assets that they need. `folder`: of all effects; the masters, which effects share, have one of their own in it."""
     if plan["format"] != FORMAT:
         raise PlanError(f"format {plan['format']} of the plan, and this exporter knows {FORMAT}")
     if not catalogue["engine"]["version"].startswith(plan["engine"] + "."):
         raise PlanError(f"the plan is for {plan['engine']} and the catalogue for {catalogue['engine']['version']}")
-    return [Translator(catalogue).system(system) for system in plan["systems"]]
+    place, masters = f"{folder}/{plan['folder']}", f"{folder}/Masters"
+
+    def path(name: str, where: str) -> str:
+        return str(ref(f"{where}/{name}")["refPath"])
+
+    dynamic = {
+        master["name"]: {f"{DYNAMIC}{e['index'] or ''}" for e in master["inputs"] if e["is"] == "dynamic"}
+        for master in plan["masters"]
+    }
+    translator = Translator(catalogue, place, {m["name"]: dynamic[m["master"]] for m in plan["materials"]})
+    return {
+        "folder": place,
+        "masters": {"folder": masters, "masters": plan["masters"]},
+        "textures": [{**t, "compression": "HDR" if t["file"].endswith(".exr") else "BC7"} for t in plan["textures"]],
+        "meshes": plan["meshes"],
+        "materials": [
+            {
+                **material,
+                "master": path(material["master"], masters),
+                "textures": {slot: path(name, place) for slot, name in material["textures"].items()},
+            }
+            for material in plan["materials"]
+        ],
+        "systems": [translator.system(system) for system in plan["systems"]],
+    }
 
 
 # Comparison -----------------------------------------------------------------------------------------------------------
@@ -265,7 +315,8 @@ def differences(wanted: Any, found: Any, where: str = "") -> list[str]:
         there = {lower(name): value for name, value in found.items()}
         out: list[str] = []
         for name, value in wanted.items():
-            if name in ("parameters", "default"):  # only how a module is made; its values are in the writes
+            # Only how a module is made, whose values are in the writes; and where an asset comes from.
+            if name in ("parameters", "default", "file"):
                 continue
             place = f"{where}.{name}" if where else name
             if lower(name) not in there:

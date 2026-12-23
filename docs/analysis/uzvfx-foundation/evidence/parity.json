@@ -1,0 +1,86 @@
+{
+ "about": "The materials in Unreal beside ours: by cell of tests/fixtures/parity.py the mean difference, the one that all but a hundredth of the pixels keep, and how much the cell changes the plate behind it. Shares of the brightness of the cell, in linear light.",
+ "engine": "Unreal 5.9",
+ "limits": {
+  "mean": 0.015,
+  "most": 0.1,
+  "seen": 0.02
+ },
+ "cells": {
+  "sample_channel": {
+   "mean": 0.0033,
+   "most": 0.018,
+   "seen": 0.3235
+  },
+  "scroll": {
+   "mean": 0.003,
+   "most": 0.0158,
+   "seen": 0.3231
+  },
+  "wobble": {
+   "mean": 0.006,
+   "most": 0.0389,
+   "seen": 0.3231
+  },
+  "flipbook": {
+   "mean": 0.0006,
+   "most": 0.0024,
+   "seen": 0.3239
+  },
+  "radial_mask": {
+   "mean": 0.0017,
+   "most": 0.007,
+   "seen": 0.1654
+  },
+  "erosion": {
+   "mean": 0.0022,
+   "most": 0.019,
+   "seen": 0.1259
+  },
+  "ramp": {
+   "mean": 0.0027,
+   "most": 0.0215,
+   "seen": 0.2553
+  },
+  "opacity": {
+   "mean": 0.0015,
+   "most": 0.0059,
+   "seen": 0.2367
+  },
+  "soft_depth": {
+   "mean": 0.0009,
+   "most": 0.0036,
+   "seen": 0.2562
+  },
+  "coverage": {
+   "mean": 0.0029,
+   "most": 0.0183,
+   "seen": 0.2324
+  },
+  "refraction": {
+   "mean": 0.0097,
+   "most": 0.0604,
+   "seen": 0.0269
+  },
+  "fresnel": {
+   "mean": 0.0027,
+   "most": 0.0103,
+   "seen": 0.1853
+  },
+  "masked": {
+   "mean": 0.0028,
+   "most": 0.0195,
+   "seen": 0.2297
+  },
+  "decal": {
+   "mean": 0.0035,
+   "most": 0.0226,
+   "seen": 0.2281
+  },
+  "ribbon": {
+   "mean": 0.0045,
+   "most": 0.0526,
+   "seen": 0.1513
+  }
+ }
+}

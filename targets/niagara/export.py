@@ -1,9 +1,10 @@
 """Builds the systems of a plan inside an Unreal project, and says whether they are what the plan asks for. Host side.
 
-    python export.py PLAN.json PROJECT.uproject [--folder /Game/VFX] [--engine FOLDER]
+    python export.py PLAN.json PROJECT.uproject --files FOLDER [--folder /Game/VFX] [--engine FOLDER]
 
-`uzvfx export` starts it. Writes one JSON object: passed, problems, systems. An export that fails leaves the systems
-that were there.
+`uzvfx export` starts it, with the files of the package in FOLDER. Writes one JSON object: passed, problems, systems,
+new_masters and masters_in_project, because each master is one more set of shaders that the game compiles and loads. An
+export that fails leaves the systems, materials, textures and meshes that were there.
 """
 
 from __future__ import annotations
@@ -18,7 +19,8 @@ from typing import Any
 import host
 from plan import Json, PlanError, differences, recipe
 
-SCRIPT = host.HERE / "systems.py"
+# Far below what is seen, and above what Unreal loses when it packs a mesh. Centimetres, and a share of the size.
+MESH_MARGIN, MESH_SHARE = 0.01, 0.0001
 
 
 class ExportError(RuntimeError):
@@ -35,11 +37,13 @@ def catalogue_of(engine: str) -> Json:
     return content
 
 
-def step(name: str, project: Path, folder: str, systems: list[Json]) -> list[Json]:
-    outcome = host.run(project, SCRIPT, name, {"step": name, "folder": folder, "systems": systems})
+def step(name: str, project: Path, job: Json) -> Json:
+    if name == "masters":
+        outcome = host.run(project, host.HERE / "masters.py", name, job, gpu=True)
+    else:
+        outcome = host.run(project, host.HERE / "systems.py", name, {**job, "step": name})
     if outcome.ok and outcome.answer is not None:
-        answers: list[Json] = outcome.answer["systems"]
-        return answers
+        return outcome.answer
     if outcome.answer is not None:
         reason = str(outcome.answer["error"]).strip().splitlines()[-1]
     elif outcome.exit_code is None:
@@ -61,38 +65,74 @@ def faults(name: str, answer: Json) -> list[str]:
     ] or [f"{name}: it does not compile"]
 
 
-def export(plan: Json, project: Path, folder: str) -> list[str]:
-    """The paths of the systems, or an ExportError."""
+def make_masters(project: Path, wanted: Json) -> list[str]:
+    """Those that the project does not have, and their names. A name comes from the content, so none is made anew."""
+    folder = wanted["folder"]
+    lacking = [m for m in wanted["masters"] if not host.content_file(project, f"{folder}/{m['name']}").exists()]
+    if not lacking:
+        return []
+    answer = step("masters", project, {"folder": folder, "masters": lacking})
+    if problems := [f"{m['name']}: {m['errors'][0].strip()}" for m in answer["masters"] if m["errors"]]:
+        raise ExportError(problems)
+    return [m["name"] for m in lacking]
+
+
+def mesh_faults(wanted: Json, found: Json) -> list[str]:
+    """Apart from `differences`, because Unreal rounds positions."""
+    counts = [key for key in ("materials", "triangles") if found[key] != wanted[key]]
+    out = [f"{found[key]} {key} and not {wanted[key]}" for key in counts]
+    size = max(b - a for a, b in zip(wanted["min"], wanted["max"], strict=True))
+    margin = max(MESH_MARGIN, MESH_SHARE * size)
+    corners = [(wanted[key], found[key]) for key in ("min", "max")]
+    if any(abs(a - b) > margin for one, other in corners for a, b in zip(one, other, strict=True)):
+        out.append(f"goes from {found['min']} to {found['max']} and not from {wanted['min']} to {wanted['max']}")
+    return [f"{wanted['name']}: {text}" for text in out]
+
+
+def export(plan: Json, project: Path, files: Path, folder: str) -> Json:
+    """The part of the report about what was made, or an ExportError. `files`: where those of the package are."""
     version = json.loads((host.ENGINE / "Engine/Build/Build.version").read_text("utf8"))
     engine = f"{version['MajorVersion']}.{version['MinorVersion']}"
     if engine != plan["engine"]:
         raise ExportError([f"the plan is for Unreal {plan['engine']}, and {host.ENGINE} is {engine}"])
-    systems = recipe(plan, catalogue_of(plan["engine"]))
-    place = f"{folder.rstrip('/')}/{plan['folder']}"
-    paths = [f"{place}/{system['name']}" for system in systems]
+    job = {**recipe(plan, catalogue_of(plan["engine"]), folder.rstrip("/")), "files": files.resolve().as_posix()}
+    masters = job.pop("masters")
+    made_masters = make_masters(project, masters)
+    kinds = ("textures", "meshes", "materials", "systems")
     with ExitStack() as old:
-        for path in paths:
-            old.enter_context(host.replacing(project, path))
-        built = step("build", project, place, systems)
-        problems = [f for made, answer in zip(systems, built, strict=True) for f in faults(made["name"], answer)]
-        for wanted, found in zip(systems, step("read", project, place, systems), strict=True):
-            problems += [f"{wanted['name']}: {text}" for text in differences(wanted, found)]
+        for asset in (asset for kind in kinds for asset in job[kind]):
+            old.enter_context(host.replacing(project, f"{job['folder']}/{asset['name']}"))
+        built = step("build", project, job)["systems"]
+        problems = [f for made, answer in zip(job["systems"], built, strict=True) for f in faults(made["name"], answer)]
+        read = step("read", project, job)
+        for kind in kinds:
+            for wanted, found in zip(job[kind], read[kind], strict=True):
+                if kind == "meshes":
+                    problems += mesh_faults(wanted, found)
+                else:
+                    problems += [f"{wanted['name']}: {text}" for text in differences(wanted, found)]
         if problems:
             raise ExportError(problems)
-    return paths
+    return {
+        "systems": [f"{job['folder']}/{system['name']}" for system in job["systems"]],
+        "new_masters": made_masters,
+        "masters_in_project": len(list(host.content_file(project, masters["folder"]).with_suffix("").glob("*.uasset"))),
+    }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Exports a build plan of uzvfx to an Unreal project")
     parser.add_argument("plan", type=Path)
     parser.add_argument("project", type=Path)
+    parser.add_argument("--files", type=Path, required=True)
     parser.add_argument("--folder", default="/Game/VFX")
     parser.add_argument("--engine", type=Path, default=host.ENGINE)
     chosen = parser.parse_args()
     host.ENGINE = chosen.engine
-    report: dict[str, Any] = {"passed": True, "problems": [], "systems": []}
+    report: dict[str, Any] = {"passed": True, "problems": []}
     try:
-        report["systems"] = export(json.loads(chosen.plan.read_text("utf8")), chosen.project, chosen.folder)
+        plan = json.loads(chosen.plan.read_text("utf8"))
+        report |= export(plan, chosen.project, chosen.files, chosen.folder)
     except (ExportError, PlanError, OSError, ValueError) as error:
         report["passed"] = False
         report["problems"] = error.problems if isinstance(error, ExportError) else [str(error)]

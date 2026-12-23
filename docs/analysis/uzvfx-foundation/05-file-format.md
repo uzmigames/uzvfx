@@ -63,7 +63,7 @@ the whole file identifies a version. After an asset is changed on purpose, `uzvf
 - Each one is a layer function (F-039) with name, version, stage, inputs and hash. The contract is [`shaders/layers/layer.hlsl`](../../../shaders/layers/layer.hlsl): `void Name(inout Layer l, <inputs>)`,
   and nothing from outside its own text. The words `include`, `register` and the names of the resource heaps are refused, even in a comment. `effect.json` says which layers are used, in which order and with which values; the shader says how a layer is computed.
 - **An old effect does not change when the library changes**, because it carries the version it was made with.
-- On export, a layer with the same hash as the library uses the shared master material. A different one gets a master generated for that effect, and the report says so, because it costs shader combinations.
+- On export, effects whose materials have the same layers with the same content share one master material. A layer that differs gives another master, and the report lists them, because each costs shader combinations.
 - An effect may bring a layer of its own, written for it alone.
 - An input is a number (`float` to `float4`), a whole `texture`, one `channel` of a texture, or a `flipbook`: one channel, and the grid, the number of frames and the speed of its sheet. A flipbook with
   `loop` plays at its `fps`; without it, once over the life of the particle.

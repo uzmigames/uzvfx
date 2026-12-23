@@ -1,13 +1,15 @@
-"""Inside Unreal: builds the systems of a recipe (see plan.py), or reads the same places of finished ones.
+"""Inside Unreal: builds the assets and systems of a recipe (see plan.py), or reads the same places of finished ones.
 
-The job has "step" ("build" or "read"), "folder" and "systems". Building and reading are two processes, so that what is
-read comes from the file. Each call of the toolset opens the whole system anew, so the number of calls is what costs.
+The job has "step" ("build" or "read"), "files" (the folder of the package's files) and the recipe. Building and reading
+are two processes, so that what is read comes from the file. Each call of the toolset opens the whole system anew, so
+the number of calls is what costs.
 """
 
 from __future__ import annotations
 
 import json
 
+import assets
 import unreal
 from job import Json, call, main, ref
 from niagara import compile_state, create_system, save
@@ -145,8 +147,12 @@ def read(path: str, recipe: Json) -> Json:
 
 
 def run(job: Json) -> Json:
-    step = {"build": build, "read": read}[job["step"]]
-    return {"systems": [step(f"{job['folder']}/{recipe['name']}", recipe) for recipe in job["systems"]]}
+    folder, building = job["folder"], job["step"] == "build"
+    if building:
+        assets.build(folder, job)
+    others = {} if building else assets.read(folder, job)
+    step = build if building else read
+    return {**others, "systems": [step(f"{folder}/{recipe['name']}", recipe) for recipe in job["systems"]]}
 
 
 main(run)

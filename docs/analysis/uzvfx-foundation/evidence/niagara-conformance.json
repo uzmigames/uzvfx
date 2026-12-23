@@ -74,9 +74,9 @@
    "count": 0.0,
    "Age": 5e-05,
    "Color": 0.0,
-   "DecalOrientation": 0.0,
-   "DecalSize": 0.0,
+   "MeshOrientation": 0.0,
    "Position": 1e-05,
+   "Scale": 0.0,
    "Velocity": 0.0,
    "uneven count": 0.0,
    "uneven Age": 5e-05

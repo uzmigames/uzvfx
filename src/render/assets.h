@@ -34,6 +34,7 @@ struct Triangles {
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;  ///< Three per triangle; the front is the side where they run counter-clockwise.
     float reach = 0;                ///< Farthest vertex from the origin.
+    size_t materials = 0;           ///< Different ones that the file gives to its triangles.
 };
 
 /// The triangles of a GLB, with its nodes applied, in the axes and centimetres of the format.

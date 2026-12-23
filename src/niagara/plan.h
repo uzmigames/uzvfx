@@ -31,7 +31,7 @@ struct Plan {
     std::set<std::string> features;  ///< That the effect uses; each is in `Capabilities`.
 };
 
-/// `checked` must have passed.
-Plan MakePlan(const package::Validation& checked);
+/// `checked` must have passed. Throws `package::PackageError` for a material that Unreal has no room for.
+Plan MakePlan(const package::Files& files, const package::Validation& checked);
 
 }  // namespace uzvfx::niagara

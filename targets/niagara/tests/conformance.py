@@ -55,7 +55,7 @@ LOOKS = {
     "streak": {"SpriteSize": "vector2"},
     "mesh": {"Scale": "vector", "MeshOrientation": "quaternion"},
     "dart": {"MeshOrientation": "quaternion"},
-    "decal": {"DecalSize": "vector", "DecalOrientation": "quaternion", "Color": "color"},
+    "decal": {"Scale": "vector", "MeshOrientation": "quaternion", "Color": "color"},
     "ground": {"SpriteFacing": "vector", "SpriteAlignment": "vector", "SpriteRotation": "float"},
     "light": {"Color": "color", "LightRadius": "float"},
     "ribbon": {"RibbonWidth": "float", "RibbonLinkOrder": "float"},
@@ -128,8 +128,8 @@ def expected(name: str, particle: Json) -> dict[str, Any]:
     if name == "decal":
         turn = math.radians(particle["rotation"])
         across, up = [math.sin(turn), math.cos(turn), 0.0], [math.cos(turn), -math.sin(turn), 0.0]
-        values["DecalSize"] = [DEPTH + 1, size[1], size[0]]
-        values["DecalOrientation"] = [[0.0, 0.0, -1.0], [-v for v in turned(up)], turned(across)]
+        values["Scale"] = [size[1] / 100, size[0] / 100, -(DEPTH + 1) / 100]  # a box of 100 cm, its top side below
+        values["MeshOrientation"] = [turned(up), turned(across), [0.0, 0.0, 1.0]]
         values["Position"][2] += (1 - DEPTH) / 2
     return values
 
@@ -150,7 +150,7 @@ def flat(value: Any) -> Numbers:
 
 def apart(name: str, attribute: str, ours: Any, theirs: Any) -> float:
     """The largest difference, as a share of the size of the value; below 1 as a plain difference."""
-    a, b = flat(ours), flat(axes_of(theirs) if attribute in ("MeshOrientation", "DecalOrientation") else theirs)
+    a, b = flat(ours), flat(axes_of(theirs) if attribute == "MeshOrientation" else theirs)
     if attribute == "SpriteRotation":
         return abs((a[0] - b[0] + 180) % 360 - 180) / 180
     if attribute == "Position" and name not in ("vortex", "light"):
@@ -261,7 +261,7 @@ def main() -> int:
         plan, simulated = prepare(name)
         ours |= simulated
         if not chosen.no_export:
-            export(plan, chosen.project, "/Game/VFX")
+            export(plan, chosen.project, WORK / name, "/Game/VFX")
         for system in plan["systems"]:
             reads = {e["name"]: {**always, **LOOKS.get(e["name"], {})} for e in system["emitters"]}
             path = f"/Game/VFX/{plan['folder']}/{system['name']}"

@@ -14,8 +14,8 @@ struct Destination {
     std::string folder;             ///< Of the content, such as "/Game/VFX".
 };
 
-/// What the script says: `passed`, `problems` and `systems`. Throws `InputError` when the engine or the project is
-/// not there.
-json::Object Export(const Plan& plan, const Destination& destination);
+/// What the script says; see targets/niagara/export.py. `files` are those of the package. Throws `InputError` when
+/// the engine or the project is not there.
+json::Object Export(const Plan& plan, const package::Files& files, const Destination& destination);
 
 }  // namespace uzvfx::niagara

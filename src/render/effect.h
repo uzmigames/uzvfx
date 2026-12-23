@@ -135,6 +135,7 @@ struct MeshAsset {
 };
 
 struct LayerInput {
+    std::string name;
     /// Numbers of a value, 1 to 4; 0 for a texture.
     int numbers = 0;
     Setting value;

@@ -5,12 +5,12 @@
 | Risk | Chance | Effect | Answer |
 |---|---|---|---|
 | Effects work but look generic | high | high | a pilot is accepted by the owner before the next one starts; library first; review beside the reference (gate 4); one-second loop to allow many rounds |
-| Materials are harder to express than systems (F-030) | medium | high | the shared layer is proven as the first item of task 5, before any recipe library |
-| Our preview and Unreal show different pictures | medium | high | same HLSL text in both (F-039), parity sheet in task 5, final verdict always in Unreal |
+| Materials are harder to express than systems (F-030) | low | high | answered: all twelve layers are exported and compared (`evidence/parity.json`); a new layer gets a cell in that test |
+| Our preview and Unreal show different pictures | low, medium for lit materials | high | same HLSL text in both (F-039), parity sheet (`evidence/parity.png`), final verdict always in Unreal |
 | Our renderer grows into a project of its own | medium | high | the limits of `12-render-base.md`; tasks 3 and 4 are independent, so Niagara never waits for it |
 | Epic changes the experimental API (F-014) | medium | medium | thin adapter, pinned to 5.9, conformance test before an upgrade |
 | Re-export breaks references or crashes (F-015) | medium | high | staging name and replacement from a new process; first item of task 4 |
-| Too many shader combinations | medium | medium | few masters, combinations counted in each report |
+| Too many shader combinations | medium | medium | one master for each structure of layers, shared by all effects and counted in each report |
 | Effects too heavy in a real fight | unknown | high | measured in the game scene in task 12; importance required from the start |
 | The format takes the shape of Niagara | low | medium | no Niagara names in the schema; our renderer is a second reader from the first day (F-040) |
 | Three copies of the render core drift apart (engine, Painter, VFX) | high | low | origin and log of changes in each copy; D9 |
@@ -39,11 +39,11 @@ The plan can start with the defaults.
 
 ## Not tested in this analysis
 
-- materials, textures and meshes from a package into Unreal, and the same HLSL layer in both renderers;
+- lit materials beside ours: their light belongs to the level (the unlit ones were compared, `evidence/parity.json`);
 - replacing a system that an animation uses; one that a level uses was tested (`evidence/niagara-replacement.json`);
 - simulation stages, events between emitters, lightweight emitters;
 - an Unreal picture with bloom, light and a real scene;
 - compile state of GPU scripts, and any cost on the target hardware;
-- in our renderer: ribbons, sorting, refraction, textures with mips, Vulkan, and UzEngine's bloom at run time;
+- in our renderer: sorting, textures with mips, Vulkan, and UzEngine's bloom at run time;
 - UzEngine, Godot and Unity as targets;
 - fire or smoke simulation, in Blender or of our own.

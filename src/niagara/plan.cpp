@@ -1,11 +1,13 @@
 #include "niagara/plan.h"
 
 #include "core/json_access.h"
+#include "niagara/materials.h"
+#include "niagara/text.h"
+#include "render/assets.h"
 #include "render/effect.h"
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <optional>
 
@@ -31,28 +33,6 @@ constexpr char kClock[] = "Emitter.LoopedAge", kFirstStep[] = "Emitter.UZV.First
 constexpr char kPhase[] = "Emitter.UZV.Phase", kPhaseAtBirth[] = "Particles.UZV.Phase", kOffset[] = "Particles.UZV.Offset", kOwner[] = "Particles.UZV.Owner";
 constexpr char kOrientation[] = "Particles.UZV.Orientation", kSpun[] = "Particles.UZV.Spun";
 constexpr char kStep[] = "Engine.DeltaTime", kVelocity[] = "Particles.Velocity";
-
-// Numbers ---------------------------------------------------------------------------------------
-
-/// The shortest text that gives the same float.
-std::string Shortest(float value) {
-    std::array<char, 32> text;
-    return {text.data(), std::to_chars(text.data(), text.data() + text.size(), value == 0 ? 0.0f : value).ptr};
-}
-/// As people write it: 0.3 and not 0.30000001192092896.
-double Plain(float value) {
-    const std::string text = Shortest(value);
-    double out = 0;
-    std::from_chars(text.data(), text.data() + text.size(), out);
-    return out;
-}
-/// As a number of HLSL, in brackets when it is negative.
-std::string Hlsl(float value) {
-    std::string text = Shortest(value);
-    if (text.find_first_of(".e") == std::string::npos) text += ".0";
-    return value < 0 ? "(" + text + ")" : text;
-}
-std::string Hlsl(Vec3 v) { return "float3(" + Hlsl(v.x) + ", " + Hlsl(v.y) + ", " + Hlsl(v.z) + ")"; }
 
 // Values of the plan ----------------------------------------------------------------------------
 // Each has its type, and one of: value, expression (HLSL), link (a parameter of Niagara), dynamic (one of
@@ -136,30 +116,63 @@ std::string InCone(Vec3 axis, float angle, const std::string& chance) {
 
 // Emitters --------------------------------------------------------------------------------------
 
-/// Renderers that can read the same particle: they need the same size, turn, colour and place of it.
-struct Group {
-    bool alone = false;  ///< A light and a decal give the colour and the place of a particle another meaning.
-    std::optional<float> stretch;  ///< Of its sprites, if it has any.
-    std::optional<bool> along;     ///< Its meshes, if it has any, point along the movement.
-    std::vector<size_t> renderers;
+/// A renderer of the effect with one of its materials: a quality level may have a cheaper one.
+struct Draw {
+    size_t renderer = 0, material = 0;
+    int levels = kQualityLevels;
 };
 
-std::vector<Group> GroupsOf(const Emitter& emitter) {
-    std::vector<Group> groups;
+/// Renderers that can read the same particle: they need the same size, turn, colour and place of it.
+struct Group {
+    bool alone = false;  ///< A light and a decal give the size, the colour and the place of a particle another meaning.
+    std::optional<float> stretch{};  ///< Of its sprites, if it has any.
+    std::optional<bool> along{};     ///< Its meshes, if it has any, point along the movement.
+    std::optional<size_t> material{};  ///< The one that takes numbers from the particle, if there is one.
+    const MaterialUse* given = nullptr;  ///< Those numbers.
+    std::vector<Draw> draws{};
+};
+
+/// `instead`: by quality level the materials that take the place of others.
+std::vector<Group> GroupsOf(const Emitter& emitter, Materials& materials, const std::array<std::map<size_t, size_t>, 3>& instead) {
+    std::vector<Draw> draws;
     for (size_t i = 0; i < emitter.renderers.size(); ++i) {
-        const Renderer& renderer = emitter.renderers[i];
+        const size_t first = draws.size(), own = emitter.renderers[i].material;
+        draws.push_back({i, own});
+        for (size_t level = 0; level < instead.size() && emitter.renderers[i].kind != Renderer::Kind::Light; ++level) {
+            const auto found = instead[level].find(own);
+            if (found == instead[level].end() || found->second == own) continue;
+            const int bit = 1 << level;
+            draws[first].levels &= ~bit;
+            const auto same = std::find_if(draws.begin() + static_cast<std::ptrdiff_t>(first), draws.end(), [&](const Draw& draw) { return draw.material == found->second; });
+            if (same == draws.end()) {
+                draws.push_back({i, found->second, bit});
+            } else {
+                same->levels |= bit;
+            }
+        }
+    }
+    std::vector<Group> groups;
+    for (const Draw& draw : draws) {
+        const Renderer& renderer = emitter.renderers[draw.renderer];
         const bool alone = renderer.kind == Renderer::Kind::Light || renderer.kind == Renderer::Kind::Decal, moving = renderer.facing == Renderer::Facing::Velocity;
         std::optional<float> stretch;
         std::optional<bool> along;
+        std::optional<size_t> material;
+        const MaterialUse* given = renderer.kind == Renderer::Kind::Light ? nullptr : &materials.Of(draw.material, renderer.kind);
+        if (given && !given->given.empty()) material = draw.material;
         if (renderer.kind == Renderer::Kind::Sprite) stretch = moving ? renderer.stretch : 0;
         if (renderer.kind == Renderer::Kind::Mesh) along = moving;
         const auto agree = [](const auto& a, const auto& b) { return !a || !b || *a == *b; };
-        const auto fits = [&](const Group& group) { return !alone && !group.alone && agree(group.stretch, stretch) && agree(group.along, along); };
+        const auto fits = [&](const Group& group) { return !alone && !group.alone && agree(group.stretch, stretch) && agree(group.along, along) && agree(group.material, material); };
         auto group = std::find_if(groups.begin(), groups.end(), fits);
-        if (group == groups.end()) group = groups.insert(groups.end(), Group{alone, {}, {}, {}});
+        if (group == groups.end()) group = groups.insert(groups.end(), Group{.alone = alone});
         if (stretch) group->stretch = stretch;
         if (along) group->along = along;
-        group->renderers.push_back(i);
+        if (material) {
+            group->material = material;
+            group->given = given;
+        }
+        group->draws.push_back(draw);
     }
     return groups;
 }
@@ -178,7 +191,7 @@ public:
 
     /// The modules of the emitter, in order.
     Array Modules() {
-        for (const size_t i : m_group.renderers) m_has[static_cast<size_t>(m_emitter.renderers[i].kind)] = true;
+        for (const Draw& draw : m_group.draws) m_has[static_cast<size_t>(m_emitter.renderers[draw.renderer].kind)] = true;
         // The order counts for the random numbers: emitters made from one keep the same particles.
         BirthOfParticle();
         LifeOfParticle();
@@ -213,6 +226,8 @@ private:
         return std::any_of(m_emitter.modules.begin(), m_emitter.modules.end(), [](const Module& module) { return module.kind == Module::Kind::Spin; });
     }
     bool Has(Renderer::Kind kind) const { return m_has[static_cast<size_t>(kind)]; }
+    /// Of a group that is alone.
+    const Renderer& OnlyOne() const { return m_emitter.renderers[m_group.draws[0].renderer]; }
     void Use(const char* feature) { m_features.insert(feature); }
 
     std::string Unique(const std::string& name) {
@@ -359,8 +374,8 @@ private:
             first.emplace_back(Give("Color", Expression("color", "float4(" + color + ", max(0.0, " + opacity + "))")));
         }
 
-        // A decal of Niagara has its place in the middle of its box, which here goes from 1 cm above it to `depth` below.
-        const float down = Has(Renderer::Kind::Decal) ? (1 - m_emitter.renderers[m_group.renderers[0]].depth) / 2 : 0;
+        // The box of a decal has its place in its middle, and goes from 1 cm above that of the format to `depth` below.
+        const float down = Has(Renderer::Kind::Decal) ? (1 - OnlyOne().depth) / 2 : 0;
         std::string place = Term(m_emitter.position, 3, "Position", When::Birth);
         Vec3 fixed{m_emitter.position.from[0], m_emitter.position.from[1], m_emitter.position.from[2] + down};
         if (offset.empty() && IsFixed(m_emitter.position)) {
@@ -401,8 +416,8 @@ private:
             more.emplace_back(Give(kOrientation, Expression("quaternion", FromAngles(part(".x", a[0]), part(".y", a[1]), part(".z", a[2])).Text())));
             if (Spins()) more.emplace_back(Give(kSpun, Float(0)));
         }
-        const auto lies = [&](size_t i) { return m_emitter.renderers[i].facing == Renderer::Facing::Ground; };
-        if (std::any_of(m_group.renderers.begin(), m_group.renderers.end(), lies)) {
+        const auto lies = [&](const Draw& draw) { return m_emitter.renderers[draw.renderer].facing == Renderer::Facing::Ground; };
+        if (std::any_of(m_group.draws.begin(), m_group.draws.end(), lies)) {
             const auto axis = [](Vec3 v) {
                 return Dynamic("vector", "TransformVector", {Give("Vector", Vector(v)), Give("Source Space", Option("Local")), Give("Destination Space", Option("Simulation"))});
             };
@@ -531,7 +546,7 @@ private:
         }
         if (Has(Renderer::Kind::Decal)) DecalOutputs(give, factor);
         if (Has(Renderer::Kind::Light)) {
-            const Renderer& light = m_emitter.renderers[m_group.renderers[0]];
+            const Renderer& light = OnlyOne();
             const std::string color = First("Color", "color") + ".rgb" + (m_color.empty() ? "" : " * " + m_color) + " * " + Term(light.color, 3, "LightColor", When::Life) + " * (max(0.0, " + Term(light.intensity, 1, "Intensity", When::Life) + ") * " + Hlsl(kCandela) + ")";
             give("Particles.Color", "color", "float4(" + color + ", 1.0)");
             give("Particles.LightRadius", "float", "max(0.01, " + Term(light.radius, 1, "Radius", When::Life) + ")");
@@ -539,19 +554,50 @@ private:
             const std::string first = First("Color", "color"), opacity = m_opacity.empty() ? first + ".a" : "max(0.0, " + first + ".a * " + m_opacity + ")";
             give("Particles.Color", "color", "float4(" + first + ".rgb" + (m_color.empty() ? "" : " * " + m_color) + ", " + opacity + ")");
         }
+        if (m_group.given) MaterialOutputs(give);
         if (!out.empty()) m_lifeModules.emplace_back(Set(kLife, std::move(out)));
+    }
+
+    /// The numbers that the material takes from the particle, four in each dynamic parameter.
+    template <class Function>
+    void MaterialOutputs(const Function& give) {
+        std::vector<std::string> numbers;
+        for (const PerParticle& given : m_group.given->given) {
+            if (given.from == PerParticle::From::Age) {
+                numbers.push_back("Particles.Age");
+            } else if (given.from == PerParticle::From::StartFrame) {
+                Use("init.start_frame");
+                numbers.push_back(Term(m_emitter.startFrame, 1, "StartFrame", When::Birth));
+            } else {
+                const std::string first = Term(*given.value, given.numbers == 1 ? 1 : 3, given.name.c_str(), When::Life);
+                if (given.numbers == 1) numbers.push_back(first);
+                for (int i = 0; given.numbers > 1 && i < std::min(given.numbers, 3); ++i) numbers.push_back(first + "." + "xyz"[i]);
+                if (given.numbers == 4) numbers.push_back(Term(FourthOf(*given.value), 1, (given.name + "_w").c_str(), When::Life));
+            }
+        }
+        numbers.resize((numbers.size() + 3) / 4 * 4, "0.0");
+        for (size_t i = 0; i < numbers.size(); i += 4) {
+            const std::string name = "Particles.DynamicMaterialParameter" + (i ? std::to_string(i / 4) : "");
+            give(name.c_str(), "vector4", "float4(" + numbers[i] + ", " + numbers[i + 1] + ", " + numbers[i + 2] + ", " + numbers[i + 3] + ")");
+        }
+    }
+
+    static Setting FourthOf(Setting setting) {
+        setting.from[0] = setting.from[3];
+        setting.to[0] = setting.to[3];
+        for (render::Curve::Key& key : setting.curve.keys) key.value[0] = key.value[3];
+        return setting;
     }
 
     template <class Function>
     void DecalOutputs(const Function& give, const std::string& factor) {
-        // It looks along its X axis. The texture goes to the right along its Z axis, and down along its Y axis.
-        const std::string size = "(" + First("SpriteSize", "vector2") + factor + ")";
-        give("Particles.DecalSize", "vector", "float3(" + Hlsl(m_emitter.renderers[m_group.renderers[0]].depth + 1) + ", " + size + ".y, " + size + ".x)");
-        // The rotation around the up axis, after the one that makes it look down with its top towards +X.
-        const std::string half = Half("Particles.SpriteRotation"), s = "sin(" + half + ")", c = "cos(" + half + ")";
-        Quaternion turn{"((0.0 - " + c + " - " + s + ") * 0.5)", "((" + c + " - " + s + ") * 0.5)", "((" + c + " + " + s + ") * 0.5)", "((" + c + " - " + s + ") * 0.5)"};
+        // A box of 100 units, up of the picture along its X axis. A negative scale turns it inside out: its far walls are
+        // drawn, so the camera may be in the box, and every pixel is painted once.
+        const std::string size = "(" + First("SpriteSize", "vector2") + factor + ")", half = Half("Particles.SpriteRotation");
+        give("Particles.Scale", "vector", "float3(" + size + ".y, " + size + ".x, " + Hlsl(-(OnlyOne().depth + 1)) + ") * 0.01");
+        Quaternion turn{"0.0", "0.0", "sin(" + half + ")", "cos(" + half + ")"};
         if (!m_emitter.local) turn = Times(PartsOf(kOwner), turn);
-        give("Particles.DecalOrientation", "quaternion", turn.Text());
+        give("Particles.MeshOrientation", "quaternion", turn.Text());
     }
 
     const render::Effect& m_effect;
@@ -575,43 +621,42 @@ private:
 
 namespace {
 
-/// "abyssal-brazier" and "hit_ground" as Unreal writes names: AbyssalBrazier, HitGround.
-std::string UnrealName(std::string_view text) {
-    std::string out;
-    bool start = true;
-    for (const char c : text) {
-        if (c == '-' || c == '_') {
-            start = true;
-            continue;
-        }
-        out += start && c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
-        start = false;
-    }
-    return out;
-}
-
 class Writer {
 public:
-    explicit Writer(const package::Validation& checked) : m_source(AsObject(checked.effect)), m_manifest(AsObject(checked.manifest)), m_effect(render::Load(checked)) {
+    Writer(const package::Files& files, const package::Validation& checked)
+        : m_files(files), m_source(AsObject(checked.effect)), m_manifest(AsObject(checked.manifest)), m_id(AsText(m_manifest.at("id"))), m_name(UnrealName(std::string_view(m_id).substr(m_id.find('/') + 1))),
+          m_effect(render::Load(checked)), m_materials(m_effect, files, m_name) {
         for (const auto& [name, value] : Section(m_source, "parameters")) {
             if (AsText(AsObject(value).at("type")) == "color") m_colors.insert(name);
+        }
+        const auto material = [&](std::string_view name) {
+            return static_cast<size_t>(std::find_if(m_effect.materials.begin(), m_effect.materials.end(), [&](const render::Material& one) { return one.id == name; }) - m_effect.materials.begin());
+        };
+        for (size_t level = 0; level < m_instead.size(); ++level) {
+            for (const auto& [name, other] : Section(Section(Section(m_source, "tiers"), kTiers[level]), "materials")) {
+                m_instead[level][material(name)] = material(AsText(other));
+                m_out.features.insert("tier.materials");
+            }
         }
     }
 
     Plan Write() {
-        const std::string id = AsText(m_manifest.at("id")), name = UnrealName(std::string_view(id).substr(id.find('/') + 1));
         Array systems;
         const auto timed = [](const render::Phase& phase) { return phase.event.empty(); };
-        if (std::any_of(m_effect.phases.begin(), m_effect.phases.end(), timed)) systems.emplace_back(System("NS_" + name, "", m_effect.duration));
+        if (std::any_of(m_effect.phases.begin(), m_effect.phases.end(), timed)) systems.emplace_back(System("NS_" + m_name, "", m_effect.duration));
         std::set<std::string> done;
         for (const render::Phase& phase : m_effect.phases) {
             if (phase.event.empty() || !done.insert(phase.event).second) continue;
             m_out.features.insert("phase.event");
             double longest = 0;
             for (const render::Phase& other : m_effect.phases) longest = std::max(longest, other.event == phase.event ? other.duration : 0);
-            systems.emplace_back(System("NS_" + name + "_" + UnrealName(phase.event), phase.event, longest));
+            systems.emplace_back(System("NS_" + m_name + "_" + UnrealName(phase.event), phase.event, longest));
         }
-        m_out.document = {{"format", kFormat}, {"engine", "5.9"}, {"id", id}, {"folder", AsText(m_manifest.at("category")) + "/" + name}, {"systems", std::move(systems)}};
+        m_out.document = {{"format", kFormat}, {"engine", "5.9"}, {"id", m_id}, {"folder", AsText(m_manifest.at("category")) + "/" + m_name}, {"systems", std::move(systems)}};
+        m_materials.Write(m_out.document);
+        Array meshes;
+        for (const auto& [place, mesh] : m_meshes) meshes.emplace_back(mesh);
+        m_out.document["meshes"] = std::move(meshes);
         m_out.features.insert("importance");
         return std::move(m_out);
     }
@@ -641,7 +686,7 @@ private:
             m_order += static_cast<int64_t>(emitter.renderers.size());
             if (phase.event != event) continue;
             const Clock clock{event.empty() && m_effect.loop, period, phase.start};
-            for (const Group& group : GroupsOf(emitter)) {
+            for (const Group& group : GroupsOf(emitter, m_materials, m_instead)) {
                 std::string own = emitter.id;
                 for (int copy = 2; !names.insert(own).second; ++copy) own = emitter.id + "_" + std::to_string(copy);
                 emitters.emplace_back(WriteEmitter(own, emitter, group, clock));
@@ -655,68 +700,96 @@ private:
 
     Object WriteEmitter(const std::string& name, const Emitter& emitter, const Group& group, const Clock& clock) {
         EmitterWriter writer(m_effect, emitter, group, clock, m_colors, m_out.features);
-        const bool ribbon = std::any_of(group.renderers.begin(), group.renderers.end(), [&](size_t i) { return emitter.renderers[i].kind == Renderer::Kind::Ribbon; });
-        // Only the CPU can feed lights and decals.
+        const bool ribbon = std::any_of(group.draws.begin(), group.draws.end(), [&](const Draw& draw) { return emitter.renderers[draw.renderer].kind == Renderer::Kind::Ribbon; });
+        // Only the CPU can feed lights, and decals are few.
         const bool gpu = !group.alone && !ribbon && writer.Alive() > kMostOnCpu;
         Object properties{{"bLocalSpace", emitter.local}, {"bDeterminism", true}, {"randomSeed", static_cast<int64_t>(emitter.seed >> 1)}, {"simTarget", gpu ? "GPUComputeSim" : "CPUSim"}};
         if (gpu) {
             properties["calculateBoundsMode"] = "Fixed";
             properties["fixedBounds"] = BoundsOfEffect();
         }
-        AddTiers(properties, emitter.id);
+        int levels = 0;
         Array renderers;
-        for (const size_t i : group.renderers) renderers.emplace_back(WriteRenderer(emitter.renderers[i], m_order - static_cast<int64_t>(emitter.renderers.size() - i)));
-        if (emitter.startFrame.form != Setting::Form::Constant || emitter.startFrame.from[0] != 0 || !emitter.startFrame.variable.empty()) m_out.features.insert("init.start_frame");
+        for (const Draw& draw : group.draws) {
+            levels |= draw.levels;
+            renderers.emplace_back(WriteRenderer(emitter.renderers[draw.renderer], draw, m_order - static_cast<int64_t>(emitter.renderers.size() - draw.renderer)));
+        }
+        AddTiers(properties, emitter.id, levels);
         return {{"name", name}, {"properties", std::move(properties)}, {"modules", writer.Modules()}, {"renderers", std::move(renderers)}};
     }
 
-    void AddTiers(Object& properties, const std::string& id) {
-        static constexpr const char* kTiers[] = {"low", "medium", "high"};
-        int64_t shown = kQualityLevels;
+    /// `levels`: those at which something of the emitter is drawn.
+    void AddTiers(Object& properties, const std::string& id, int levels) {
+        int64_t shown = levels;
         Array scales;
         for (int level = 0; level < 3; ++level) {
             const Object& tier = Section(Section(m_source, "tiers"), kTiers[level]);
             const int bit = 1 << level;
             for (const Value& name : Find(tier, "disable") ? AsArray(tier.at("disable")) : Array{}) {
-                if (AsText(name) == id) shown &= ~bit;
+                if (AsText(name) != id) continue;
+                m_out.features.insert("tier.disable");
+                shown &= ~bit;
             }
             if (const Value* scale = Find(tier, "spawn_scale"); scale && AsNumber(*scale) != 1) {
                 m_out.features.insert("tier.spawn_scale");
                 scales.emplace_back(Object{{"platforms", Object{{"qualityLevelMask", bit}}}, {"bScaleSpawnCount", true}, {"bOverrideSpawnCountScale", true}, {"spawnCountScale", *scale}});
             }
-            if (!Section(tier, "materials").empty()) m_out.features.insert("tier.materials");
         }
-        if (shown != kQualityLevels) {
-            m_out.features.insert("tier.disable");
-            properties["platforms"] = Object{{"qualityLevelMask", shown}};
-        }
+        if (shown != kQualityLevels) properties["platforms"] = Object{{"qualityLevelMask", shown}};
         if (!scales.empty()) properties["scalabilityOverrides"] = Object{{"overrides", std::move(scales)}};
     }
 
+    /// The name of the mesh in Unreal, and how many materials it has.
+    std::pair<std::string, size_t> MeshOf(size_t mesh) {
+        const auto [found, added] = m_meshes.try_emplace(mesh);
+        if (added) {
+            const render::MeshAsset& asset = m_effect.meshes[mesh];
+            const render::Triangles triangles = render::LoadMesh(asset, m_files);
+            Vec3 low = triangles.vertices[0].position, high = low;
+            for (const render::Vertex& vertex : triangles.vertices) {
+                const Vec3 at = vertex.position;
+                low = {std::min(low.x, at.x), std::min(low.y, at.y), std::min(low.z, at.z)};
+                high = {std::max(high.x, at.x), std::max(high.y, at.y), std::max(high.z, at.z)};
+            }
+            found->second = {{"name", "SM_" + m_name + "_" + UnrealName(asset.id)}, {"file", asset.file}, {"materials", static_cast<int64_t>(triangles.materials)},
+                             {"triangles", static_cast<int64_t>(triangles.indices.size() / 3)}, {"min", Array{Plain(low.x), Plain(low.y), Plain(low.z)}}, {"max", Array{Plain(high.x), Plain(high.y), Plain(high.z)}}};
+        }
+        return {AsText(found->second.at("name")), static_cast<size_t>(std::get<int64_t>(found->second.at("materials").data))};
+    }
+
     /// `order`: emitters and renderers are drawn as the effect lists them.
-    Object WriteRenderer(const Renderer& renderer, int64_t order) {
-        static constexpr const char* kKinds[] = {"Sprite", "Mesh", "Ribbon", "Decal", "Light"};
+    Object WriteRenderer(const Renderer& renderer, const Draw& draw, int64_t order) {
+        // Niagara's own decal takes no numbers from its particle but a colour. A box that reads the depth of the scene does.
+        static constexpr const char* kKinds[] = {"Sprite", "Mesh", "Ribbon", "Mesh", "Light"};
         static constexpr const char* kFeatures[] = {"renderer.sprite", "renderer.mesh", "renderer.ribbon", "renderer.decal", "renderer.light"};
         // The age sorts by Particles.Age, which is what Niagara takes when nothing else is chosen.
         static constexpr const char* kSorts[] = {"None", "ViewDepth", "CustomDecending"};
         m_out.features.insert(kFeatures[static_cast<size_t>(renderer.kind)]);
         Object properties{{"sortOrderHint", order}}, out{{"kind", kKinds[static_cast<size_t>(renderer.kind)]}};
         const char* sort = kSorts[static_cast<size_t>(renderer.sort)];
+        if (draw.levels != kQualityLevels) properties["platforms"] = Object{{"qualityLevelMask", int64_t{draw.levels}}};
+        const auto wears = [&](std::string mesh, size_t materials) {
+            out["mesh"] = std::move(mesh);
+            out["materials"] = static_cast<int64_t>(materials);
+            properties["facingMode"] = "Default";
+        };
         switch (renderer.kind) {
             case Renderer::Kind::Sprite: {
                 const bool ground = renderer.facing == Renderer::Facing::Ground, along = renderer.facing == Renderer::Facing::Velocity;
-                properties["facingMode"] = ground ? "CustomFacingVector" : "FaceCamera";
+                // The plane and not the place of the camera: a sprite does not turn while it crosses the picture.
+                properties["facingMode"] = ground ? "CustomFacingVector" : along ? "FaceCamera" : "FaceCameraPlane";
                 properties["alignment"] = ground ? "CustomAlignment" : along ? "VelocityAligned" : "Unaligned";
                 properties["pivotInUVSpace"] = Object{{"x", Plain(renderer.pivotX)}, {"y", Plain(1 - renderer.pivotY)}};
                 properties["sortMode"] = sort;
                 break;
             }
-            case Renderer::Kind::Mesh:
+            case Renderer::Kind::Mesh: {
                 m_out.features.insert("mesh");
-                out["mesh"] = m_effect.meshes[renderer.mesh].id;
-                properties["facingMode"] = "Default";
+                const auto [mesh, materials] = MeshOf(renderer.mesh);
+                wears(mesh, materials);
                 properties["sortMode"] = sort;
                 break;
+            }
             case Renderer::Kind::Ribbon:
                 properties["facingMode"] = "Screen";
                 if (renderer.tileLength > 0) {
@@ -724,20 +797,27 @@ private:
                     properties["uV0Settings"] = Object{{"distributionMode", "TiledOverRibbonLength"}, {"tilingLength", Plain(renderer.tileLength)}};
                 }
                 break;
-            case Renderer::Kind::Decal: break;
+            case Renderer::Kind::Decal: wears("/Engine/BasicShapes/Cube", 1); break;
             case Renderer::Kind::Light: properties["bUseInverseSquaredFalloff"] = true; break;
         }
         if (renderer.kind != Renderer::Kind::Light) {
             m_out.features.insert("material");
-            out["material"] = m_effect.materials[renderer.material].id;
+            out["material"] = m_materials.Of(draw.material, renderer.kind).instance;
         }
         out["properties"] = std::move(properties);
         return out;
     }
 
+    static constexpr const char* kTiers[] = {"low", "medium", "high"};
+
+    const package::Files& m_files;
     const Object& m_source;
     const Object& m_manifest;
+    std::string m_id, m_name;
     render::Effect m_effect;
+    Materials m_materials;
+    std::map<size_t, Object> m_meshes;  ///< By their place in the effect.
+    std::array<std::map<size_t, size_t>, 3> m_instead;
     std::set<std::string> m_colors;  ///< Parameters that Unreal keeps as a colour with alpha.
     int64_t m_order = 0;             ///< Renderers up to the end of the current emitter.
     Plan m_out;
@@ -757,7 +837,7 @@ const std::map<std::string, Capability>& Capabilities() {
         {"shape.line", {Support::Full, ""}},
         {"velocity.cone", {Support::Full, ""}},
         {"velocity.outward", {Support::Full, ""}},
-        {"init.start_frame", {Support::Missing, "belongs to the materials, which are not exported yet"}},
+        {"init.start_frame", {Support::Full, ""}},
         {"module.acceleration", {Support::Full, ""}},
         {"module.drag", {Support::Full, ""}},
         {"module.curl_noise", {Support::Approximate, "another noise, with the same mean strength and size of its swirls"}},
@@ -774,16 +854,16 @@ const std::map<std::string, Capability>& Capabilities() {
         {"renderer.ribbon.tile_length", {Support::Approximate, "the texture is measured from the youngest particle, so it moves with that end of the ribbon"}},
         {"renderer.decal", {Support::Full, ""}},
         {"renderer.light", {Support::Full, ""}},
-        {"material", {Support::Missing, "materials are not exported yet; Unreal draws its default material"}},
-        {"mesh", {Support::Missing, "meshes are not exported yet; Unreal draws nothing for them"}},
+        {"material", {Support::Full, ""}},
+        {"mesh", {Support::Full, ""}},
         {"importance", {Support::Missing, "needs effect types, which belong to the project"}},
         {"tier.spawn_scale", {Support::Full, ""}},
         {"tier.disable", {Support::Full, ""}},
-        {"tier.materials", {Support::Missing, "materials are not exported yet"}},
+        {"tier.materials", {Support::Full, ""}},
     };
     return kAll;
 }
 
-Plan MakePlan(const package::Validation& checked) { return Writer(checked).Write(); }
+Plan MakePlan(const package::Files& files, const package::Validation& checked) { return Writer(files, checked).Write(); }
 
 }  // namespace uzvfx::niagara

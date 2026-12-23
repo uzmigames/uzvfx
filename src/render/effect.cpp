@@ -187,6 +187,7 @@ private:
                 const std::string &name = AsText(AsObject(declared).at("name")), &type = AsText(AsObject(declared).at("type"));
                 const json::Value& given = Section(use, "inputs").at(name);
                 LayerInput& input = layer.inputs.emplace_back();
+                input.name = name;
                 if (type.starts_with("float")) {
                     input.numbers = type == "float" ? 1 : type.back() - '0';
                     input.value = Read(given, place + "/" + name);

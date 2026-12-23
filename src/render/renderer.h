@@ -47,7 +47,10 @@ public:
                   const std::vector<Triangles>& meshes, const Recorder& recorder);
     ~SceneRenderer();
 
-    Drawing Draw(uint32_t width, uint32_t height, std::span<const Shot> shots);
+    /// `light`, if given, gets the last shot as it is before the bloom and the tone mapping: RGBA of 16-bit floats, and
+    /// `kDetail` pixels for each one on both sides.
+    Drawing Draw(uint32_t width, uint32_t height, std::span<const Shot> shots, std::vector<std::byte>* light = nullptr);
+    static constexpr uint32_t kDetail = 2;
 
 private:
     struct Targets;

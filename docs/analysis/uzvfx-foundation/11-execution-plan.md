@@ -105,6 +105,7 @@ the library and the materials, not in more features.
   6. Parity sheet: each layer in our renderer beside Unreal, with the difference measured.
 - **Impact:** new assets under one folder of the Unreal project.
 - **Exit:** the parity sheet is accepted by eye, its tolerance is recorded, and the materials compile without warnings on the GPU.
+- **Built:** one generated master for each structure instead of five with switches (`06-architecture.md`, "Material strategy").
 
 ### Task 6 — `review-and-gates`
 

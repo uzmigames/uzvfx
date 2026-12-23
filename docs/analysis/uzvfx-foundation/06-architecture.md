@@ -49,27 +49,19 @@ that a driver failure does not take the server down.
 
 ### Material strategy
 
-A **small set of master materials with instances**, not one generated material per effect. The same five exist in our renderer:
+**One generated master for each structure, shared by all effects that have it.** The structure is the blend mode, lit or not, one or two sides, the kind of surface, the
+sequence of layers, and which of their numbers belong to the particle. Everything else is in the instances.
 
-| Master | Use | Order of work |
-|---|---|---|
-| `M_UZV_Glow` | unlit, premultiplied alpha: one material can brighten and darken, so flame core and dark edge share a draw | 1 |
-| `M_UZV_Distort` | refraction and blur of the picture behind. Present in 36% of the PoE2 player effects (F-042) | 2 |
-| `M_UZV_Surface` | lit, masked: debris, rock, ice | 3 |
-| `M_UZV_Decal` | ground marks | 4 |
-| `M_UZV_Smoke` | lit translucent, flipbook and six-way | 5 |
+- Each layer is one HLSL function, compiled by our renderer and placed as text in the `Custom` node of the master (F-039). One source, two hosts, and the same picture
+  ([sheet](evidence/parity.png), [numbers](evidence/parity.json)).
+- A master has its name from its content: `M_UZV_<Solid, Masked, Alpha, Glow, Cover or Distort>_<12 digits>`. It is never replaced, because another content has another name.
+- Each master is one more set of shaders that the game compiles and loads, so the reports of `check` and `export` list them. This is the same number that a few masters with switches
+  would need, and the layers may come in any order.
+- Values that change per particle use the four dynamic parameters of Niagara, number after number in the order of the layers; 16 at most. The exporter compares what the
+  material reads with what the emitter sets, because Niagara drops a missing one silently (F-018).
+- A decal is a box that reads the depth of the scene, because Niagara's own decals take almost nothing from their particle.
 
-- Each layer is one HLSL function, compiled by our renderer and placed as text in a `Custom` node of the Unreal master (F-039). One source, two hosts.
-- Layers are switched on per instance. Each different set of switches compiles another shader, so the exporter **counts and reports them**.
-- A layer stack that a master cannot express is an export **error** that names the layer. A generated master is made only for a layer that is not in the library, or that has another version in the package
-  (`05-file-format.md`, "Shaders in the package").
-- Values that change per particle use the dynamic parameters of Niagara. Their meaning is fixed for all masters, because a missing one is dropped silently (F-018):
-
-| Slot | x | y | z | w |
-|---|---|---|---|---|
-| 0 | erosion | intensity | distortion | ramp offset |
-| 1 | scroll U | scroll V | random | frame offset |
-| 2, 3 | free, declared by the effect | | | |
+The first plan had five masters with a switch for each layer. Why it changed, and all measurements: `design.md` of the task `phase1d_niagara-material-library`.
 
 ## F-031 — Each target declares what it supports
 
@@ -86,12 +78,14 @@ A **small set of master materials with instances**, not one generated material p
 | emitter with several renderers | one emitter with the same renderers (F-010); a copy for each one that needs other attributes, such as a second light |
 | up to about 100 particles alive, or a ribbon, light or decal | CPU simulation |
 | more | GPU simulation with fixed bounds |
+| decal | mesh renderer with a box, see "Material strategy" |
 | spawn, first values, noise, last step of the movement | modules of Epic |
 | other simulation modules | "Set Parameters" with the formulas of our simulator, because Epic's modules have others |
 | parameters, attachments | user variables `User.*` |
 | curve | dynamic input with curve keys (tested) |
 | tier | quality levels and spawn scale of each emitter; importance is missing, it needs an effect type of the game |
-| texture, mesh, material | `T_`, `SM_`, `MI_`, as in Assets3D |
+| texture, mesh, material | `T_`, `SM_`, `MI_`, as in Assets3D; masters `M_UZV_`, in one folder for all effects |
+| cheaper material of a tier | a second renderer that is on only at its quality levels |
 | channels of a texture | reordered from the names in the format (`13-effect-playbook.md`, section 4) |
 | phases started by an event | separate systems for cast, travel and impact, started by the game |
 

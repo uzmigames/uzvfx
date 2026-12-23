@@ -1,9 +1,11 @@
 // Native tests: what the command line cannot reach. `zig build test` runs them beside the program,
 // where the runtime DLLs are; files go to the folder given as the only argument. With `simulate` it writes instead what
-// the simulator makes of an effect, for the tests that compare an engine with it.
+// the simulator makes of an effect, and with `picture` what the renderer does, for the tests that compare an engine with
+// them.
 
 #include "core/files.h"
 #include "core/json.h"
+#include "core/json_access.h"
 #include "core/png.h"
 #include "core/sha256.h"
 #include "core/xxhash64.h"
@@ -14,6 +16,7 @@
 #include "package/schema.h"
 #include "package/validate.h"
 #include "render/assets.h"
+#include "render/renderer.h"
 #include "render/snapshot.h"
 
 #include "log.h"
@@ -504,15 +507,51 @@ void TestTimeout() {
 
 }  // namespace
 
+/// Of an effect that another test has made, so it must be valid.
+render::Effect LoadChecked(const package::Package& package) {
+    const package::Validation checked = package::Validate(package.files);
+    if (!checked.passed()) throw std::runtime_error("the effect is not valid: " + checked.errors.front().path + " " + checked.errors.front().message);
+    return render::Load(checked);
+}
+
+/// The light of an effect after `steps` steps, as `SceneRenderer::Draw` gives it, and beside it the number `random` of the
+/// first particle of each emitter. `camera` is a file with eye, right, up, forward, tan and size.
+int Picture(const fs::path& input, int steps, const fs::path& camera, const fs::path& out) {
+    const package::Package package = package::Read(input);
+    const render::Effect effect = LoadChecked(package);
+    const json::Value text = json::Parse(ReadFile(camera, 4096));
+    const auto number = [&](const char* key, size_t i) { return static_cast<float>(json::AsNumber(json::AsArray(json::AsObject(text).at(key)).at(i))); };
+    const auto vector = [&](const char* key) { return render::Vec3{number(key, 0), number(key, 1), number(key, 2)}; };
+    const render::Camera view{vector("eye"), vector("right"), vector("up"), vector("forward"), number("tan", 0), number("tan", 1)};
+    const auto width = static_cast<uint32_t>(number("size", 0)), height = static_cast<uint32_t>(number("size", 1));
+
+    std::vector<render::Picture> pictures;
+    std::vector<render::Triangles> meshes;
+    std::vector<float> reach;
+    for (const render::TextureAsset& texture : effect.textures) pictures.push_back(render::LoadPicture(texture, package.files));
+    for (const render::MeshAsset& mesh : effect.meshes) reach.push_back(meshes.emplace_back(render::LoadMesh(mesh, package.files)).reach);
+    render::Simulation simulation(effect);
+    while (simulation.Steps() < steps) simulation.Step();
+    render::Recorder recorder(effect, reach, view.forward);
+    recorder.Take(simulation);
+
+    CoreLog log(fs::path(out).replace_extension("log"));
+    Device device({});
+    Shaders shaders(ExecutableFolder() / "shader-cache");
+    render::SceneRenderer renderer(device, shaders, effect, package.files, pictures, meshes, recorder);
+    std::vector<std::byte> light;
+    const render::Shot shot{0, view, {0, 0, width, height}};
+    renderer.Draw(width, height, {&shot, 1}, &light);
+    WriteFile(out, {reinterpret_cast<const char*>(light.data()), light.size()});
+    json::Object random;
+    for (const render::Draw& draw : recorder.snapshots[0].draws) random[effect.emitters[draw.emitter].id] = double{recorder.particles[draw.firstParticle].random};
+    WriteFile(fs::path(out).replace_extension("json"), json::WriteCanonical(json::Value(std::move(random))));
+    return 0;
+}
+
 /// The particles of each emitter after each of the first `steps` steps.
 int Simulate(const fs::path& input, int steps, const fs::path& out) {
-    const package::Package package = package::Read(input);
-    const package::Validation checked = package::Validate(package.files);
-    if (!checked.passed()) {
-        std::fprintf(stderr, "%s is not valid\n", input.string().c_str());
-        return 2;
-    }
-    const render::Effect effect = render::Load(checked);
+    const render::Effect effect = LoadChecked(package::Read(input));
     const auto list = [](render::Vec3 v) { return json::Array{double{v.x}, double{v.y}, double{v.z}}; };
     render::Simulation simulation(effect);
     json::Array all;
@@ -544,8 +583,10 @@ int Simulate(const fs::path& input, int steps, const fs::path& out) {
 
 int main(int count, char** arguments) {
     if (count == 5 && std::string_view(arguments[1]) == "simulate") return Simulate(arguments[2], std::atoi(arguments[3]), arguments[4]);
+    if (count == 6 && std::string_view(arguments[1]) == "picture") return Picture(arguments[2], std::atoi(arguments[3]), arguments[4], arguments[5]);
     if (count != 2) {
-        std::fprintf(stderr, "usage: uzvfx-tests <folder for its files>\n       uzvfx-tests simulate <effect> <steps> <file>\n");
+        std::fprintf(stderr, "usage: uzvfx-tests <folder for its files>\n       uzvfx-tests simulate <effect> <steps> <file>\n"
+                             "       uzvfx-tests picture <effect> <steps> <camera> <file>\n");
         return 1;
     }
     const fs::path folder = arguments[1];

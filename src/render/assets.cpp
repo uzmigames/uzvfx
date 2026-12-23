@@ -92,6 +92,7 @@ public:
         }
         if (m_out.indices.empty()) throw std::runtime_error("has no triangles in its scene");
         for (const Vertex& vertex : m_out.vertices) m_out.reach = std::max(m_out.reach, Length(vertex.position));
+        m_out.materials = m_materials.size();
         return std::move(m_out);
     }
 
@@ -197,6 +198,7 @@ private:
         if (const Value* found = Find(attributes, "TEXCOORD_0")) coordinates = Accessor(Index(*found), "VEC2", 2);
         if (const Value* found = Find(primitive, "indices")) indices = Accessor(Index(*found), "SCALAR", 1);
         if ((normals && normals->count != positions.count) || (coordinates && coordinates->count != positions.count)) throw std::runtime_error("has vertices without all their data");
+        m_materials.insert(Index(primitive, "material", SIZE_MAX));
         const size_t first = m_out.vertices.size(), corners = indices ? indices->count : positions.count;
         if (first + positions.count > kMaxVertices || m_out.indices.size() + corners > kMaxVertices * 3) throw std::runtime_error("has more than 2 million vertices");
 
@@ -238,7 +240,7 @@ private:
 
     Value m_root;
     std::string_view m_binary;
-    std::set<size_t> m_visited;
+    std::set<size_t> m_visited, m_materials;
     Triangles m_out;
 };
 

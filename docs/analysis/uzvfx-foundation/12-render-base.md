@@ -72,7 +72,7 @@ Evidence: [evidence/render-core-spike.json](evidence/render-core-spike.json) and
   3. a parity sheet draws every layer in both and compares them (task 5 of the plan).
 - **What stays different on purpose:** bloom, exposure, shadows and scene light belong to each engine. Our preview is for **working**; the owner's verdict is still given in
   Unreal (gate 4).
-- **Confidence:** medium. The mechanism exists on both sides; the shared text was not tested, and `Custom` nodes may cost Unreal some shader optimisation.
+- **Confidence:** high. All twelve layers were compared: `evidence/parity.json`. Not measured: whether `Custom` nodes cost Unreal some shader optimisation.
 
 ## F-040 — Our renderer keeps the format honest and opens the GPU generators
 
@@ -99,7 +99,7 @@ Evidence: [evidence/render-core-spike.json](evidence/render-core-spike.json) and
   `game.png` is seen from 15 m, as in the game.
 - **Measured per frame:** particles, box, share of the picture that the effect changes, light that it adds, brightest pixel, mean and largest overdraw.
 - **Not there:** tiers, parameters other than their default, a root that moves, collision with the floor, shadows, textures in OpenEXR (refused with an error).
-- **Confidence:** high for what the tests check. The look was judged by eye on two effects only, and has not been compared with Unreal yet (parity sheet, task 5).
+- **Confidence:** high for what the tests check. The layers and the kinds of renderer were compared with Unreal (`evidence/parity.json`); whole effects were judged by eye, on two only.
 
 ## Limits, so that the renderer does not become the project
 

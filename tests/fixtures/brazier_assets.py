@@ -75,14 +75,22 @@ def ramp_texture(width: int) -> bytes:
     return png(width, 4, 3, bytes(row) * 4)
 
 
-def disc_mesh(radius: float, sides: int) -> bytes:
-    """A flat disc that looks up, in the axes of GLB: metres, +Y up."""
-    ring = [2 * math.pi * i / sides for i in range(sides)]
-    places = [(0.0, 0.0)] + [(math.cos(a), math.sin(a)) for a in ring]
-    position = b"".join(struct.pack("<3f", x * radius, 0, z * radius) for x, z in places)
-    normal = struct.pack("<3f", 0, 1, 0) * len(places)
-    uv = b"".join(struct.pack("<2f", x / 2 + 0.5, z / 2 + 0.5) for x, z in places)
-    index = b"".join(struct.pack("<3H", 0, (i + 1) % sides + 1, i + 1) for i in range(sides))
+def dome_mesh(name: str, radius: float, height: float, sides: int, rings: int) -> bytes:
+    """Half a ball that looks up, in the axes of GLB: metres, +Y up. Of one ring and no height it is a flat disc."""
+    around = [2 * math.pi * i / sides for i in range(sides)]
+    slopes = [(math.sin(math.pi / 2 * r / rings), math.cos(math.pi / 2 * r / rings)) for r in range(1, rings + 1)]
+    places = [(0.0, 0.0, 1.0)] + [(math.cos(a) * far, math.sin(a) * far, up) for far, up in slopes for a in around]
+    lean = height / radius
+    position = b"".join(struct.pack("<3f", x * radius, up * height, z * radius) for x, z, up in places)
+    normals = [(x * lean + 0.0, up if height else 1, z * lean + 0.0) for x, z, up in places]  # no negative zero
+    normal = b"".join(struct.pack("<3f", *(part / math.hypot(*n) for part in n)) for n in normals)
+    uv = b"".join(struct.pack("<2f", x / 2 + 0.5, z / 2 + 0.5) for x, z, _ in places)
+    corners = [(0, (i + 1) % sides + 1, i + 1) for i in range(sides)]
+    for inner in range(1, 1 + (rings - 1) * sides, sides):
+        for i in range(sides):
+            a, b = inner + i, inner + (i + 1) % sides
+            corners += [(a, b, b + sides), (a, b + sides, a + sides)]
+    index = b"".join(struct.pack("<3H", *corner) for corner in corners)
     parts = [(position, 34962), (normal, 34962), (uv, 34962), (index, 34963)]
     views, offset = [], 0
     for data, target in parts:
@@ -93,7 +101,7 @@ def disc_mesh(radius: float, sides: int) -> bytes:
         "asset": {"version": "2.0", "generator": "UzVFX tests/fixtures/brazier_assets.py"},
         "scene": 0,
         "scenes": [{"nodes": [0]}],
-        "nodes": [{"mesh": 0, "name": "coal_bed"}],
+        "nodes": [{"mesh": 0, "name": name}],
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3}]}],
         "accessors": [
             {
@@ -102,11 +110,11 @@ def disc_mesh(radius: float, sides: int) -> bytes:
                 "count": count,
                 "type": "VEC3",
                 "min": [-radius, 0, -radius],
-                "max": [radius, 0, radius],
+                "max": [radius, height, radius],
             },
             {"bufferView": 1, "componentType": 5126, "count": count, "type": "VEC3"},
             {"bufferView": 2, "componentType": 5126, "count": count, "type": "VEC2"},
-            {"bufferView": 3, "componentType": 5123, "count": sides * 3, "type": "SCALAR"},
+            {"bufferView": 3, "componentType": 5123, "count": len(corners) * 3, "type": "SCALAR"},
         ],
         "bufferViews": views,
         "buffers": [{"byteLength": offset}],
@@ -123,7 +131,7 @@ def main() -> None:
     files = {
         "textures/noise.png": noise_texture(128),
         "textures/fire_ramp.png": ramp_texture(256),
-        "models/coal_bed.glb": disc_mesh(0.3, 24),
+        "models/coal_bed.glb": dome_mesh("coal_bed", 0.3, 0, 24, 1),
     }
     for layer in sorted((FOLDER / "shaders").glob("*.hlsl")) or sorted(LAYERS.glob("*.hlsl")):
         if layer.name != "layer.hlsl":

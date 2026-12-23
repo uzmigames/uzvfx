@@ -83,7 +83,8 @@ const runtime_files = [_][2][]const u8{
 };
 
 const niagara_files = [_][]const u8{
-    "catalogue/ue-5.9.json", "export.py", "host.py", "job.py", "niagara.py", "plan.py", "systems.py",
+    "assets.py",  "catalogue/ue-5.9.json", "export.py", "host.py", "job.py",
+    "masters.py", "niagara.py",            "plan.py",   "systems.py",
 };
 
 const zlib_sources = [_][]const u8{
@@ -103,6 +104,7 @@ const own_sources = [_][]const u8{
     "src/gpu/device.cpp",
     "src/gpu/shaders.cpp",
     "src/niagara/export.cpp",
+    "src/niagara/materials.cpp",
     "src/niagara/plan.cpp",
     "src/package/package.cpp",
     "src/package/schema.cpp",
