@@ -39,6 +39,7 @@ PACKAGES = (
     "vma",
     "volk",
     "vulkan-headers",
+    "zlib",
 )
 
 MOD_ID = re.compile(r"UZV-MOD-\d{3}")

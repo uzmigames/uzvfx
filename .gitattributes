@@ -1,2 +1,5 @@
 # Vendored code keeps its bytes on every machine, so that thirdparty/MANIFEST.json holds.
 /thirdparty/** -text
+# The hash of an asset is the hash of its bytes: no end-of-line conversion for effects and shader layers.
+/tests/fixtures/** -text
+*.hlsl text eol=lf
