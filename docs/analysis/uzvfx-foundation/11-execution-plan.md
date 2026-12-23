@@ -1,7 +1,7 @@
 # 11 — Execution plan
 
-The order puts **one real effect through the whole chain first**, and only then widens. Each task has an exit test. None of these
-tasks was created in rulebook yet: they are drafts for the owner to approve.
+The order puts **one real effect through the whole chain first**, and only then widens. Each task has an exit test. The owner approved the
+plan on 2026-12-23, and the tasks are in `.rulebook/tasks/`, where their progress is kept.
 
 ```text
 Phase 1  the chain     1 render base ─► 2 package ─┬─► 3 effect renderer ──┬─► 5 materials ─► 6 review and gates ─┐
@@ -13,7 +13,26 @@ Optional               13 smoke and fire baker, if D4 stays "no" and Blender is 
 Later                  other targets: UzEngine, Godot, Unity
 ```
 
-Tasks 3 and 4 do not depend on each other and can run side by side.
+## Workstreams
+
+Three streams, so that work can go on side by side. The letter in a rulebook id is the order inside the phase: tasks with the same letter do not wait for each other.
+
+| Task | Rulebook id | Stream | Waits for |
+|---|---|---|---|
+| 1 | `phase1a_render-base` | A native | nothing |
+| 2 | `phase1b_uzvc-package-core` | A native | the build skeleton of task 1 |
+| 3 | `phase1c_effect-renderer` | A native | 1, 2 |
+| 4 | `phase1c_niagara-build-adapter` | B Unreal | 2; its first two items wait for nothing |
+| 5 | `phase1d_niagara-material-library` | B Unreal | 3, 4 |
+| 6 | `phase1e_review-and-gates` | B Unreal | 5 |
+| 7 | `phase1d_catalog-vfx-entries` | C content | 3 |
+| 8 | `phase1f_pilot-abyssal-brazier` | C content | 6, 7; its flipbook can start earlier |
+| 9 | `phase2a_pilot-creature-attack` | C content | 8, accepted by the owner |
+| 10 | `phase2b_pilot-projectile-spell` | C content | 9 |
+| 11 | `phase3a_recipe-library-and-mcp` | A and C | 10 |
+| 12 | `phase3b_cost-measured-in-game` | B Unreal | 10 |
+
+The optional task 13 is created only if its condition is met.
 
 **Stop rule:** phase 2 starts only when the owner has accepted the brazier in the engine. If it does not reach the reference, the work is in
 the library and the materials, not in more features.

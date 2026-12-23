@@ -1,88 +1,272 @@
 # UzVFX
 
-**Headless creation of game visual effects: one engine-neutral file, exported to the engine.**
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![C++23](https://img.shields.io/badge/C%2B%2B-23-blue.svg)]()
+[![Zig](https://img.shields.io/badge/Zig-0.15.2-orange.svg)]()
+[![DX12](https://img.shields.io/badge/DX12-SM_6.6-green.svg)]()
+[![Unreal](https://img.shields.io/badge/Unreal-5.9_Niagara-purple.svg)]()
+[![Platform](https://img.shields.io/badge/Windows-10%2F11_x64-lightgrey.svg)]()
 
-UzVFX is made to be operated by AI agents and automated pipelines. An effect (spell, attack, fire, fog, portal) is described once, packed with its models, shaders and textures in a
-single `.uzvc` file, and exported to the target engine. The first target is **Niagara, in Unreal Engine 5.9**. The quality reference is Path of Exile 2 and Lost Ark.
+Visual effects tool for AI agents and automated pipelines. **Describe an effect once, keep it in one file, export it to the engine.**
 
-> **Status: planning.** The analysis is finished and two feasibility tests passed. There is no product code and no release yet; everything under "How it will work" is design.
+UzVFX is a C++23 effect compiler, renderer and exporter on a render core vendored from UzEngine. Spells, attacks and level effects are written as an engine-neutral description, packed with their models, shaders and textures into a single `.uzvc` file, and exported to Niagara in Unreal Engine 5.9. The goal is to produce effects at the level of Path of Exile 2 and Lost Ark for the UzmiGames Assets3D pipeline, without opening an editor. UzVFX is in its first phase: the render base works, and effects cannot be written or exported yet.
 
-## How it will work
+## Contents
 
-```text
-recipe ─► effect ─► .uzvc ─┬─► our renderer     preview in about a second, no window
-                           ├─► Niagara (UE 5.9) final look, approved in the engine
-                           └─► Toolbox catalogue, listed by category
+- [Key Features](#key-features)
+- [Project Status](#project-status)
+- [Capabilities](#capabilities)
+- [Repository Layout](#repository-layout)
+- [Getting Started](#getting-started)
+- [Command-Line Reference](#command-line-reference)
+- [File Formats](#file-formats)
+- [Effect Catalogue](#effect-catalogue)
+- [Architecture](#architecture)
+- [Conventions](#conventions)
+- [AI-Driven Development](#ai-driven-development)
+- [Quality](#quality)
+- [Thirdparty Dependencies](#thirdparty-dependencies)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Key Features
+
+What UzVFX is designed to be. [Capabilities](#capabilities) says what exists today.
+
+- **Headless** — every operation runs from the command line, and later through MCP; none opens a window
+- **One file per effect** — a `.uzvc` holds the description, models, shaders, textures and preview, and needs no outside library
+- **Engine-neutral** — the file carries no Niagara names; each engine is an exporter with a table of what it supports
+- **One-second preview** — our own renderer draws an effect off screen, so a change can be judged at once
+- **Shared shaders** — each material layer is one HLSL function, used by our renderer and by the Unreal master materials
+- **AAA composition** — sprites, meshes, ribbons, distortion, flipbooks and layered materials, guided by measurements of real effects
+- **Judged by eye** — automatic gates catch broken effects; an effect is finished when it is accepted in the engine
+
+## Project Status
+
+UzVFX is **in development** (no release yet). The foundation analysis was finished on 2026-12-23.
+
+| Target | Status |
+|--------|--------|
+| **Niagara, Unreal 5.9** | First target. Creating, saving and reading back a system without the editor was tested |
+| **Godot / Unity / UzEngine** | Planned after the three phases below; nothing waits for them |
+
+| Platform | Status |
+|----------|--------|
+| **Windows 10/11 x64** | Only target. DX12 with Shader Model 6.6 |
+| **Vulkan, Linux, macOS** | Out of scope for now |
+
+### Phases
+
+| Phase | State | What it establishes |
+|-------|-------|---------------------|
+| **1** — The chain | In progress | Render base, package, renderer, Niagara export, materials, catalogue, and one real effect accepted in the engine: a brazier |
+| **2** — The quality | Open | A creature attack and a projectile spell, accepted in the engine |
+| **3** — The scale | Open | Recipe library, MCP server, cost measured in the game |
+
+**Active work:** the render base (`phase1a_render-base`, one decision open) and the Niagara adapter (`phase1c_niagara-build-adapter`). Next: the package (`phase1b_uzvc-package-core`). Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
+
+## Capabilities
+
+| Area | State | Evidence and limits |
+|------|-------|---------------------|
+| **Render base** | Working | `uzvfx selftest`: six blend modes checked by their pixels; a scene of 900 GPU particles, a mesh emitter, depth fade, bloom and tone mapping, byte-identical between processes, no message from the D3D12 debug layer. Measured on one machine only, with an RTX 4090. Ribbons, sorting and refraction do not exist yet |
+| **Niagara without the editor** | Tested in a spike | A system was created, saved, read back and rendered ([analysis](docs/analysis/uzvfx-foundation/03-niagara-5.9-headless.md)). Replacing an asset in use still has to be proven |
+| **Materials, textures and meshes in Unreal** | **Not tested** | The largest open risk; proven first in the material task |
+| **`.uzvc` package** | Designed | [Format](docs/analysis/uzvfx-foundation/05-file-format.md) |
+| **Catalogue** | Designed | The VFX tab of UzCatalog exists and is empty |
+
+## Repository Layout
+
+| Package | Description | Build |
+|---------|-------------|-------|
+| [`src/core/`](src/core/) | Strict JSON with one canonical form, XXH64 | C++23 |
+| [`src/gpu/`](src/gpu/) | Device, drawing layer, shader cache, read-back, PNG | C++23 |
+| [`src/selftest/`](src/selftest/) | The checks of `uzvfx selftest`; their shaders are in [`shaders/selftest/`](shaders/selftest/) | C++23 / HLSL |
+| [`tests/`](tests/) | Native tests, and tests of the program and the tooling | C++23 / Python |
+| [`thirdparty/`](thirdparty/) | Vendored render core and libraries | C++ |
+| [`tools/`](tools/) | Vendoring tool; the scripts that measured the reference | Python |
+| [`docs/`](docs/) | Foundation analysis, plan and effect playbook | Markdown |
+| [`spikes/`](spikes/) | Feasibility tests, kept as evidence; not product code | Zig / Python |
+| [`.rulebook/`](.rulebook/) | Tasks, project rules and learnings | Rulebook |
+
+Planned by the [architecture](docs/analysis/uzvfx-foundation/06-architecture.md), and added by the tasks that need them:
+
+```
+UzVFX/
+├── src/              also: effect format, render, registry, MCP
+├── shaders/layers/   One HLSL function per material layer
+├── targets/niagara/  Unreal 5.9 adapter and master materials
+├── library/          Recipes, curves, ramps, textures and meshes of our own
+└── schemas/          JSON Schema of manifest, recipe and effect
 ```
 
-- **Headless.** Everything runs from the command line, and later through MCP. No operation opens a window.
-- **Engine-neutral.** The file has no Niagara names. Godot, Unity and UzEngine can be added later as new exporters.
-- **One implementation per material layer.** The same HLSL function runs in our renderer and in Unreal, so the preview and the final look stay close.
-- **Shared base.** The render core comes from UzEngine, as in UzPainter: C++23, Zig 0.15.2 and DirectX 12.
-- **Judged by eye.** Automatic checks catch broken effects, not dull ones. An effect is finished when it is accepted in the engine.
+## Getting Started
 
-## The `.uzvc` file
+### Prerequisites
 
-A compressed ZIP with everything that makes up the effect. No outside library is needed to open, draw or export it.
+- Windows 10/11 x64
+- **[Zig 0.15.2](https://ziglang.org/download/0.15.2/release-notes.html) exactly**; it brings the C++ compiler
+- A GPU and driver with DX12 and Shader Model 6.6
+- For the quality gate: Python 3.13 with `ruff`, `mypy` and `pytest`
 
-```text
+### Build and check
+
+```powershell
+zig build                                             # zig-out\bin\uzvfx.exe and its DLLs
+.\zig-out\bin\uzvfx.exe selftest --out zig-out\selftest
+```
+
+The report is printed as JSON; the folder gets the six frames of the test scene and the log.
+
+| Command | Runs |
+|---------|------|
+| `zig build test` | Native tests |
+| `zig build gate` | Everything: warnings as errors, ruff, mypy, vendored files, native and Python tests |
+
+Build output, shader cache and test files stay inside `.zig-cache/` and `zig-out/`.
+
+## Command-Line Reference
+
+Exit codes: 0 passed, 1 invalid input, 2 a check failed. Every command prints a JSON report.
+
+| Command | Description |
+|---------|-------------|
+| `uzvfx selftest [--out <folder>] [--validate] [--no-cache]` | Device, shaders, blend modes, drawing and read-back. `--validate` turns the D3D12 debug layer on, and any message fails the test |
+
+Planned:
+
+| Command | Description |
+|---------|-------------|
+| `uzvfx new`, `render-recipe` | An effect from a template and parameters |
+| `uzvfx validate` | Errors with the path of the field |
+| `uzvfx pack`, `unpack`, `inspect` | The single file and its folder form |
+| `uzvfx generate` | Noise, masks, ramps and flow maps |
+| `uzvfx preview` | Poster, sheet and measurements by our renderer |
+| `uzvfx check --target niagara` | What the target supports, without opening the engine |
+| `uzvfx export --target niagara` | Assets in the Unreal project, and a report |
+| `uzvfx review --target niagara` | Sheet of the final look, rendered by Unreal |
+| `uzvfx publish` | Copy to the catalogue folder |
+
+## File Formats
+
+| File | Encoding | Content |
+|------|----------|---------|
+| `.uzvc` | ZIP, deflate | The whole effect: description, models, shaders, textures, preview |
+| `manifest.json` | JSON | Identity, category, tags, and every file with its hash, origin and licence |
+| `recipe.json` | JSON | Optional: the template and parameters that generated the effect |
+| `effect.json` | JSON | Phases, emitters, curves, material layers, quality tiers |
+
+```
 flame.uzvc
-├─ manifest.json   identity, category, list of files with hash, origin and licence
-├─ recipe.json     template and parameters (optional)
-├─ effect.json     phases, emitters, curves and materials
-├─ models/         GLB
-├─ shaders/        HLSL source of the material layers
-├─ textures/       PNG and EXR: masks, ramps, flipbooks
-└─ preview/        poster, sheet of frames and measurements
+├── manifest.json
+├── recipe.json
+├── effect.json
+├── models/       GLB
+├── shaders/      HLSL source of the material layers
+├── textures/     PNG and EXR: masks, ramps, flipbooks
+└── preview/      Poster, sheet of frames, measurements
 ```
 
-Details: [the file format](docs/analysis/uzvfx-foundation/05-file-format.md).
+An unpacked folder is equivalent to the file, so git shows readable changes. Details: [file format](docs/analysis/uzvfx-foundation/05-file-format.md).
 
-## What was tested
+## Effect Catalogue
 
-| Test | Result |
-|---|---|
-| Create, save and read back a Niagara system in Unreal 5.9 without opening the editor | passed |
-| Draw 900 particles off screen with UzEngine's render core | passed, 0.72 s for the whole run on an RTX 4090 |
-| Same pictures in repeated runs of our renderer | passed, byte for byte |
-| Export materials, textures and meshes to Unreal | **not tested yet**; the largest open risk |
+Published effects live in `Assets3D\VFX\<Category>\<Name>\` and appear in the VFX tab of UzCatalog, the viewer of [UzToolbox](https://github.com/uzmigames/uztoolbox).
 
-## Roadmap
+| Category | Content |
+|----------|---------|
+| **Biomes** | Level design: fire, fog, dust, water, portals |
+| **Spells** | Casts, projectiles, areas, beams, auras |
+| **Bosses** | Slams, warnings, storms |
+| **Attacks** | Slashes, impacts, trails |
 
-| Phase | Content |
-|---|---|
-| **1. The chain** | render base, `.uzvc` package, renderer, Niagara export, materials, catalogue, and a first real effect: a brazier |
-| **2. The quality** | a creature attack and a projectile spell |
-| **3. The scale** | library of recipes, MCP server, cost measured in the game |
+## Architecture
 
-The twelve tasks, each with its exit test, are in the [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
+```
+person / agent ──CLI, later MCP──→ uzvfx.exe
+                                     │  core     recipe → effect → validate → pack         no GPU
+                                     │  render   simulate → draw → sheet and measurements  off screen
+                                     │
+                                     ├──.uzvc, poster, sheet──→ Assets3D catalogue
+                                     │
+                                     └──build plan, assets────→ Unreal 5.9 adapter (Python)
+                                                                build → verify → replace → review
+```
+
+- **Inner loop** — our renderer, about a second: change, draw, look
+- **Outer loop** — Unreal, about a minute: export, check, final verdict
+
+The render core is UzEngine's, as vendored by UzPainter. UzEngine's own VFX system is not used. More: [architecture](docs/analysis/uzvfx-foundation/06-architecture.md),
+[render base](docs/analysis/uzvfx-foundation/12-render-base.md).
+
+## Conventions
+
+| Category | Convention |
+|----------|------------|
+| Units | Centimetres, seconds, degrees |
+| Axes | Left-handed, +Z up, +X forward |
+| Colour | Linear Rec. 709; masks and noises are linear, only colour textures are sRGB |
+| Texture channels | Named by content; the exporter reorders them for the engine |
+| Packages | Same input, same bytes |
+| Reading | Strict: unknown fields, missing files and wrong hashes are errors |
+| Assets | Origin and licence are required; nothing from another game may enter |
+
+## AI-Driven Development
+
+- **Agents are the first users** — typed operations, JSON reports and exit codes; no step needs a window
+- **Rulebook** — tasks, decisions and memory via the `rulebook` MCP server ([`.mcp.json`](.mcp.json)). Rules live in [`AGENTS.md`](AGENTS.md) and [`AGENTS.override.md`](AGENTS.override.md); tasks in `.rulebook/tasks/`
+- **Evidence** — every claim of the analysis points to a file, a measurement or a test; what was not tested is listed
+
+## Quality
+
+An effect passes five gates: the file, the engine, the movement, the look and the cost ([quality gates](docs/analysis/uzvfx-foundation/08-quality-gates.md)). The first three are automatic; the look is judged by the owner, on the Unreal picture.
+
+### CI
+
+| Workflow | Runner | Runs |
+|----------|--------|------|
+| `codespell.yml` | Ubuntu | Codespell on the tree |
+
+GitHub-hosted runners have no suitable GPU and no Unreal, so `zig build gate` and the export checks run on the owner's machine.
+
+## Thirdparty Dependencies
+
+Vendored in [`thirdparty/`](thirdparty/) from one commit of UzPainter, with a hash per file. `python tools/vendoring/vendor.py check` fails when a file differs from its record. Attribution: [`NOTICE`](NOTICE).
+
+| Package | Version | Licence |
+|---------|---------|---------|
+| UzEngine render core | commit `380c142e`, with UzPainter's 13 changes | Apache-2.0 |
+| DirectX 12 Agility SDK | 1.619.2 | Microsoft; headers MIT |
+| DirectX Shader Compiler | 1.9.2602 | NCSA, MIT, Microsoft |
+| DirectX-Headers | 1.619.1 | MIT |
+| DirectXMath | apr2025 | MIT |
+| D3D12 Memory Allocator | 3.1.0 | MIT |
+| spdlog | 1.17.0 | MIT |
+| stb_image_write | 1.16 | MIT |
+| Tracy | 0.13.1 | BSD-3-Clause |
+| SPIRV-Reflect | vulkan-sdk-1.4.309.0 | Apache-2.0 |
+| Vulkan-Headers | 1.4.342 | Apache-2.0 |
+| volk | vulkan-sdk-1.4.304.1 | MIT |
+| Vulkan Memory Allocator | 3.2.1 | MIT |
+
+The Vulkan packages are there because the core does not compile without them; UzVFX uses DX12 only.
 
 ## Documentation
 
-| Start here | |
-|---|---|
-| [Foundation analysis](docs/analysis/uzvfx-foundation/README.md) | summary and index of the 13 files |
-| [Effect playbook](docs/analysis/uzvfx-foundation/13-effect-playbook.md) | how each kind of effect is built, with Houdini and Unreal practice |
-| [Architecture](docs/analysis/uzvfx-foundation/06-architecture.md) | components, materials and the mapping to Niagara |
-| [Render base](docs/analysis/uzvfx-foundation/12-render-base.md) | what is taken from UzEngine and UzPainter, and what is not |
-| [Risks and decisions](docs/analysis/uzvfx-foundation/10-risks-and-decisions.md) | what is decided, open and untested |
+| Where | What |
+|-------|------|
+| [Foundation analysis](docs/analysis/uzvfx-foundation/README.md) | Summary, index and evidence |
+| [Effect playbook](docs/analysis/uzvfx-foundation/13-effect-playbook.md) | How each kind of effect is built; Houdini and Unreal practice |
+| [Architecture](docs/analysis/uzvfx-foundation/06-architecture.md) | Components, material strategy, mapping to Niagara |
+| [Execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md) | Tasks, order and exit tests |
+| [Risks and decisions](docs/analysis/uzvfx-foundation/10-risks-and-decisions.md) | What is decided, open and untested |
 
-## Repository
+## Contributing
 
-```text
-docs/analysis/   the analysis and its evidence
-spikes/          feasibility tests, not product code
-tools/research/  scripts that measured the reference
-.rulebook/       project rules and learnings
-```
-
-The spikes and the research scripts contain paths of the development machine (Unreal 5.9, UzPainter, Assets3D). They are kept as evidence and do not run elsewhere without changes.
-
-## Content rule
-
-Path of Exile 2 and Lost Ark are studied as references only. Nothing from them, or from any other game, enters this repository or a `.uzvc`: the measurements hold counts, shares and
-percentiles. Every asset records its origin and licence.
+Read the [foundation analysis](docs/analysis/uzvfx-foundation/README.md) and the rules in [`AGENTS.md`](AGENTS.md) first. Path of Exile 2 and Lost Ark are studied as references only: never commit a file,
+texture, mesh or picture from them. Commits follow Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`).
 
 ## License
 
-Not defined yet.
+[Apache License 2.0](LICENSE) — Copyright 2026 UzmiGames.

@@ -1,0 +1,30 @@
+{
+  "status": "blocked",
+  "createdAt": "2026-12-23T13:25:58.741Z",
+  "updatedAt": "2026-12-23T13:37:06.762Z",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "May two files of the vendored render core be changed in UzVFX: engine/math/mat4.cpp (Mat4::Perspective must not add 1 to clip w, the fix UzEngine already has) and engine/logging/log.cpp (LogFlushAll must flush the active loggers)?",
+      "status": "open",
+      "askedAt": "2026-12-23T13:37:06.762Z",
+      "context": "An attempt to make both edits was refused on 2026-12-23 without a reason. The copy is still identical to UzPainter's. UzPainter has the same two defects.",
+      "options": [
+        {
+          "label": "Change both here",
+          "description": "logged as UZV-MOD-001 and UZV-MOD-002, checked by the vendoring tool"
+        },
+        {
+          "label": "Fix them in UzPainter first",
+          "description": "the copy here stays unmodified and is imported again"
+        },
+        {
+          "label": "Change nothing",
+          "description": "our renderer computes its own projection, and a crash can lose the last log lines"
+        }
+      ],
+      "recommended": "Change both here",
+      "blocks": "1.3"
+    }
+  ]
+}
