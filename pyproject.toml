@@ -1,0 +1,30 @@
+[project]
+name = "uzvfx-tools"
+version = "0.0.0"
+description = "UzVFX repository tooling and tests"
+requires-python = ">=3.13"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+extend-exclude = ["thirdparty", "spikes"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Evidence of the analysis, kept as it ran.
+"tools/research/*" = ["E501"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["tools/vendoring", "tests"]
+explicit_package_bases = true
+cache_dir = ".zig-cache/mypy"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+# Files of the tests stay inside the project.
+addopts = "--import-mode=importlib --basetemp=zig-out/pytest"

@@ -1,3 +1,10 @@
+# Build output
+/.zig-cache/
+/zig-out/
+/spikes/**/.zig-cache/
+/spikes/**/zig-out/
+__pycache__/
+
 # Rulebook - ignore runtime data, keep specs, tasks and project memory
 /.rulebook/*
 !/.rulebook/specs/

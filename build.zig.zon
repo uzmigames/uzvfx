@@ -1,0 +1,7 @@
+.{
+    .name = .uzvfx,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.15.2",
+    .fingerprint = 0xce97f997c74a0b3b,
+    .paths = .{ "build.zig", "build.zig.zon", "src", "shaders", "thirdparty", "tests", "tools" },
+}
