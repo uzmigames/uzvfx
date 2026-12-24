@@ -64,7 +64,7 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **2** — The quality | Open | A creature attack and a projectile spell, accepted in the engine |
 | **3** — The scale | Open | Recipe library, MCP server, cost measured in the game |
 
-**Active work:** the first real effect, a brazier (`phase1f_pilot-abyssal-brazier`), and the VFX tab of the catalogue (`phase1d_catalog-vfx-entries`). Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
+**Active work:** samples of many kinds of effect, compared with Unreal (`phase1g_sample-library`), then the features that they lack ([map of Niagara](docs/analysis/niagara-coverage/README.md)). Waiting: the brazier in the game and the VFX tab of the catalogue. Plan: [execution plan](docs/analysis/uzvfx-foundation/11-execution-plan.md).
 
 ## Capabilities
 

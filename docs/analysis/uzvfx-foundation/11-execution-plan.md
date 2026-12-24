@@ -34,8 +34,9 @@ Three streams, so that work can go on side by side. The letter in a rulebook id 
 
 The optional task 13 is created only if its condition is met.
 
-**Stop rule:** phase 2 starts only when the owner has accepted the brazier in the engine. If it does not reach the reference, the work is in
-the library and the materials, not in more features.
+**Stop rule, changed by the owner on 2026-12-24.** Until then, phase 2 could start only when the owner had accepted the brazier in the engine. Now the features and the samples go on beside it:
+`phase1g` (samples), `phase2c` to `phase2h` (features), `phase3c` and `phase3d`. What each one adds, and in which order: [niagara-coverage](../niagara-coverage/01-what-we-add.md).
+The rule still holds for the two pilots, tasks 9 and 10. Task 13 became `phase2f_smoke-and-fire-flipbooks`.
 
 ---
 
