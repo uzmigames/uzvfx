@@ -48,7 +48,7 @@ SAMPLE = spell(
                 sprite("flash", sort="none"),
                 {"kind": "light", "color": PALE, "intensity": curve("flicker"), "radius": 900},
             ],
-            {"position": HAND, "size": chance(90, 150), "color": [1.4, 1.45, 1.6]},
+            {"position": HAND, "size": chance(90, 150), "color": [1.1, 1.14, 1.26]},
             [do("scale_opacity", curve("cling"))],
             importance="important",
         ),
@@ -86,7 +86,7 @@ SAMPLE = spell(
             },
         ),
     ],
-    curves={"flicker": {"interpolation": "linear", "keys": [[0, 10], [0.15, 75], [0.5, 30], [1, 0]]}},
+    curves={"flicker": {"interpolation": "linear", "keys": [[0, 4], [0.15, 30], [0.5, 12], [1, 0]]}},
     materials={"fork": bolt_material(CORE, HALO, curve("cling"), rate=0), "flash": glow(3, 60)},
     loop=True,
 )
