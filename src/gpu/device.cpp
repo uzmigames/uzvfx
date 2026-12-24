@@ -50,10 +50,25 @@ Device::~Device() {
     if (m_list) m_rhi->DestroyCommandList(m_list);
     if (m_fence) m_rhi->DestroyFence(m_fence);
     m_rhi->WaitIdle();
-    for (const uz::RHIPipelineHandle pipeline : m_pipelines) m_rhi->DestroyPipeline(pipeline);
-    for (const uz::RHIShaderHandle shader : m_shaders) m_rhi->DestroyShader(shader);
-    for (const Buffer& buffer : m_buffers) m_rhi->DestroyBuffer(buffer.handle);
-    for (const Texture& texture : m_textures) m_rhi->DestroyTexture(texture.handle);
+    Release(m_own);
+}
+
+void Device::Release(Resources& resources) {
+    if (m_lost) return;  // as above
+    for (const uz::RHIPipelineHandle pipeline : resources.pipelines) m_rhi->DestroyPipeline(pipeline);
+    for (const uz::RHIShaderHandle shader : resources.shaders) m_rhi->DestroyShader(shader);
+    for (const Buffer& buffer : resources.buffers) m_rhi->DestroyBuffer(buffer.handle);
+    for (const Texture& texture : resources.textures) m_rhi->DestroyTexture(texture.handle);
+    resources = {};
+}
+
+void Group::Fill(const std::function<void()>& make) {
+    struct Back {
+        Device& device;
+        Resources* before;
+        ~Back() { device.m_into = before; }
+    } back{m_device, std::exchange(m_device.m_into, &m_resources)};
+    make();
 }
 
 Buffer& Device::CreateBuffer(const char* name, uint64_t bytes, uint32_t stride, BufferUsage usage, uz::RHIMemoryType memory) {
@@ -67,7 +82,7 @@ Buffer& Device::CreateBuffer(const char* name, uint64_t bytes, uint32_t stride, 
     if (!handle.IsValid()) {
         throw GpuError("resource", std::string("buffer '") + name + "' of " + std::to_string(bytes) + " bytes not created");
     }
-    return m_buffers.emplace_back(Buffer{handle, bytes, State::Common});
+    return m_into->buffers.emplace_back(Buffer{handle, bytes, State::Common});
 }
 
 Buffer& Device::CreateBuffer(const char* name, std::span<const std::byte> data, uint32_t stride, BufferUsage usage) {
@@ -91,7 +106,7 @@ Texture& Device::CreateTexture(const char* name, uint32_t width, uint32_t height
     if (!handle.IsValid()) {
         throw GpuError("resource", std::string("texture '") + name + "' of " + std::to_string(width) + "x" + std::to_string(height) + " not created");
     }
-    return m_textures.emplace_back(Texture{handle, width, height, format, State::Common});
+    return m_into->textures.emplace_back(Texture{handle, width, height, format, State::Common});
 }
 
 Texture& Device::CreateTexture(const char* name, uint32_t width, uint32_t height, Format format, std::span<const std::vector<std::byte>> mips) {
@@ -106,7 +121,7 @@ Texture& Device::CreateTexture(const char* name, uint32_t width, uint32_t height
     desc.debugName = name;
     const uz::RHITextureHandle handle = m_rhi->CreateTexture(desc);
     if (!handle.IsValid()) throw GpuError("resource", std::string("texture '") + name + "' not created");
-    Texture& texture = m_textures.emplace_back(Texture{handle, width, height, format, State::Common});
+    Texture& texture = m_into->textures.emplace_back(Texture{handle, width, height, format, State::Common});
 
     std::vector<uint64_t> offsets;
     uint64_t total = 0;

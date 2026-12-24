@@ -42,7 +42,7 @@ SAMPLE = Sample(
         "duration": 6,
         "loop": True,
         "seed": 71,
-        "bounds": {"min": [-570, -710, -170], "max": [650, 620, 540]},
+        "bounds": {"min": [-700, -620, -320], "max": [600, 560, 500]},
         "curves": {
             "blink": smooth(*BLINK),
             "lamp": smooth(*([at, value * 0.07] for at, value in BLINK)),

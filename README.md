@@ -35,6 +35,7 @@ UzVFX is a C++23 effect compiler, renderer and exporter on a render core vendore
 What UzVFX is designed to be. [Capabilities](#capabilities) says what exists today.
 
 - **Headless** — every operation runs from the command line, and later through MCP; none opens a window
+- **Preview window** — a program of its own, `uzvfx-view`, to look at effects while they move, turn around them and try their parameters
 - **One file per effect** — a `.uzvc` holds the description, models, shaders, textures and preview, and needs no outside library
 - **Engine-neutral** — the file carries no Niagara names; each engine is an exporter with a table of what it supports
 - **One-second preview** — our own renderer draws an effect off screen, so a change can be judged at once
@@ -72,12 +73,13 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 |------|-------|---------------------|
 | **Render base** | Working | `uzvfx selftest`: six blend modes checked by their pixels; a scene of 900 GPU particles, a mesh emitter, depth fade, bloom and tone mapping, byte-identical between processes, no message from the D3D12 debug layer. Measured on one machine only, with an RTX 4090 |
 | **Effect renderer** | Working | `uzvfx preview`: sprites, meshes, ribbons, decals, lights, distortion and the eleven simulation modules; under a second for the brazier, byte-identical between runs ([what was built](docs/analysis/uzvfx-foundation/12-render-base.md)). No tiers or OpenEXR; collision only with the floor of the effect |
+| **Preview window** | Working | `uzvfx-view`: every effect of a folder with a small picture, in a set of stone by night or day; time line, single steps and slow motion, emitters one by one, parameters, overdraw and measurements. An effect is read again when its file changes. Windows only |
 | **Texture generator** | Working | `uzvfx generate`: tiling noise, masks, ramps and flow maps, from a JSON source |
 | **Niagara export** | Working | `uzvfx export`: builds the systems without a window, reads them back and compares every value; what was there stays if anything is wrong. The particles were compared with our simulator step by step ([numbers](docs/analysis/uzvfx-foundation/evidence/niagara-conformance.json)). `uzvfx check` lists what is approximated or missing |
 | **Materials, textures and meshes in Unreal** | Working | One master material for each different stack of layers, shared by all effects; instances with the numbers and textures. Compared with our renderer picture by picture ([sheet](docs/analysis/uzvfx-foundation/evidence/parity.png), [numbers](docs/analysis/uzvfx-foundation/evidence/parity.json)), the lit ones in the review scene ([picture](docs/analysis/uzvfx-foundation/evidence/lit.png)) |
 | **Review in Unreal** | Working | `uzvfx review --target niagara` plays the exported effect in a scene equal to ours, and compares coverage and light frame by frame. Of eight effects broken on purpose, seven are caught; half as many particles look like chance, and the export finds them ([numbers](docs/analysis/uzvfx-foundation/evidence/niagara-review.json)). No real level, and no cost |
 | **`.uzvc` package** | Working | `validate`, `pack`, `unpack` and `inspect`; same content, same bytes; hostile archives refused. Every rule has a test that breaks it ([format](docs/analysis/uzvfx-foundation/05-file-format.md)) |
-| **Material layers** | Started | Twelve HLSL functions, drawn by our renderer and by Unreal from the same files |
+| **Material layers** | Started | Thirteen HLSL functions, drawn by our renderer and by Unreal from the same files |
 | **Catalogue** | Started | `uzvfx publish` puts an effect with its pictures into a folder of the catalogue. UzCatalog does not read that folder yet, so its VFX tab is empty |
 
 ## Repository Layout
@@ -87,6 +89,7 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | [`src/core/`](src/core/) | Strict JSON with one canonical form, PNG, SHA-256, XXH64, files | C++23 |
 | [`src/package/`](src/package/) | Schemas, rules, ZIP, folder form | C++23 |
 | [`src/render/`](src/render/) | Simulation, materials, review scene, sheet and measurements; their shaders are in [`shaders/review/`](shaders/review/) | C++23 / HLSL |
+| [`src/view/`](src/view/) | The preview window: its set, camera, time line and panels; their shaders are in [`shaders/view/`](shaders/view/) | C++23 / HLSL |
 | [`src/generate/`](src/generate/) | Noise, masks, ramps and flow maps | C++23 |
 | [`src/niagara/`](src/niagara/) | From an effect to a plan for Niagara, the table of what Niagara supports, the call of the adapter | C++23 |
 | [`targets/niagara/`](targets/niagara/) | Unreal 5.9 adapter: catalogue of modules, build, read-back, safe replacement | Python |
@@ -168,6 +171,13 @@ Exit codes: 0 passed, 1 invalid input, 2 a check failed. Every command prints a 
 | `uzvfx check <folder or .uzvc> --target niagara [--plan <file>]` | What Niagara gets as it is, approximated or not at all, without opening Unreal |
 | `uzvfx export <folder or .uzvc> --target niagara --project <.uproject> [--folder /Game/VFX] [--engine <folder>]` | Systems in the Unreal project, read back and compared. The engine can also come from `UZVFX_UNREAL` |
 | `uzvfx selftest [--out <folder>] [--validate] [--no-cache]` | Device, shaders, blend modes, drawing and read-back. `--validate` turns the D3D12 debug layer on, and any message fails the test |
+
+The window is another program, so that `uzvfx` stays without one:
+
+| Command | Description |
+|---------|-------------|
+| `uzvfx-view [folder or .uzvc]` | Opens the window. Without a path it shows `library/` beside the folder of the program. A file or a folder can be dropped on it |
+| `uzvfx-view [folder or .uzvc] --screenshot <file.png> [--size 1600x900] [--time <seconds>] [--set night\|day\|review] [--camera near\|review\|game] [--panels] [--validate]` | The same picture without a window. `--panels` draws the panels too |
 
 Planned:
 
@@ -260,16 +270,17 @@ GitHub-hosted runners have no suitable GPU and no Unreal, so `zig build gate` an
 
 ## Thirdparty Dependencies
 
-Vendored in [`thirdparty/`](thirdparty/) from one commit of UzPainter, with a hash per file. `python tools/vendoring/vendor.py check` fails when a file differs from its record. Attribution: [`NOTICE`](NOTICE).
+Vendored in [`thirdparty/`](thirdparty/) from one commit of UzPainter, and Dear ImGui from its own release, with a hash per file. `python tools/vendoring/vendor.py check` fails when a file differs from its record. Attribution: [`NOTICE`](NOTICE).
 
 | Package | Version | Licence |
 |---------|---------|---------|
-| UzEngine render core | commit `380c142e`, with UzPainter's 13 changes and [2 of our own](thirdparty/MODIFICATIONS.md) | Apache-2.0 |
+| UzEngine render core | commit `380c142e`, with UzPainter's 13 changes and [3 of our own](thirdparty/MODIFICATIONS.md) | Apache-2.0 |
 | DirectX 12 Agility SDK | 1.619.2 | Microsoft; headers MIT |
 | DirectX Shader Compiler | 1.9.2602 | NCSA, MIT, Microsoft |
 | DirectX-Headers | 1.619.1 | MIT |
 | DirectXMath | apr2025 | MIT |
 | D3D12 Memory Allocator | 3.1.0 | MIT |
+| Dear ImGui | 1.93.1 | MIT |
 | spdlog | 1.17.0 | MIT |
 | Tracy | 0.13.1 | BSD-3-Clause |
 | SPIRV-Reflect | vulkan-sdk-1.4.309.0 | Apache-2.0 |

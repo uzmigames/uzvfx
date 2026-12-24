@@ -4,7 +4,9 @@ The scene is that of shaders/review/scene.hlsl: a floor half dark and half light
 1.8 m, one sun without shadow, and a sky with two halves. It exists only while this runs; nothing is saved.
 
 A frame is a number of steps of 1/60 s since the effect began. For each one the light goes to frame_<n>.bin, three
-floats a pixel before any exposure, and what a player sees, with Unreal's bloom and tone mapping, to frame_<n>.png.
+floats a pixel before any exposure, and what a player sees, with Unreal's bloom and tone mapping, to frame_<n>.png. Both
+have four pixels for each one of the picture that the job asks for, because nothing else smooths the edges, and because
+our own renderer has as many: something smaller than a pixel would be seen less often in one of them.
 """
 
 from __future__ import annotations
@@ -154,12 +156,12 @@ class Eye:
         turn = unreal.Rotator(roll=0, pitch=camera["pitch"], yaw=camera["yaw"])
         self.capture = spawn(unreal.SceneCapture2D, camera["eye"], turn).capture_component2d
         formats = unreal.TextureRenderTargetFormat
-        self.light = DRAW.create_render_target2d(world(), *pixels, formats.RTF_RGBA32F)
+        size = [2 * side for side in pixels]
+        self.light = DRAW.create_render_target2d(world(), *size, formats.RTF_RGBA32F)
         # The editor cuts a target to 2048 pixels whenever one of its properties is set, so the size comes last.
         self.screen = DRAW.create_render_target2d(world(), 1, 1, formats.RTF_RGBA8)
         self.screen.set_editor_property("target_gamma", GAMMA)
-        # Four pixels for each one of the picture, because nothing else smooths its edges.
-        DRAW.resize_render_target2d(self.screen, *(2 * side for side in pixels))
+        DRAW.resize_render_target2d(self.screen, *size)
         exposure = unreal.PostProcessSettings()
         tint = unreal.LinearColor(BRIGHTER, BRIGHTER, BRIGHTER, 1)
         exposure.set_editor_properties({"override_scene_color_tint": True, "scene_color_tint": tint})

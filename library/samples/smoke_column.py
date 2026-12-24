@@ -10,7 +10,7 @@ SAMPLE = Sample(
         "duration": 6,
         "loop": True,
         "seed": 61,
-        "bounds": {"min": [-330, -520, -190], "max": [600, 550, 1540]},
+        "bounds": {"min": [-390, -520, -50], "max": [600, 590, 1440]},
         "curves": {
             "open": smooth([0, 0.4], [0.4, 1], [1, 2.1]),
             "show": smooth([0, 0], [0.08, 0.95], [0.5, 0.7], [1, 0]),

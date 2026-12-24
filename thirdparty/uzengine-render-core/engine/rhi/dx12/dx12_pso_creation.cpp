@@ -1,3 +1,4 @@
+// Modified by UzmiGames for UzVFX — see thirdparty/MODIFICATIONS.md UZV-MOD-003. Original: UzEngine runtime/engine/rhi/dx12/dx12_pso_creation.cpp at 380c142e481d56fe16b045f63315b42359e86a7d. Licensed under the Apache License, Version 2.0.
 /// UzEngine — DX12 Pipeline State Object Creation
 ///
 /// Sampler creation, root signature construction, and graphics PSO creation.
@@ -807,6 +808,7 @@ bool CreateDX12GraphicsPipeline(ID3D12Device* device,
     }
 
     outPipeline.pso = pso;
+    outPipeline.isCompute = false;  // UZV-MOD-003: the slot may have held a compute pipeline, and the pool keeps what was in it.
     outPipeline.desc = desc;
 
     UZ_LOG(RHI, Info, "Graphics pipeline created (name='{}')",

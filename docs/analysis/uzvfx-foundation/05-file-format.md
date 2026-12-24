@@ -105,7 +105,13 @@ everywhere else. This keeps the format small while covering "value over life", p
 **Eleven simulation modules** in version 1: `acceleration`, `drag`, `curl_noise`, `vortex`, `attract`, `limit_speed`, `spin`, `scale_size`, `scale_color`, `scale_opacity` and `collide`, which is the floor of the effect. **Five renderers:** `sprite`,
 `mesh`, `ribbon`, `decal` and `light`. Both lists are closed and grow with the pilots.
 
+**Nine shapes** in which particles are born: `point`, `disc`, `sphere`, `box`, `line`, `cylinder`, `cone`, `torus` and `grid`. A round one may be only an `arc` of so many degrees around forward, as for a slash or a
+breath. Only `grid` has no chance: one particle after another takes the next place.
+
 **Three ways to count.** `spawn` accepts a fixed number, a random range or a rate per second. PoE2 uses the three (F-001), so none of them is an extra.
+
+**Born of others.** `{"from": "rocks", "at": "path", "rate": 20}` lets each particle of the emitter `rocks` leave particles behind on its `path`; `hit` and `death` give a `count` of them where it first touches
+the floor of its `collide`, and where it ends. `inherit_velocity` and `inherit_color` say what they take from it. Both emitters have the same phase and the same space, and one that comes from another cannot give birth itself.
 
 **What the words mean**, exactly, is in the descriptions of [`schemas/effect.schema.json`](../../../schemas/effect.schema.json): which way a rotation turns, where the top of a decal points, what `drag` and
 `curl_noise` measure. Our renderer follows them, and `tests/test_preview_parts.py` checks the directions in the picture; an exporter has to give the same.

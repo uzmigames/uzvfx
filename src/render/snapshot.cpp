@@ -112,6 +112,20 @@ Box Extent(const Effect& effect, const Simulation& simulation, const std::vector
     return box;
 }
 
+void AddBalls(const Effect& effect, const Simulation& simulation, const std::vector<float>& reach, std::vector<Ball>& balls) {
+    for (size_t i = 0; i < effect.emitters.size(); ++i) {
+        for (const Renderer& renderer : effect.emitters[i].renderers) {
+            if (renderer.kind == Renderer::Kind::Light) continue;
+            for (const Particle& particle : simulation.Emitters()[i].particles) {
+                const float size = renderer.kind == Renderer::Kind::Ribbon ? Width(particle) / 2
+                                 : renderer.kind == Renderer::Kind::Mesh   ? Scale(particle) * reach[renderer.mesh]
+                                                                           : std::max(Width(particle), Height(particle)) / 2;
+                balls.push_back({particle.position, size, size * size * std::clamp(particle.opacity * particle.opacityFactor, 0.0f, 1.0f)});
+            }
+        }
+    }
+}
+
 uint32_t InputsPerParticle(const Material& material) {
     uint32_t count = 0;
     for (const Layer& layer : material.layers) {

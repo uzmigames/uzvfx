@@ -90,6 +90,71 @@ def moving() -> list[dict[str, Any]]:
             simulate=[{"module": "acceleration", "value": [0, 0, -980]}, {"module": "collide", "friction": 0.3}],
         ),
         emitter(
+            "late",
+            "late",
+            spawn={"rate": {"curve": "rates"}},
+            life=0.5,
+            init={"position": {"curve": "sweep"}},
+        ),
+        emitter("early", "main", spawn={"rate": 30}, life=0.3),
+        emitter("tardy", "main", spawn={"count": 1, "delay": 0.1}, life=0.5),
+    ]
+
+
+def families() -> list[dict[str, Any]]:
+    """What comes from the particles of another emitter: at a hit, at the end and along the way."""
+    aside = {"kind": "cone", "direction": [1, 0, 1], "angle": 50, "speed": {"random": [40, 120]}}
+    return [
+        emitter(
+            "hail",
+            "main",
+            spawn={"count": {"random": [4, 7]}, "delay": 0.05},
+            life={"random": [0.5, 0.8]},
+            init={
+                "shape": {"kind": "sphere", "radius": 30},
+                "position": [0, 0, 70],
+                "velocity": [aside],
+                "scale": {"random": [1, 2]},
+                "color": {"random": [[0, 0, 0], [1, 2, 3]]},
+            },
+            simulate=[
+                {"module": "acceleration", "value": [0, 0, -980]},
+                {"module": "drag", "value": {"random": [0, 1]}},
+                {"module": "limit_speed", "value": {"curve": "limits"}},
+                {"module": "collide", "bounce": 0.5, "friction": 0.2, "radius": 3},
+                {"module": "scale_size", "value": {"curve": "grow"}},
+            ],
+        ),
+        emitter(
+            "splash",
+            "main",
+            spawn={"from": "hail", "at": "hit", "count": 3, "inherit_velocity": 0.4},
+            life={"random": [0.2, 0.4]},
+            init={"position": [0, 0, 3], "velocity": [aside], "size": {"random": [4, 9]}},
+            simulate=[
+                {"module": "acceleration", "value": [0, 0, -400]},
+                {"module": "limit_speed", "value": 90},
+                {"module": "scale_size", "value": {"curve": "grow"}},
+            ],
+        ),
+        emitter(
+            "wreck",
+            "main",
+            {"kind": "mesh", "mesh": "coal_bed", "material": "rock"},
+            spawn={"from": "hail", "at": "death", "count": 2, "inherit_velocity": 0.5, "inherit_color": True},
+            life=0.3,
+            init={"shape": {"kind": "sphere", "radius": 5}, "velocity": [{"kind": "outward", "speed": 60}], "scale": 2},
+            simulate=[{"module": "scale_size", "value": {"curve": "grow"}}],
+        ),
+        emitter(
+            "wake",
+            "main",
+            spawn={"from": "hail", "at": "path", "rate": 23, "inherit_velocity": 0.1},
+            life={"curve": "grow"},
+            init={"color": [1, 0.5, 0.2]},
+            simulate=[{"module": "drag", "value": 3}, {"module": "acceleration", "value": [0, 0, 60]}],
+        ),
+        emitter(
             "splat",
             "main",
             init={"position": [0, 0, 50]},
@@ -102,15 +167,8 @@ def moving() -> list[dict[str, Any]]:
             life=0.3,
             init={"position": {"curve": "sweep"}, "velocity": [upward(100)]},
         ),
-        emitter(
-            "late",
-            "late",
-            spawn={"rate": {"curve": "rates"}},
-            life=0.5,
-            init={"position": {"curve": "sweep"}},
-        ),
-        emitter("early", "main", spawn={"rate": 30}, life=0.3),
-        emitter("tardy", "main", spawn={"count": 1, "delay": 0.1}, life=0.5),
+        emitter("puddle", "main", spawn={"from": "splat", "at": "death", "count": 1}, life=0.5),
+        emitter("mist", "main", spawn={"from": "stream", "at": "death", "count": 3}, init={"velocity": [aside]}),
     ]
 
 
@@ -184,7 +242,7 @@ def chances() -> list[dict[str, Any]]:
             "chances",
             **many,
             init={
-                "shape": {"kind": "sphere", "radius": 50, "inner_radius": 20},
+                "shape": {"kind": "sphere", "radius": 50, "inner_radius": 20, "arc": 250},
                 "velocity": [outward],
                 "size": {"random": [10, 30]},
             },
@@ -206,6 +264,14 @@ def chances() -> list[dict[str, Any]]:
             },
         ),
         emitter("point_many", "chances", **many, init={"velocity": [outward]}),
+        *(emitter(f"{shape['kind']}_many", "chances", **many, init={"shape": shape}) for shape in SHAPES),
+        emitter(
+            "lattice",
+            "chances",
+            spawn={"count": 60},
+            life=0.8,
+            init={"shape": {"kind": "grid", "count": [3, 5, 3], "size": [90, 100, 60]}, "velocity": [outward]},
+        ),
         emitter(
             "few",
             "chances",
@@ -224,16 +290,24 @@ def chances() -> list[dict[str, Any]]:
     ]
 
 
+SHAPES: list[dict[str, Any]] = [
+    {"kind": "cylinder", "radius": 60, "inner_radius": 45, "height": 80, "arc": 200},
+    {"kind": "cone", "angle": 40, "height": 90, "arc": 90},
+    {"kind": "torus", "radius": 60, "tube_radius": 15, "arc": 300},
+]
+
+
 def swirls() -> list[dict[str, Any]]:
-    """The noise: particles at rest on a line much longer than its swirls, and others that move with it. Those stay in
-    their swirl and are pushed the same way all the time; if the noise went another way, they would hardly be moved."""
+    """The noise, on a line much longer than its swirls. In the space of the effect: in that of the world its place
+    would count, and our simulator has it in the middle."""
     line = {"shape": {"kind": "line", "from": [-900, -600, -300], "to": [900, 600, 300]}}
     noise = {"module": "curl_noise", "strength": 100, "scale": 0.02}
     return [
-        emitter("noise_many", "swirls", spawn={"count": MANY * 2}, init=line, simulate=[noise]),
+        emitter("noise_many", "swirls", space="local", spawn={"count": MANY * 2}, init=line, simulate=[noise]),
         emitter(
             "drift_many",
             "swirls",
+            space="local",
             spawn={"count": MANY * 2},
             init={**line, "velocity": [upward(DRIFT)]},
             simulate=[{**noise, "scroll": [0, 0, DRIFT]}],
@@ -255,6 +329,7 @@ def effect() -> dict[str, Any]:
             "steps": {"interpolation": "step", "keys": [[0, 1], [0.3, 0.25], [1, 0.75]]},
             "colors": {"interpolation": "linear", "keys": [[0, 1, 0, 0.5], [0.5, 0, 1, 1], [1, 1, 1, 0]]},
             "rates": {"interpolation": "linear", "keys": [[0, 10], [1, 50]]},
+            "limits": {"interpolation": "linear", "keys": [[0, 400], [1, 150]]},
         },
         "phases": [
             {"id": "main", "kind": "cast", "start": 0, "duration": 1},
@@ -266,6 +341,12 @@ def effect() -> dict[str, Any]:
         ],
         "emitters": moving() + looks() + chances() + swirls(),
     }
+
+
+def born() -> dict[str, Any]:
+    """On its own, because the time that Unreal takes to build a system grows with the square of its emitters."""
+    whole = effect()
+    return {**whole, "phases": whole["phases"][:1], "emitters": families()}
 
 
 def loop() -> dict[str, Any]:
@@ -283,11 +364,28 @@ def loop() -> dict[str, Any]:
             emitter("brink", "main", spawn={"count": 1, "delay": 0.49}, life=0.2),
             emitter("herd", "main", spawn={"count": {"random": [2, 9]}, "delay": 0.1}, life={"random": [0.2, 0.3]}),
             emitter("spray", "main", spawn={"rate": {"random": [20, 60]}}, life={"random": [0.2, 0.4]}),
+            emitter(
+                "gale",
+                "main",
+                space="local",
+                spawn={"rate": 41.3},
+                life=0.3,
+                simulate=[{"module": "curl_noise", "strength": 900, "scale": 0.02, "scroll": [0, 300, 0]}],
+            ),
+            emitter("foam", "main", spawn={"from": "flow", "at": "death", "count": 2}, life=0.25),
+            emitter(
+                "comet",
+                "main",
+                spawn={"rate": 17, "delay": 0.1, "duration": 0.3},
+                life={"random": [0.2, 0.4]},
+                init={"position": {"curve": "sweep"}, "velocity": [upward(200)]},
+            ),
+            emitter("tail", "main", spawn={"from": "comet", "at": "path", "rate": 31}, life=0.2),
         ],
     }
 
 
-EFFECTS = {"conformance": effect, "conformance-loop": loop}
+EFFECTS = {"conformance": effect, "conformance-born": born, "conformance-loop": loop}
 
 
 def write(folder: Path, name: str = "conformance") -> Path:

@@ -146,6 +146,7 @@ struct Schema::Visit {
     const Schema& schema;
     std::vector<Broken> broken;
     std::vector<Reference> references;
+    bool named = false;  ///< A field has the one value that it must have here, such as a `kind`.
 
     void Report(const std::string& path, std::string message, Rule rule = Rule::Other) {
         broken.push_back({{path, std::move(message)}, rule});
@@ -157,8 +158,9 @@ struct Schema::Visit {
             Report(path, std::string("must be ") + TypeWish(Text(*type)) + ", not " + TypeName(value), Rule::Type);
             return;
         }
-        if (const Value* wanted = Find(rules, "const"); wanted && value != *wanted) {
-            Report(path, "must be " + json::WriteCanonical(*wanted), Rule::Const);
+        if (const Value* wanted = Find(rules, "const")) {
+            if (value == *wanted) named = true;
+            else Report(path, "must be " + json::WriteCanonical(*wanted), Rule::Const);
         }
         if (const Value* options = Find(rules, "enum")) {
             const auto& list = std::get<Array>(options->data);
@@ -275,7 +277,7 @@ struct Schema::Visit {
         std::vector<std::string> titles;
         size_t fitting = 0, fits = 0;
         for (const Value& branch : branches) {
-            Visit& visit = tried.emplace_back(Visit{schema, {}, {}});
+            Visit& visit = tried.emplace_back(Visit{schema, {}, {}, false});
             visit.Check(std::get<Object>(branch.data), value, path);
             titles.push_back(schema.Title(std::get<Object>(branch.data)));
             if (visit.broken.empty()) {
@@ -293,7 +295,7 @@ struct Schema::Visit {
         }
         // Speak about the branch that was meant, when only one comes closest.
         std::vector<int> distances;
-        for (const Visit& visit : tried) distances.push_back(Distance(visit.broken, path));
+        for (const Visit& visit : tried) distances.push_back(visit.named ? -1 : Distance(visit.broken, path));
         const auto closest = std::min_element(distances.begin(), distances.end());
         if (*closest < 3 && std::count(distances.begin(), distances.end(), *closest) == 1) {
             const std::vector<Broken>& meant = tried[static_cast<size_t>(closest - distances.begin())].broken;
@@ -305,7 +307,7 @@ struct Schema::Visit {
 };
 
 Schema::Result Schema::Check(const Value& value) const {
-    Visit visit{*this, {}, {}};
+    Visit visit{*this, {}, {}, false};
     visit.Check(std::get<Object>(m_root.data), value, "");
     Result result;
     for (Visit::Broken& b : visit.broken) result.problems.push_back(std::move(b.problem));

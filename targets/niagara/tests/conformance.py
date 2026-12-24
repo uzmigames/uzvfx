@@ -3,10 +3,10 @@
     python -B -m targets.niagara.tests.conformance PROJECT.uproject [--only EFFECT] [--no-export] [--evidence FILE.json]
 
 Not part of the gate: it needs Unreal with a GPU, and some minutes. The effects are tests/fixtures/conformance.py. Each
-particle is compared by its numbers, also where chance made them; only the noise by what it does on average. The system
-stands away from the origin and turned by a quarter, so that a mistake between the space of the effect and that of the
-world shows. All is played twice: with our steps of 1/60 s, and with steps of uneven length, as a game has them. There
-only the births are compared, because movement depends on the step.
+particle is compared by its numbers, also where chance or noise made them. The system stands away from the origin and
+turned by a quarter, so that a mistake between the space of the effect and that of the world shows. All is played twice:
+with our steps of 1/60 s, and with steps of uneven length, as a game has them. There only the births are compared,
+because movement depends on the step.
 """
 
 from __future__ import annotations
@@ -30,11 +30,16 @@ from export import export  # noqa: E402
 from tests.fixtures import conformance as fixture  # noqa: E402
 
 WORK = ROOT / "zig-out" / "conformance"
-FRAMES = {"conformance": [1, 2, 7, 20, 33, 50, 60, 62], "conformance-loop": [1, 2, 15, 29, 30, 31, 32, 45, 60, 61, 91]}
+ONCE = [1, 2, 7, 20, 33, 50, 60, 62]
+FRAMES = {
+    "conformance": ONCE,
+    "conformance-born": ONCE,
+    "conformance-loop": [1, 2, 15, 29, 30, 31, 32, 45, 60, 61, 91],
+}
 # The uneven steps jump over the end of the effect and over the seam of the loop.
 EVEN, UNEVEN = [1], [1, 2, 2, 3, 1, 1, 4]
 # The most that Niagara may differ, in the measure of `compare`.
-ONE, NOISE, WINDOW = 0.01, {"speed": 0.15, "reach": 0.3}, 1
+ONE, WINDOW = 0.01, 1
 ALL = [(effect, e) for effect in (make() for make in fixture.EFFECTS.values()) for e in effect["emitters"]]
 EMITTERS = {e["id"]: e for _, e in ALL}
 # With uneven steps Niagara spreads what is born in the first and the last step of a window over that whole step, and a
@@ -42,10 +47,10 @@ EMITTERS = {e["id"]: e for _, e in ALL}
 WINDOWS = {e["id"] for effect, e in ALL if "rate" in e["spawn"] and ("duration" in e["spawn"] or not effect["loop"])}
 RATE_OF_CURVE = "late"
 # The movement of the first decides when it dies. The second has another rate in each turn of the loop, and a step over
-# the seam has only one of them in Niagara.
-ONLY_EVEN = (RATE_OF_CURVE, "splat", "spray")
-# Niagara has another noise, so only what it does to many particles can be the same.
-NOISY = ("noise_many", "drift_many")
+# the seam has only one of them in Niagara. What comes from another emitter comes where that one is then.
+ONLY_EVEN = (RATE_OF_CURVE, "splat", "spray", *(name for name, e in EMITTERS.items() if "from" in e["spawn"]))
+# In Niagara such a particle is there before, unseen.
+BORN = {name: {"UZV.Born": "float"} for name, e in EMITTERS.items() if "from" in e["spawn"]}
 AGES = {"UniqueID": "int", "Age": "float", "Lifetime": "float"}
 # A particle may be there or not when it is born or dies in this very moment.
 MOMENT = 0.1 / 60
@@ -70,6 +75,9 @@ LOOKS = {
     "ball_many": {"SpriteSize": "vector2"},
     "few": {"Color": "color", "Scale": "vector", "MeshOrientation": "quaternion"},
     "line_many": {"Color": "color"},
+    "splash": {"SpriteSize": "vector2"},
+    "wreck": {"Color": "color", "Scale": "vector"},
+    "wake": {"Color": "color"},
 }
 
 
@@ -168,36 +176,10 @@ def apart(name: str, attribute: str, ours: Any, theirs: Any) -> float:
     return max(abs(x - y) for x, y in zip(a, b, strict=True)) / size
 
 
-def noise(positions: list[Numbers], velocities: list[Numbers]) -> tuple[float, float]:
-    """Mean speed, and the distance at which two particles are pushed only half alike."""
-    speed = sum(math.hypot(*v) for v in velocities) / len(velocities)
-    row = sorted(zip(positions, velocities, strict=True))
-    bins: dict[int, list[float]] = {}
-    for i, (p, v) in enumerate(row):
-        for q, w in row[i + 1 : i + 80]:
-            bins.setdefault(int(math.dist(p, q) / 2), []).append(sum(a * b for a, b in zip(v, w, strict=True)))
-    power = sum(sum(c * c for c in v) for v in velocities) / len(velocities)
-    alike = [(lag * 2 + 1.0, sum(products) / len(products) / power) for lag, products in sorted(bins.items())]
-    for (d0, a0), (d1, a1) in pairwise(alike):
-        if a1 < 0.5:
-            return speed, d0 + (d1 - d0) * (a0 - 0.5) / (a0 - a1)
-    return speed, math.inf
-
-
 def compare(name: str, ours: list[Json], theirs: dict[str, list[Any]]) -> dict[str, float]:
     """For each attribute how far Niagara is from us, particle by particle in the order of their birth."""
     wanted = {p["number"]: expected(name, p) for p in ours}
     there = {number: i for i, number in enumerate(theirs["UniqueID"])}
-    if name in NOISY:
-        drift = fixture.DRIFT if name == "drift_many" else 0
-        both = [
-            noise(positions, [[x, y, z - drift] for x, y, z in velocities])
-            for positions, velocities in (
-                ([p["Position"] for p in wanted.values()], [p["Velocity"] for p in wanted.values()]),
-                (theirs["Position"], theirs["Velocity"]),
-            )
-        ]
-        return {"speed": abs(both[1][0] / both[0][0] - 1), "reach": abs(both[1][1] / both[0][1] - 1)}
     both_have = wanted.keys() & there.keys()
     alone = [(p["Age"], p["Lifetime"]) for number, p in wanted.items() if number not in both_have]
     alone += [(theirs["Age"][i], theirs["Lifetime"][i]) for number, i in there.items() if number not in both_have]
@@ -207,6 +189,14 @@ def compare(name: str, ours: list[Json], theirs: dict[str, list[Any]]) -> dict[s
             found = (apart(name, attribute, wanted[n][attribute], values[there[n]]) for n in both_have)
             out[attribute] = max(found, default=0.0)
     return out
+
+
+def born(theirs: dict[str, list[Any]]) -> dict[str, list[Any]]:
+    """Without the particles that have not come from their emitter yet."""
+    if "UZV.Born" not in theirs:
+        return theirs
+    here = [i for i, value in enumerate(theirs["UZV.Born"]) if value > 0.5]
+    return {name: [values[i] for i in here] for name, values in theirs.items() if name != "UZV.Born"}
 
 
 def prepare(name: str) -> tuple[Json, dict[str, list[list[Json]]]]:
@@ -249,7 +239,9 @@ def main() -> int:
         if not chosen.no_export:
             export(plan, chosen.project, WORK / name, "/Game/VFX")
         for system in plan["systems"]:
-            reads = {e["name"]: {**always, **LOOKS.get(e["name"], {})} for e in system["emitters"]}
+            reads = {
+                e["name"]: {**always, **LOOKS.get(e["name"], {}), **BORN.get(e["name"], {})} for e in system["emitters"]
+            }
             path = f"/Game/VFX/{plan['folder']}/{system['name']}"
             systems.append({"path": path, "steps": EVEN, "frames": FRAMES[name], "emitters": reads})
             ages = {e: AGES for e in reads if not e.endswith("_many") and e not in ONLY_EVEN}
@@ -266,20 +258,19 @@ def main() -> int:
 
 
 ABOUT = """Niagara beside our simulator: by emitter of tests/fixtures/conformance.py the worst of all frames. \
-Numbers are shares of the size of the value, and seconds for Age. Of the two in the noise \
-it is how far the mean speed and the size of the swirls are apart, as a share. "uneven" is with steps \
+Numbers are shares of the size of the value, and seconds for Age. "uneven" is with steps \
 of 1/60 to 4/60 s, "relay" the particles too many or missing where there must always be one."""
 
 
 def verdict(worst: dict[str, dict[str, float]], names: KeysView[str], evidence: Path | None) -> int:
     failed = 0
     for name, record in sorted(worst.items()):
-        limits = dict.fromkeys(record, ONE) | NOISE | {"uneven window": WINDOW}
+        limits = dict.fromkeys(record, ONE) | {"uneven window": WINDOW}
         beyond = [attribute for attribute, value in record.items() if value > limits[attribute]]
         failed += bool(beyond)
         print("FAILED" if beyond else "ok    ", f"{name:11}", "  ".join(f"{a} {v:g}" for a, v in record.items()))
     if evidence:
-        limits = {"one": ONE, **NOISE, "uneven window": WINDOW}
+        limits = {"one": ONE, "uneven window": WINDOW}
         content = {"about": ABOUT, "engine": "Unreal 5.9", "limits": limits, "worst": worst}
         evidence.write_text(json.dumps(content, indent=1) + "\n", "utf8", newline="\n")
     return 2 if failed or worst.keys() != names else 0
@@ -291,7 +282,7 @@ def judge(systems: list[Json], ours: dict[str, list[list[Json]]]) -> dict[str, d
     for played in systems:
         for frame, emitters in played["frames"].items():
             for name, theirs in emitters.items():
-                found = compare(name, ours[name][int(frame) - 1], theirs)
+                found = compare(name, ours[name][int(frame) - 1], born(theirs))
                 if name == RELAY:
                     found["relay"] = abs(len(theirs["Age"]) - 1)
                 if played["steps"] != EVEN:

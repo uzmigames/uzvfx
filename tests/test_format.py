@@ -163,6 +163,12 @@ SCHEMA: dict[str, Case] = {
     "count of zero": Case(
         lambda d: put(d.emitter("coals"), "spawn", {"count": 0}), E, "/emitters/0/spawn/count", "at least 1"
     ),
+    "born along a way without a rate": Case(
+        lambda d: put(d.emitter("smoke"), "spawn", {"from": "embers", "at": "path", "count": 2}),
+        E,
+        "/emitters/1/spawn",
+        "'rate'",
+    ),
     "unknown module": Case(
         lambda d: put(d.emitter("smoke")["simulate"][1], "module", "gravity"),
         E,
@@ -435,6 +441,30 @@ MEANING: dict[str, Case] = {
     "spawn after its phase": Case(
         lambda d: put(d.emitter("smoke")["spawn"], "delay", 4), E, "/emitters/1/spawn/delay", "not inside the phase"
     ),
+    "born of nobody": Case(
+        lambda d: put(d.emitter("smoke"), "spawn", {"from": "rocks", "at": "death", "count": 2}),
+        E,
+        "/emitters/1/spawn/from",
+        "no emitter is called 'rocks'",
+    ),
+    "born of itself": Case(
+        lambda d: put(d.emitter("smoke"), "spawn", {"from": "smoke", "at": "death", "count": 2}),
+        E,
+        "/emitters/1/spawn/from",
+        "comes from another emitter itself",
+    ),
+    "born at a hit that never comes": Case(
+        lambda d: put(d.emitter("smoke"), "spawn", {"from": "embers", "at": "hit", "count": 2}),
+        E,
+        "/emitters/1/spawn/from",
+        "it has no module 'collide'",
+    ),
+    "born in another space": Case(
+        lambda d: put(d.emitter("smoke"), "spawn", {"from": "coals", "at": "path", "rate": 2}),
+        E,
+        "/emitters/1/spawn/from",
+        "has another space",
+    ),
     "spawn longer than its phase": Case(
         lambda d: put(d.emitter("smoke")["spawn"], "duration", 4.5),
         E,
@@ -445,6 +475,12 @@ MEANING: dict[str, Case] = {
         lambda d: put(d.emitter("embers")["init"]["shape"], "inner_radius", 21),
         E,
         "/emitters/4/init/shape/inner_radius",
+        "larger than the radius",
+    ),
+    "tube larger than its ring": Case(
+        lambda d: put(d.emitter("embers")["init"], "shape", {"kind": "torus", "radius": 10, "tube_radius": 11}),
+        E,
+        "/emitters/4/init/shape/tube_radius",
         "larger than the radius",
     ),
     "direction of zero": Case(

@@ -1,7 +1,7 @@
 // Native tests: what the command line cannot reach. `zig build test` runs them beside the program,
 // where the runtime DLLs are; files go to the folder given as the only argument. With `simulate` it writes instead what
 // the simulator makes of an effect, and with `picture` what the renderer does, for the tests that compare an engine with
-// them.
+// them. `show` writes what the window shows.
 
 #include "core/files.h"
 #include "core/json.h"
@@ -17,13 +17,18 @@
 #include "package/schema.h"
 #include "package/validate.h"
 #include "render/assets.h"
+#include "render/course.h"
 #include "render/preview.h"
 #include "render/renderer.h"
 #include "render/snapshot.h"
+#include "view/app.h"
+#include "view/orbit.h"
+#include "view/player.h"
 
 #include "log.h"
 #include "mat4.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -31,6 +36,7 @@
 #include <fstream>
 #include <set>
 #include <string>
+#include <thread>
 
 using namespace uzvfx;
 using namespace uzvfx::gpu;
@@ -337,19 +343,76 @@ void TestFloor() {
     CHECK(Thrown(floor, 24).age > 0 && Thrown(floor, 30).age == 0);
 }
 
+/// A leader that flies along X at 300 cm/s, 100 cm up, for 0.255 s. What comes from it is born 5 cm above it.
+render::Effect Led(render::Origin from, std::vector<Module> modules = {}) {
+    render::Effect effect = OneParticle(std::move(modules));
+    render::Emitter leader = effect.emitters[0];
+    leader.position = Fixed(0, 0, 100);
+    leader.velocity = {{false, {1, 0, 0}, 0, Fixed(300)}};
+    leader.life = Fixed(0.255f);
+    leader.color = Fixed(1, 2, 3);
+    render::Emitter& child = effect.emitters[0];
+    child.modules.clear();
+    child.position = Fixed(0, 0, 5);
+    from.leader = 1;  // it moves first, wherever it stands in the list
+    child.from = from;
+    effect.emitters.push_back(leader);
+    return effect;
+}
+
+void TestLeaders() {
+    using At = render::Origin::At;
+    const auto after = [](const render::Effect& effect, int steps) {
+        render::Simulation simulation(effect);
+        for (int i = 0; i < steps; ++i) simulation.Step();
+        return simulation.Emitters()[0].particles;
+    };
+    // At its end, which is between two steps; so the children have lived a part of this one.
+    const render::Effect death = Led({.at = At::Death, .count = 2, .velocity = 0.5f, .color = true});
+    CHECK(after(death, 15).empty());
+    const auto heirs = after(death, 16);
+    const float late = 16.0f / 60 - 0.255f;
+    CHECK(heirs.size() == 2 && heirs[0].number == 0 && heirs[1].number == 1 && heirs[0].identity != heirs[1].identity);
+    CHECK(Near(heirs[1].position, {300 * 0.255f + 150 * late, 0, 105}, 0.01f) && Near(heirs[1].velocity, {150, 0, 0}, 0.01f) && std::fabs(heirs[1].age - double{late}) < 1e-6);
+    CHECK(Near(heirs[0].color, {1, 2, 3}, 1e-6f));
+    CHECK(after(death, 17).size() == 2);
+    // Along its way, each at its own time, whatever the steps are.
+    const auto trail = after(Led({.at = At::Path, .count = 6, .rate = 23}), 16);
+    CHECK(trail.size() == 5);
+    for (uint32_t i = 0; i < trail.size(); ++i) CHECK(trail[i].number == i && Near(trail[i].position, {300 * static_cast<float>(i + 1) / 23, 0, 105}, 0.01f));
+    // Where it hits the floor, the first time only.
+    Module floor;
+    floor.kind = Module::Kind::Collide;
+    floor.bounce = 0.5f;
+    render::Effect falls = Led({.at = At::Hit, .count = 3}, {Pushing(Module::Kind::Acceleration, Fixed(0, 0, -980)), floor});
+    falls.emitters[1].life = Fixed(3);
+    falls.emitters[0].life = Fixed(3);
+    CHECK(after(falls, 24).empty());
+    const auto splash = after(falls, 30);
+    CHECK(splash.size() == 3 && splash[0].position.z == 5 && std::fabs(splash[0].position.x - 300 * 0.45f) < 8);
+    CHECK(after(falls, 120).size() == 3);
+    // A leader that ends on the floor has died too.
+    falls.emitters[1].modules[1].die = true;
+    falls.emitters[0].from->at = At::Death;
+    CHECK(after(falls, 24).empty() && after(falls, 30).size() == 3 && after(falls, 120).size() == 3);
+}
+
 void TestCurlNoise() {
-    double strength = 0, sources = 0;
+    // From another program with the same formula, which agreed with 2400 particles in Unreal.
+    CHECK(Length(render::CurlNoise({}) - Vec3{0.3179f, -0.8585f, -0.4024f}) < 0.001f);
+    CHECK(Length(render::CurlNoise({12.3f, -4.5f, 6.7f}) - Vec3{0.6636f, 0.6924f, -0.2831f}) < 0.001f);
+
+    double strength = 0;
+    Vec3 sum;
     constexpr int kPlaces = 20000;
-    constexpr float kNear = 0.01f;
+    bool within = true;
     for (uint32_t i = 0; i < kPlaces; ++i) {
-        const Vec3 at{render::Chance(i, 1) * 200 - 100, render::Chance(i, 2) * 200 - 100, render::Chance(i, 3) * 200 - 100};
-        strength += Length(render::CurlNoise(at));
-        const auto slope = [&](Vec3 step) { return (render::CurlNoise(at + step) - render::CurlNoise(at - step)) * (0.5f / kNear); };
-        sources += std::fabs(slope({kNear, 0, 0}).x + slope({0, kNear, 0}).y + slope({0, 0, kNear}).z);
+        const Vec3 push = render::CurlNoise({render::Chance(i, 1) * 200 - 100, render::Chance(i, 2) * 200 - 100, render::Chance(i, 3) * 200 - 100});
+        strength += Length(push);
+        sum += push;
+        within = within && Length(push) < 1.0001f;
     }
-    if (std::fabs(strength / kPlaces - 1) >= 0.03) std::fprintf(stderr, "mean strength of the curl noise: %f\n", strength / kPlaces);
-    CHECK(std::fabs(strength / kPlaces - 1) < 0.03);
-    CHECK(sources / kPlaces < 0.02);
+    CHECK(within && strength / kPlaces > 0.98 && Length(sum) / kPlaces < 0.02f);
 }
 
 void TestBirths() {
@@ -434,6 +497,146 @@ render::Recorder Recorded(const render::Effect& effect, int steps = 15) {
     return recorder;
 }
 
+/// Where 2000 particles are born in a shape.
+std::vector<Vec3> Places(const render::Shape& shape) {
+    render::Effect effect = OneParticle();
+    effect.emitters[0].amount = Fixed(2000);
+    effect.emitters[0].position = Fixed(0);
+    effect.emitters[0].shape = shape;
+    render::Simulation simulation(effect);
+    simulation.Step();
+    std::vector<Vec3> places;
+    for (const render::Particle& particle : simulation.Emitters()[0].particles) places.push_back(particle.position);
+    return places;
+}
+
+void TestShapes() {
+    using Kind = render::Shape::Kind;
+    constexpr float kNear = 0.001f;
+    const auto all = [](const std::vector<Vec3>& places, const auto& check) { return places.size() == 2000 && std::all_of(places.begin(), places.end(), check); };
+    const auto fromAxis = [](Vec3 p) { return std::hypot(p.x, p.y); };
+    // A quarter of the round, half of it on each side of forward.
+    const auto ahead = [](Vec3 p) { return p.x >= std::fabs(p.y) - kNear; };
+    const float quarter = render::kPi / 2;
+
+    const auto disc = Places({.kind = Kind::Disc, .radius = 50, .innerRadius = 40, .arc = quarter});
+    CHECK(all(disc, [&](Vec3 p) { return ahead(p) && fromAxis(p) > 40 - kNear && fromAxis(p) < 50 + kNear && p.z == 0; }));
+    const auto sphere = Places({.kind = Kind::Sphere, .radius = 50, .innerRadius = 40, .arc = quarter});
+    CHECK(all(sphere, [&](Vec3 p) { return ahead(p) && Length(p) > 40 - kNear && Length(p) < 50 + kNear; }));
+    const auto cylinder = Places({.kind = Kind::Cylinder, .radius = 50, .innerRadius = 40, .height = 30, .arc = quarter});
+    CHECK(all(cylinder, [&](Vec3 p) { return ahead(p) && fromAxis(p) > 40 - kNear && fromAxis(p) < 50 + kNear && std::fabs(p.z) < 15 + kNear; }));
+    const auto cone = Places({.kind = Kind::Cone, .height = 100, .arc = quarter, .slope = 0.5f});
+    CHECK(all(cone, [&](Vec3 p) { return ahead(p) && p.z >= 0 && p.z < 100 + kNear && fromAxis(p) < p.z * 0.5f + kNear; }));
+    // An eighth of a cone is in the lower half of its height.
+    CHECK(std::abs(std::count_if(cone.begin(), cone.end(), [](Vec3 p) { return p.z < 50; }) - 250) < 60);
+    const auto torus = Places({.kind = Kind::Torus, .radius = 50, .tubeRadius = 10, .arc = quarter});
+    CHECK(all(torus, [&](Vec3 p) { return ahead(p) && std::hypot(fromAxis(p) - 50, p.z) < 10 + kNear; }));
+
+    // One place after another, along X first.
+    const auto grid = Places({.kind = Kind::Grid, .size = {40, 30, 0}, .count = {4, 3, 1}});
+    CHECK(grid.size() == 2000 && Length(grid[0] - Vec3{-15, -10, 0}) < kNear && Length(grid[1] - Vec3{-5, -10, 0}) < kNear);
+    CHECK(Length(grid[4] - Vec3{-15, 0, 0}) < kNear && Length(grid[12] - grid[0]) < kNear);
+}
+
+/// A loop of half a second that gives birth to 60 a second, and then an event that gives birth to one more.
+render::Effect LoopWithAnEnd() {
+    render::Effect effect = OneParticle();
+    effect.duration = 0.5;
+    effect.loop = true;
+    effect.phases = {{"burn", 0, 0.5, ""}, {"end", 0, 0.25, "stop"}};
+    render::Emitter& flame = effect.emitters[0];
+    flame.life = Fixed(0.2f);
+    flame.continuous = true;
+    flame.amount = Fixed(60);
+    flame.window = 0.5;
+    render::Emitter last = OneParticle().emitters[0];
+    last.id = "last";
+    last.phase = 1;
+    last.life = Fixed(0.25f);
+    effect.emitters.push_back(last);
+    return effect;
+}
+
+void TestPlayer() {
+    const render::Effect effect = LoopWithAnEnd();
+    const render::Course course = render::RunThrough(effect, 20, {});
+    CHECK(course.problem.empty() && course.first == 30 && course.last > 70 && static_cast<int64_t>(course.alive.size()) == course.last);
+    view::Player player(effect, course);
+    CHECK(player.Looping() && player.HasEnd() && player.At() == 30 && player.LoopEnd() == 60);
+    const auto alive = [&](size_t emitter) { return player.Now().Emitters()[emitter].particles.size(); };
+
+    // It goes round, whatever the display does; its particles are always there, and the event waits.
+    for (int i = 0; i < 100; ++i) player.Advance(i % 2 ? 0.0163 : 0.0170);
+    CHECK(std::abs(player.At() - 40) <= 1 && player.Now().Steps() > 120 && alive(0) >= 11 && alive(1) == 0);
+    // Then the period that it is in is the last one. The picture does not jump.
+    const int64_t at = player.At();
+    const Vec3 before = player.Now().Emitters()[0].particles[0].position;
+    player.EndLoop();
+    CHECK(!player.Looping() && player.At() == at && Near(before, player.Now().Emitters()[0].particles[0].position, 0));
+    while (player.At() < 66) player.Advance(1.0 / 60);
+    CHECK(player.At() == 66 && alive(1) == 1 && alive(0) < 11);
+
+    // The same step is the same moment, from wherever one comes to it.
+    player.Seek(68);
+    const size_t there = player.Now().Alive();
+    player.Seek(35);
+    CHECK(player.Looping() && player.At() == 35);
+    player.StepBy(-2);
+    CHECK(player.At() == 33);
+    player.Seek(68);
+    CHECK(!player.Looping() && player.At() == 68 && player.Now().Alive() == there);
+    player.Seek(1000);
+    CHECK(player.At() == course.last);
+
+    // After the end it waits a little and starts again, or stays there.
+    player.Advance(0.1);
+    CHECK(player.At() == course.last);
+    for (int i = 0; i < 30 && player.At() == course.last; ++i) player.Advance(1.0 / 60);
+    CHECK(player.Looping());
+    player.repeat = false;
+    player.Seek(course.last);
+    player.Advance(0.5);
+    CHECK(!player.playing && player.At() == course.last);
+
+    player.playing = true;
+    player.speed = 0.25;
+    player.Seek(30);
+    for (int i = 0; i < 40; ++i) player.Advance(1.0 / 60);
+    CHECK(player.At() == 40);
+}
+
+/// The window looks at what an effect paints most, and not at its last spark.
+void TestBody() {
+    render::Effect effect = OneParticle({});
+    effect.materials.emplace_back();
+    effect.emitters[0].renderers.emplace_back();
+    effect.emitters[0].width = Fixed(200);
+    render::Emitter spark = effect.emitters[0];
+    spark.width = Fixed(4);
+    spark.position = Fixed(0, 0, 5000);
+    effect.emitters.push_back(spark);
+    const render::Course course = render::RunThrough(effect, 20, {});
+    CHECK(course.box.max.z > 5000 && course.body.max.z < 100 && course.body.min.z > -100 && course.body.max.x > 40);
+}
+
+void TestOrbit() {
+    const Vec3 low{-100, -50, 0}, high{100, 50, 200};
+    // The camera of the pictures is the same one.
+    const render::Camera ours = view::ReviewView(low, high, 1.5f).Look(1.5f), picture = render::CloseCamera(low, high, 1.5f);
+    CHECK(Near(ours.eye, picture.eye, 0.05f) && Near(ours.forward, picture.forward, 1e-5f) && Near(ours.right, picture.right, 1e-5f) && std::fabs(ours.tanX - picture.tanX) < 1e-5f);
+    const render::Camera away = view::GameView().Look(1.5f), game = render::GameCamera(1.5f);
+    CHECK(Near(away.eye, game.eye, 0.05f) && Near(away.up, game.up, 1e-5f));
+
+    view::Orbit orbit = view::HeroView({low, high}, 1.5f);
+    const Vec3 target = orbit.target;
+    orbit.Turn(0.2f, 0.1f);
+    CHECK(Near(orbit.target, target, 0) && std::fabs(Length(orbit.Look(1).eye - target) - orbit.distance) < 0.1f);
+    orbit.pitch = -60;
+    CHECK(orbit.Look(1).eye.z > 0);
+    for (int i = 0; i < 400; ++i) orbit.Approach(view::GameView(), 0.1f);
+    CHECK(orbit.Near(view::GameView()));
+}
+
 void TestSnapshot() {
     using render::Renderer;
     const auto close = [](const render::Box& box, Vec3 min, Vec3 max) { return Near(box.min, min, 0.01f) && Near(box.max, max, 0.01f); };
@@ -490,6 +693,13 @@ ConstantBuffer<Constants> c : register(b0);
     for (uint i = 0; i < c.rounds; ++i) value = value * 1664525u + 1013904223u;
     target[id.x & 63] = value;
 }
+)";
+
+constexpr std::string_view kPaint = R"(
+struct Constants { float4 color; };
+ConstantBuffer<Constants> c : register(b0);
+float4 Corner(uint i : SV_VertexID) : SV_Position { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1); }
+float4 Color() : SV_Target { return c.color; }
 )";
 
 struct FillConstants {
@@ -581,6 +791,78 @@ void TestDevice(Device& device) {
     CHECK(refused);
     const std::vector<std::byte> texels = device.Read(color);
     CHECK(texels.size() == 64 && texels[0] == std::byte{0});
+
+    // What a group has goes with it, and its place is given to the next one.
+    uint32_t first = 0;
+    for (int i = 0; i < 3; ++i) {
+        Group group(device);
+        Texture* made = nullptr;
+        group.Fill([&] { made = &device.CreateTexture("short", 4, 4, Format::RGBA8Unorm, TextureUsage::RenderTarget | TextureUsage::ShaderResource); });
+        const uint32_t place = device.Rhi().GetTextureSRVIndex(made->handle);
+        if (i == 0) first = place;
+        CHECK(place == first);
+    }
+    CHECK(device.Read(color) == texels);
+
+    // A draw may take the place of a dispatch that is gone: its constants still go to the draw.
+    {
+        Group gone(device);
+        gone.Fill([&] { CreateComputePipeline(device, "gone", shaders.Create(device, {"fill.hlsl", kFill, "Main", Stage::Compute})); });
+    }
+    const auto paint = CreateDrawPipeline(device, {.name = "paint",
+                                                   .vertex = shaders.Create(device, {"paint.hlsl", kPaint, "Corner", Stage::Vertex}),
+                                                   .pixel = shaders.Create(device, {"paint.hlsl", kPaint, "Color", Stage::Pixel}),
+                                                   .blend = BlendMode::Solid,
+                                                   .color = Format::RGBA8Unorm});
+    device.Submit([&](Commands& commands) {
+        commands.BeginPass({&color, true});
+        commands.Draw(paint, std::array{1.0f, 0.0f, 1.0f, 1.0f}, 3);
+        commands.EndPass();
+    });
+    const std::vector<std::byte> painted = device.Read(color);
+    CHECK(painted[0] == std::byte{255} && painted[1] == std::byte{0} && painted[2] == std::byte{255});
+}
+
+/// The window reads an effect again when its file changes, and keeps the last picture while it is broken.
+void TestWindow(Device& device, const fs::path& folder) {
+    const fs::path effect = folder / "window" / "brazier";
+    fs::remove_all(effect.parent_path());
+    fs::create_directories(effect.parent_path());
+    fs::copy("tests/fixtures/brazier", effect, fs::copy_options::recursive);
+    const std::string manifest = ReadFile(effect / "manifest.json", 1 << 20);
+    ImGui::CreateContext();
+    ImGui::GetIO().IniFilename = nullptr;
+    {
+        Shaders shaders(ExecutableFolder() / "shader-cache");
+        Texture& target = device.CreateTexture("window", 960, 560, Format::RGBA8Unorm, TextureUsage::RenderTarget | TextureUsage::ShaderResource);
+        view::App app(device, shaders, 1);
+        app.paused = true;
+        const auto until = [&](const std::function<bool()>& done) {
+            for (int i = 0; i < 400 && !done(); ++i) {
+                app.Frame(target, 0.05);
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            return done();
+        };
+        int later = 0;
+        const auto write = [&](const std::string& text) {
+            WriteFile(effect / "manifest.json", text);
+            fs::last_write_time(effect / "manifest.json", fs::file_time_type::clock::now() + std::chrono::seconds(++later));
+        };
+        app.Open(effect.parent_path());
+        CHECK(until([&] { return app.IsOpen() && app.Settled(); }) && app.Problem().empty());
+        const std::string name = app.Title();
+        std::string renamed = manifest;
+        renamed.replace(renamed.find("\"" + name + "\""), name.size() + 2, "\"Changed\"");
+        write(renamed);
+        CHECK(until([&] { return app.Title() == "Changed"; }));
+        write("{}");
+        CHECK(until([&] { return !app.Problem().empty(); }) && app.IsOpen() && app.Title() == "Changed");
+        write(manifest);
+        CHECK(until([&] { return app.Problem().empty() && app.Title() == name; }));
+        CHECK(until([&] { return !app.Busy(); }));  // then it rests
+    }
+    ImGui::DestroyContext();
 }
 
 /// The device is lost afterwards, so this one comes last and has its own. The work lasts about 0.1 s on an
@@ -628,7 +910,8 @@ int Picture(const fs::path& input, int steps, const fs::path& camera, const fs::
     CoreLog log(fs::path(out).replace_extension("log"));
     Device device({});
     Shaders shaders(ExecutableFolder() / "shader-cache");
-    render::SceneRenderer renderer(device, shaders, effect, package.files, pictures, meshes, recorder);
+    render::SceneRenderer renderer(device, shaders, effect, package.files, pictures, meshes);
+    renderer.Load(recorder);
     std::vector<std::byte> light;
     const render::Shot shot{0, view, {0, 0, width, height}};
     renderer.Draw(width, height, {&shot, 1}, [&](size_t, const std::vector<std::byte>& drawn) { light = drawn; });
@@ -637,6 +920,53 @@ int Picture(const fs::path& input, int steps, const fs::path& camera, const fs::
     for (const render::Draw& draw : recorder.snapshots[0].draws) random[effect.emitters[draw.emitter].id] = double{recorder.particles[draw.firstParticle].random};
     WriteFile(fs::path(out).replace_extension("json"), json::WriteCanonical(json::Value(std::move(random))));
     return 0;
+}
+
+/// An effect as the window shows it, at a second of its course: `set` is night, day, review or overdraw, and `camera` hero,
+/// review or game. Any message of the debug layer fails.
+int Show(const fs::path& input, double second, const std::string& set, const std::string& camera, const fs::path& out) {
+    constexpr uint32_t kWidth = 1280, kHeight = 720;
+    constexpr float kAspect = float{kWidth} / kHeight;
+    const package::Package package = package::Read(input);
+    const package::Validation checked = package::Validate(package.files);
+    const render::Effect effect = LoadChecked(package);
+    const render::Assets assets = render::LoadAssets(effect, package.files);
+    const render::Course course = render::RunThrough(effect, checked.particles, assets.reach);
+    view::Player player(effect, course);
+    player.Seek(course.first + std::llround(second * render::Simulation::kStepsPerSecond));
+    const view::Orbit orbit = camera == "game" ? view::GameView() : camera == "review" ? view::ReviewView(effect.boundsMin, effect.boundsMax, kAspect) : view::HeroView(course.body, kAspect);
+    const render::Shot shot{0, orbit.Look(kAspect), {}};
+    const render::Look look{.set = set == "day" ? render::Look::Set::Day : set == "review" ? render::Look::Set::Review : render::Look::Set::Night, .overdraw = set == "overdraw"};
+
+    CoreLog log(fs::path(out).replace_extension("log"));
+    std::vector<std::byte> rgba;
+    double milliseconds = 0;
+    {
+        Device device({.validation = true});
+        Shaders shaders(ExecutableFolder() / "shader-cache");
+        render::SceneRenderer renderer(device, shaders, effect, package.files, assets.pictures, assets.meshes);
+        Texture& picture = device.CreateTexture("picture", kWidth, kHeight, Format::RGBA8Unorm, TextureUsage::RenderTarget | TextureUsage::ShaderResource | TextureUsage::CopySrc);
+        for (int i = 0; i < 3; ++i) {  // as in a window: one picture after another, each with buffers of its own
+            Group frame(device);
+            frame.Fill([&] {
+                render::Recorder recorder(effect, assets.reach, shot.camera.forward);
+                recorder.Take(player.Now());
+                renderer.Load(recorder);
+                const auto start = std::chrono::steady_clock::now();
+                device.Submit([&](Commands& commands) { renderer.Show(commands, shot, look, picture); });
+                milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            });
+        }
+        rgba = device.Read(picture);
+    }
+    std::vector<std::byte> rgb;
+    for (size_t i = 0; i < rgba.size(); ++i) {
+        if (i % 4 != 3) rgb.push_back(rgba[i]);
+    }
+    WriteFile(out, EncodePng(kWidth, kHeight, 3, rgb));
+    for (const std::string& message : log.ValidationMessages()) std::fprintf(stderr, "%s\n", message.c_str());
+    std::printf("%.1f ms, %zu messages\n", milliseconds, log.ValidationMessages().size());
+    return log.ValidationMessages().empty() ? 0 : 2;
 }
 
 /// The particles of each emitter after each of the first `steps` steps.
@@ -675,9 +1005,11 @@ int Simulate(const fs::path& input, int steps, const fs::path& out) {
 int main(int count, char** arguments) {
     if (count == 5 && std::string_view(arguments[1]) == "simulate") return Simulate(arguments[2], std::atoi(arguments[3]), arguments[4]);
     if (count == 6 && std::string_view(arguments[1]) == "picture") return Picture(arguments[2], std::atoi(arguments[3]), arguments[4], arguments[5]);
+    if (count == 7 && std::string_view(arguments[1]) == "show") return Show(arguments[2], std::atof(arguments[3]), arguments[4], arguments[5], arguments[6]);
     if (count != 2) {
         std::fprintf(stderr, "usage: uzvfx-tests <folder for its files>\n       uzvfx-tests simulate <effect> <steps> <file>\n"
-                             "       uzvfx-tests picture <effect> <steps> <camera> <file>\n");
+                             "       uzvfx-tests picture <effect> <steps> <camera> <file>\n"
+                             "       uzvfx-tests show <effect> <second> <set> <camera> <file>\n");
         return 1;
     }
     const fs::path folder = arguments[1];
@@ -691,8 +1023,13 @@ int main(int count, char** arguments) {
     TestHalf();
     TestModules();
     TestFloor();
+    TestLeaders();
     TestCurlNoise();
     TestBirths();
+    TestShapes();
+    TestPlayer();
+    TestBody();
+    TestOrbit();
     TestSnapshot();
     TestDifferences();
     TestCore(folder);
@@ -705,6 +1042,7 @@ int main(int count, char** arguments) {
             Device device({.validation = true});
             TestShaders(device, folder);
             TestDevice(device);
+            TestWindow(device, folder);
         }
         TestTimeout();
     }

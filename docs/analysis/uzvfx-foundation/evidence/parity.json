@@ -9,78 +9,83 @@
  "cells": {
   "sample_channel": {
    "mean": 0.0033,
-   "most": 0.018,
-   "seen": 0.3235
+   "most": 0.0186,
+   "seen": 0.3246
   },
   "scroll": {
    "mean": 0.003,
-   "most": 0.0158,
-   "seen": 0.3231
+   "most": 0.0161,
+   "seen": 0.3239
   },
   "wobble": {
    "mean": 0.006,
-   "most": 0.0389,
-   "seen": 0.3231
+   "most": 0.0376,
+   "seen": 0.3245
   },
   "flipbook": {
    "mean": 0.0006,
-   "most": 0.0024,
-   "seen": 0.3239
+   "most": 0.0027,
+   "seen": 0.3265
   },
   "radial_mask": {
    "mean": 0.0017,
-   "most": 0.007,
-   "seen": 0.1654
+   "most": 0.0071,
+   "seen": 0.1662
+  },
+  "mask": {
+   "mean": 0.0051,
+   "most": 0.0348,
+   "seen": 0.2657
   },
   "erosion": {
    "mean": 0.0022,
-   "most": 0.019,
-   "seen": 0.1259
+   "most": 0.0191,
+   "seen": 0.1277
   },
   "ramp": {
    "mean": 0.0027,
-   "most": 0.0215,
-   "seen": 0.2553
+   "most": 0.0212,
+   "seen": 0.2576
   },
   "opacity": {
    "mean": 0.0015,
-   "most": 0.0059,
-   "seen": 0.2367
+   "most": 0.0056,
+   "seen": 0.2358
   },
   "soft_depth": {
    "mean": 0.0009,
-   "most": 0.0036,
-   "seen": 0.2562
+   "most": 0.0035,
+   "seen": 0.2567
   },
   "coverage": {
    "mean": 0.0029,
-   "most": 0.0183,
-   "seen": 0.2324
+   "most": 0.0185,
+   "seen": 0.238
   },
   "refraction": {
-   "mean": 0.0097,
-   "most": 0.0604,
-   "seen": 0.0269
+   "mean": 0.0103,
+   "most": 0.0675,
+   "seen": 0.0272
   },
   "fresnel": {
-   "mean": 0.0027,
-   "most": 0.0103,
-   "seen": 0.1853
+   "mean": 0.003,
+   "most": 0.0111,
+   "seen": 0.1825
   },
   "masked": {
    "mean": 0.0028,
    "most": 0.0195,
-   "seen": 0.2297
+   "seen": 0.2317
   },
   "decal": {
    "mean": 0.0035,
-   "most": 0.0226,
-   "seen": 0.2281
+   "most": 0.0227,
+   "seen": 0.2296
   },
   "ribbon": {
-   "mean": 0.0045,
-   "most": 0.0526,
-   "seen": 0.1513
+   "mean": 0.0044,
+   "most": 0.0496,
+   "seen": 0.1539
   }
  }
 }

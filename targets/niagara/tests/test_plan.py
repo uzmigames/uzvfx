@@ -36,6 +36,7 @@ def checks(tmp_path_factory: pytest.TempPathFactory) -> dict[str, tuple[Json, Js
         "variety": variety.write(folder / "variety"),
         "lit": lit.write(folder / "lit"),
         "conformance": conformance.write(folder / "conformance"),
+        "conformance-born": conformance.write(folder / "conformance-born", "conformance-born"),
         "conformance-loop": conformance.write(folder / "conformance-loop", "conformance-loop"),
     }
     out = {}
@@ -54,7 +55,7 @@ def module_of(plan: Json, name: str) -> Json:
     return next(m for e in plan["systems"][0]["emitters"] for m in e["modules"] if m.get("module") == name)
 
 
-@pytest.mark.parametrize("name", ["brazier", "variety", "lit", "conformance", "conformance-loop"])
+@pytest.mark.parametrize("name", ["brazier", "variety", "lit", "conformance", "conformance-born", "conformance-loop"])
 def test_the_engine_has_everything_that_a_plan_asks_for(name: str, checks: dict[str, tuple[Json, Json]]) -> None:
     made = recipe(checks[name][1], CATALOGUE, "/Game/VFX")
     assert made["systems"] and all(system["emitters"] for system in made["systems"])
@@ -165,6 +166,22 @@ def test_chance_makes_the_same_particles_as_our_simulator(checks: dict[str, tupl
     )
 
 
+def test_no_emitter_has_a_name_that_unreal_refuses_or_mixes_up(tmp_path: Path) -> None:
+    folder = conformance.write(tmp_path / "effect", "conformance-loop")
+    effect = json.loads((folder / "effect.json").read_text("utf8"))
+    puff = {"kind": "sprite", "material": "puff"}
+    glow = {"kind": "light", "color": [1, 1, 1], "intensity": 1, "radius": 100}
+    effect["emitters"] = [
+        {**effect["emitters"][0], "id": "local", "render": [puff]},
+        {**effect["emitters"][0], "id": "flash", "render": [puff, glow, {**glow, "radius": 200}]},
+    ]
+    (folder / "effect.json").write_text(json.dumps(effect), "utf8")
+    file = tmp_path / "plan.json"
+    report("check", folder, "--target", "niagara", "--plan", file)
+    plan = json.loads(file.read_text("utf8"))
+    assert [e["name"] for e in plan["systems"][0]["emitters"]] == ["local_b", "flash", "flash_b", "flash_c"]
+
+
 def test_the_clock_of_every_emitter_counts_the_first_step(checks: dict[str, tuple[Json, Json]]) -> None:
     """Niagara leaves it out; bursts and rates would come late, and a loop would have a gap (see conformance.py)."""
     for _, made in checks.values():
@@ -172,6 +189,20 @@ def test_the_clock_of_every_emitter_counts_the_first_step(checks: dict[str, tupl
             clock, state = emitter["modules"][:2]
             assert clock["stack"] == "EmitterSpawnScript" and "Emitter.LoopedAge" in dict(clock["set"])
             assert state["module"] == "EmitterState"
+
+
+def test_what_a_step_reads_from_the_last_one_is_kept(checks: dict[str, tuple[Json, Json]]) -> None:
+    """Unreal cuts what only an earlier writer of a value reads: the drag, for the floor changes the velocity too."""
+    emitters = {e["name"]: e for s in checks["conformance-born"][1]["systems"] for e in s["emitters"]}
+    kept = [name.removeprefix("Particles.UZV.") for name in emitters["hail"]["properties"]["attributesToPreserve"]]
+    assert kept == ["Drag", "FirstSpriteSize", "FloorUp", "Scale"]
+    # A particle that is to become itself remembers that, and all that it will be.
+    assert {"Particles.UZV.Born", "Particles.UZV.Wait", "Particles.UZV.OwnVelocity"} <= set(
+        emitters["splash"]["properties"]["attributesToPreserve"]
+    )
+    # What each step works out anew costs no memory.
+    assert "Particles.UZV.LeadStep" not in emitters["splash"]["properties"]["attributesToPreserve"]
+    assert "attributesToPreserve" not in emitters["stream"]["properties"]
 
 
 def test_another_target_is_refused() -> None:

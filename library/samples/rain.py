@@ -3,6 +3,7 @@
 from library.kit import (
     Json,
     Sample,
+    born,
     chance,
     cone,
     curve,
@@ -71,11 +72,10 @@ SAMPLE = Sample(
             emitter(
                 "rings",
                 "fall",
-                {"rate": 420},
+                born("near_drops", "death", 1),
                 chance(0.22, 0.42),
                 sprite("ring", facing="ground", sort="none"),
                 {
-                    "shape": {"kind": "box", "size": [HALF * 2, HALF * 2, 0]},
                     "position": [0, 0, 0.8],
                     "size": chance(9, 24),
                     "color": [0.5, 0.56, 0.64],
@@ -86,11 +86,10 @@ SAMPLE = Sample(
             emitter(
                 "crowns",
                 "fall",
-                {"rate": 380},
+                born("near_drops", "death", 2),
                 chance(0.14, 0.26),
                 sprite("drop", facing="velocity", stretch=0.028, sort="none"),
                 {
-                    "shape": {"kind": "box", "size": [HALF * 2, HALF * 2, 0]},
                     "position": [0, 0, 1],
                     "velocity": [cone([0, 0, 1], 38, chance(60, 150))],
                     "size": {"width": chance(0.8, 1.5), "height": 1.5},
@@ -100,7 +99,7 @@ SAMPLE = Sample(
                 [do("acceleration", [0, 0, -980])],
             ),
             drops("far_drops", 900, 760, 1.0, 0.055, 0.4),
-            drops("near_drops", 260, 980, 1.7, 0.07, 0.6),
+            drops("near_drops", 330, 980, 1.7, 0.07, 0.6),
         ],
         "materials": {
             "drop": drop_material(),

@@ -1,11 +1,13 @@
-"""Third-party code of UzVFX: copied from UzPainter, with its origin and a hash per file.
+"""Third-party code of UzVFX: copied from UzPainter or from its authors, with its origin and a hash per file.
 
     python tools/vendoring/vendor.py import --painter <UzPainter checkout> [--commit HEAD]
+    python tools/vendoring/vendor.py add <package> --source <address> --commit <commit> --date <date>
     python tools/vendoring/vendor.py record <package>/<file> UZV-MOD-001
     python tools/vendoring/vendor.py check
 
 `import` reads the files from a commit of UzPainter, never from its working tree, and skips a package that is
-already here: to take a newer one, delete its folder first. `record` registers a file changed in this
+already here: to take a newer one, delete its folder first. `add` registers the files of a folder that came
+from somewhere else, as they are. `record` registers a file changed in this
 repository; the change must be described in thirdparty/MODIFICATIONS.md and the file must name it. `check`
 fails when any file differs from its record.
 """
@@ -100,6 +102,18 @@ def import_packages(folder: Path, painter: Path, ref: str) -> list[str]:
     return imported
 
 
+def add(folder: Path, package: str, source: str, commit: str, date: str) -> None:
+    manifest, base = load(folder), folder / package
+    if package in manifest["packages"]:
+        raise SystemExit(f"{package} is already in the manifest")
+    files = {p.relative_to(base).as_posix(): sha256(p.read_bytes()) for p in sorted(base.rglob("*")) if p.is_file()}
+    if not files:
+        raise SystemExit(f"{package} has no files")
+    entry = {"source": source, "commit": commit, "date": date, "files": files, "modified": {}}
+    manifest["packages"][package] = entry
+    save(folder, manifest)
+
+
 def record(folder: Path, file: str, ids: list[str]) -> None:
     package, _, relative = file.replace("\\", "/").partition("/")
     manifest = load(folder)
@@ -146,6 +160,10 @@ def main(arguments: list[str]) -> int:
     importer = commands.add_parser("import")
     importer.add_argument("--painter", type=Path, required=True)
     importer.add_argument("--commit", default="HEAD")
+    adder = commands.add_parser("add")
+    adder.add_argument("package")
+    for origin in ("--source", "--commit", "--date"):
+        adder.add_argument(origin, required=True)
     recorder = commands.add_parser("record")
     recorder.add_argument("file")
     recorder.add_argument("ids", nargs="+")
@@ -155,6 +173,8 @@ def main(arguments: list[str]) -> int:
     if options.command == "import":
         folder.mkdir(exist_ok=True)
         print("imported:", ", ".join(import_packages(folder, options.painter, options.commit)) or "nothing new")
+    elif options.command == "add":
+        add(folder, options.package, options.source, options.commit, options.date)
     elif options.command == "record":
         record(folder, options.file, options.ids)
     problems = check(folder)

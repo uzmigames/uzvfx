@@ -21,11 +21,16 @@ struct Particle {
     float rotation = 0;  ///< Degrees.
     float opacity = 1, startFrame = 0;
     float path = 0;  ///< Length of the ribbon from its first particle to this one, measured when it was born.
+    float phase = 0;  ///< Of its emitter, from 0 to 1.
     // As it is now.
     float spun = 0;  ///< Degrees that `spin` has turned it.
     float turning = 1;  ///< What the hits have left of its spin.
     float sizeFactor = 1, opacityFactor = 1;
     Vec3 colorFactor{1, 1, 1};
+    double before = 0;    ///< Its age when this step began.
+    bool landed = false;  ///< It has touched the floor.
+    bool hit = false;     ///< It did so in this step, for the first time.
+    bool gone = false;    ///< The floor has ended it.
 
     /// 0 when it is born, 1 at the end of its life.
     float Age() const { return static_cast<float>(age / life); }
@@ -46,6 +51,8 @@ public:
     explicit Simulation(const Effect& effect, int64_t cycles = 1);
 
     void Step();
+    /// A loop that has not ended yet starts no other period after this one: then come its events, if it has any.
+    void EndLoop();
     int64_t Steps() const { return m_steps; }
     double Time() const { return static_cast<double>(m_steps) / kStepsPerSecond; }
     const std::vector<EmitterState>& Emitters() const { return m_emitters; }
@@ -60,8 +67,14 @@ public:
     size_t Lost() const { return m_lost; }
 
 private:
+    /// When the events start, for the number of periods that there is now.
+    void Plan();
     void Emit(const Emitter& emitter, EmitterState& state, double phaseStart, double from, double to, uint32_t cycle);
-    void Birth(const Emitter& emitter, EmitterState& state, double phaseStart, double when, double now);
+    /// The children that the particles of the leader give birth to in this step.
+    void Follow(const Emitter& emitter, EmitterState& state, double now);
+    static Particle Born(const Emitter& emitter, uint32_t number, float phase);
+    /// `late`: seconds since its birth.
+    void Add(const Emitter& emitter, EmitterState& state, Particle particle, double late, double now) const;
     void Advance(const Emitter& emitter, Particle& particle, double seconds, double now) const;
 
     const Effect& m_effect;

@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,9 @@ inline constexpr uint32_t kMix[] = {0x9e3779b1u, 0x7feb352du, 0x846ca68bu};
 inline constexpr uint32_t kShapeSlot = 1, kAnywhereSlot = 13, kVelocitySlot = 15, kCountSlot = 21;
 inline constexpr uint32_t kRandomSlot = 1000;  ///< Of `random` in shaders/layers/layer.hlsl.
 
+/// Units of the noise in one turn of the `scale` of `curl_noise`. With it two places half a turn apart are hardly pushed alike.
+inline constexpr float kNoiseSize = 0.6f;
+
 /// No parameter begins with a capital letter, so this never meets the name of one.
 inline constexpr char kAttachmentPrefix[] = "Attachment_";
 
@@ -62,11 +66,13 @@ struct Setting {
 };
 
 struct Shape {
-    enum class Kind : uint8_t { Point, Disc, Sphere, Box, Line };
+    enum class Kind : uint8_t { Point, Disc, Sphere, Box, Line, Cylinder, Cone, Torus, Grid };
     Kind kind = Kind::Point;
-    float radius = 0, innerRadius = 0;
-    Vec3 size;
-    Setting from, to;
+    float radius = 0, innerRadius = 0, tubeRadius = 0, height = 0;
+    float arc = 0, slope = 0;  ///< The arc in radians, and how much wider a cone is one unit further.
+    Vec3 size{};
+    std::array<uint32_t, 3> count{1, 1, 1};
+    Setting from{}, to{};
 };
 
 struct Velocity {
@@ -112,6 +118,17 @@ struct Phase {
     std::string event;  ///< That starts it; empty when it starts at `start`.
 };
 
+/// Of an emitter whose particles are born of those of another one, its leader.
+struct Origin {
+    enum class At : uint8_t { Hit, Death, Path };
+    size_t leader = 0;
+    At at = At::Hit;
+    uint32_t count = 0;  ///< The most that come from one particle. The numbers of its children begin at its own times this.
+    double rate = 0;     ///< Along the path, per second.
+    float velocity = 0;  ///< Share that they inherit.
+    bool color = false;
+};
+
 struct Emitter {
     std::string id;
     uint32_t seed = 0;  ///< 31 bits: Unreal keeps it with a sign.
@@ -121,6 +138,7 @@ struct Emitter {
     Setting amount;
     double delay = 0;
     double window = 0;  ///< Seconds during which a rate emits.
+    std::optional<Origin> from{};  ///< Then the four above are not used.
     Setting life;
     Shape shape;
     Setting position;

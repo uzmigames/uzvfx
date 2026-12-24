@@ -90,6 +90,14 @@ struct Snapshot {
 /// The space that the particles take. `reach` has the size of each mesh.
 Box Extent(const Effect& effect, const Simulation& simulation, const std::vector<float>& reach);
 
+/// A particle as a ball, and how much of the picture it may paint.
+struct Ball {
+    Vec3 center;
+    float reach = 0, weight = 0;
+};
+/// Those of all particles that are drawn.
+void AddBalls(const Effect& effect, const Simulation& simulation, const std::vector<float>& reach, std::vector<Ball>& balls);
+
 /// Numbers that a particle carries for a material: one entry per input that is not a texture.
 uint32_t InputsPerParticle(const Material& material);
 

@@ -5,7 +5,7 @@
 | Risk | Chance | Effect | Answer |
 |---|---|---|---|
 | Effects work but look generic | high | high | a pilot is accepted by the owner before the next one starts; library first; review beside the reference (gate 4); one-second loop to allow many rounds |
-| Materials are harder to express than systems (F-030) | low | high | answered: all twelve layers are exported and compared (`evidence/parity.json`); a new layer gets a cell in that test |
+| Materials are harder to express than systems (F-030) | low | high | answered: all thirteen layers are exported and compared (`evidence/parity.json`); a new layer gets a cell in that test |
 | Our preview and Unreal show different pictures | low | high | same HLSL text in both (F-039), parity sheet (`evidence/parity.png`), each reviewed effect compared in the same scene (`evidence/niagara-review.json`), final verdict always in Unreal |
 | Our renderer grows into a project of its own | medium | high | the limits of `12-render-base.md`; tasks 3 and 4 are independent, so Niagara never waits for it |
 | Epic changes the experimental API (F-014) | medium | medium | thin adapter, pinned to 5.9, conformance test before an upgrade |

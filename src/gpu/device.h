@@ -51,6 +51,14 @@ struct Texture {
     State state = State::Common;
 };
 
+/// What a device has created. The addresses hold until all of it is released.
+struct Resources {
+    std::deque<Buffer> buffers;
+    std::deque<Texture> textures;
+    std::vector<uz::RHIShaderHandle> shaders;
+    std::vector<uz::RHIPipelineHandle> pipelines;
+};
+
 struct DeviceOptions {
     uint32_t adapter = 0;     ///< Index in DXGI's high-performance order.
     bool validation = false;  ///< D3D12 debug layer (needs d3d12SDKLayers.dll beside D3D12Core.dll).
@@ -69,7 +77,7 @@ public:
     const std::string& AdapterName() const { return m_adapter; }
     uz::IRHIDevice& Rhi() { return *m_rhi; }
 
-    /// Resources live as long as the device.
+    /// Resources live as long as the device, or as the `Group` that is being filled.
     Buffer& CreateBuffer(const char* name, uint64_t bytes, uint32_t stride, BufferUsage usage,
                          uz::RHIMemoryType memory = uz::RHIMemoryType::Default);
     /// An upload buffer filled with `data`.
@@ -79,9 +87,9 @@ public:
     /// before, rows without padding.
     Texture& CreateTexture(const char* name, uint32_t width, uint32_t height, Format format, std::span<const std::vector<std::byte>> mips);
 
-    /// Shaders and pipelines created outside are released with the device.
-    void Own(uz::RHIShaderHandle shader) { m_shaders.push_back(shader); }
-    void Own(uz::RHIPipelineHandle pipeline) { m_pipelines.push_back(pipeline); }
+    /// Shaders and pipelines created outside are released with the resources.
+    void Own(uz::RHIShaderHandle shader) { m_into->shaders.push_back(shader); }
+    void Own(uz::RHIPipelineHandle pipeline) { m_into->pipelines.push_back(pipeline); }
 
     /// Records one command list, submits it and waits for the GPU. Throws `timeout` or `device_lost`.
     void Submit(const std::function<void(Commands&)>& record);
@@ -91,6 +99,8 @@ public:
     std::vector<std::byte> Read(Buffer& buffer);
 
 private:
+    friend class Group;
+    void Release(Resources& resources);
     /// Fills a read-back buffer with `copy`, and gives its bytes to `use`.
     void ReadBack(uint64_t bytes, const std::function<void(Commands&, Buffer&)>& copy, const std::function<void(const std::byte*)>& use);
 
@@ -101,10 +111,25 @@ private:
     uz::IRHIFence* m_fence = nullptr;
     uint64_t m_submitted = 0;
     bool m_lost = false;
-    std::deque<Buffer> m_buffers;
-    std::deque<Texture> m_textures;
-    std::vector<uz::RHIShaderHandle> m_shaders;
-    std::vector<uz::RHIPipelineHandle> m_pipelines;
+    Resources m_own;
+    Resources* m_into = &m_own;
+};
+
+/// Resources that go before the device does, all at once.
+class Group {
+public:
+    explicit Group(Device& device) : m_device(device) {}
+    /// The GPU uses none of them any more, because `Device::Submit` waits for it.
+    ~Group() { m_device.Release(m_resources); }
+    Group(const Group&) = delete;
+    Group& operator=(const Group&) = delete;
+
+    /// What the device creates inside `make` belongs to this group.
+    void Fill(const std::function<void()>& make);
+
+private:
+    Device& m_device;
+    Resources m_resources;
 };
 
 /// Bytes of one texel of the formats `Read` accepts; 0 for the others.

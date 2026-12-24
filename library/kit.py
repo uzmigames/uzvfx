@@ -99,6 +99,12 @@ def floor(bounce: float = 0, friction: float = 0, radius: float = 0) -> Json:
     return {"module": "collide", "bounce": bounce, "friction": friction, "radius": radius}
 
 
+def born(leader: str, at: str, count: float, velocity: float = 0, color: bool = False) -> Json:
+    """From each particle of another emitter: `count` at its `hit` or `death`, or that many a second on its `path`."""
+    much = {"rate" if at == "path" else "count": count}
+    return {"from": leader, "at": at, **much, "inherit_velocity": velocity, "inherit_color": color}
+
+
 def emitter(
     name: str,
     phase: str,

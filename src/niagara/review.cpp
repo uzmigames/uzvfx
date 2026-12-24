@@ -9,6 +9,7 @@
 #include "render/snapshot.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstring>
@@ -40,25 +41,36 @@ float FromHalf(uint16_t half) {
     return half >> 15 ? -value : value;
 }
 
-/// Ours has more pixels: each of the result is the mean of those drawn for it.
-Light Shrink(const std::vector<std::byte>& drawn) {
-    constexpr size_t kDetail = render::SceneRenderer::kDetail, kRow = kSheetCell * kDetail;
+/// Both are drawn with more pixels, in rows of `kRow`: each of the result is the mean of those drawn for it.
+constexpr size_t kDetail = render::SceneRenderer::kDetail, kRow = kSheetCell * kDetail;
+static_assert(kDetail == 2, "targets/niagara/scene.py draws twice as many on each side");
+
+template <class Texel>
+Light Shrink(Texel&& at) {
     Light out(size_t{kSheetCell} * kSheetCell);
     for (size_t i = 0; i < kRow * kRow; ++i) {
-        uint16_t texel[3];
-        std::memcpy(texel, &drawn[i * 8], sizeof(texel));
         Vec3& to = out[i / kRow / kDetail * kSheetCell + i % kRow / kDetail];
-        to = to + Vec3{FromHalf(texel[0]), FromHalf(texel[1]), FromHalf(texel[2])} * (1.0f / (kDetail * kDetail));
+        to = to + at(i) * (1.0f / (kDetail * kDetail));
     }
     return out;
 }
 
+Light LightOf(const std::vector<std::byte>& drawn) {
+    return Shrink([&](size_t i) {
+        uint16_t texel[3];
+        std::memcpy(texel, &drawn[i * 8], sizeof(texel));
+        return Vec3{FromHalf(texel[0]), FromHalf(texel[1]), FromHalf(texel[2])};
+    });
+}
+
 Light Theirs(const fs::path& file) {
-    Light out(size_t{kSheetCell} * kSheetCell);
-    const std::string bytes = ReadFile(file, out.size() * sizeof(Vec3));
-    if (bytes.size() != out.size() * sizeof(Vec3)) throw std::runtime_error(Utf8(file) + " is not whole");
-    std::memcpy(out.data(), bytes.data(), bytes.size());
-    return out;
+    const std::string bytes = ReadFile(file, kRow * kRow * sizeof(Vec3));
+    if (bytes.size() != kRow * kRow * sizeof(Vec3)) throw std::runtime_error(Utf8(file) + " is not whole");
+    return Shrink([&](size_t i) {
+        Vec3 texel;
+        std::memcpy(&texel, &bytes[i * sizeof(Vec3)], sizeof(Vec3));
+        return texel;
+    });
 }
 
 /// As `MeasureCS` in shaders/review/post.hlsl, but `alone` has no light of the effect on it.
@@ -102,16 +114,18 @@ double Elsewhere(const Light& ourScene, const Light& ours, const Light& theirSce
 
 double Round(double value) { return std::round(value * 1e4) / 1e4; }
 
-/// Unreal's picture has four pixels for each one here.
+/// Unreal's picture has four pixels for each one here. Their light is mixed, as in `ToneMapPS` of shaders/review/post.hlsl.
 void Place(const fs::path& file, uint32_t width, uint32_t height, std::vector<std::byte>& sheet, uint32_t row, uint32_t left, uint32_t top) {
     const Png png = DecodePng(ReadFile(file, uint64_t{1} << 28));
     if (png.width != width * 2 || png.height != height * 2 || png.bits != 8 || png.channels < 3) throw std::runtime_error(Utf8(file) + " is not the picture that was asked for");
-    const auto at = [&](uint32_t x, uint32_t y, uint32_t c) { return static_cast<uint32_t>(static_cast<uint8_t>(png.pixels[(size_t{y} * png.width + x) * png.channels + c])); };
+    std::array<float, 256> light;
+    for (size_t i = 0; i < light.size(); ++i) light[i] = std::pow(static_cast<float>(i) / 255, 2.2f);
+    const auto at = [&](uint32_t x, uint32_t y, uint32_t c) { return light[static_cast<uint8_t>(png.pixels[(size_t{y} * png.width + x) * png.channels + c])]; };
     for (uint32_t y = 0; y < height; ++y) {
         for (uint32_t x = 0; x < width; ++x) {
             for (uint32_t c = 0; c < 3; ++c) {
-                const uint32_t sum = at(2 * x, 2 * y, c) + at(2 * x + 1, 2 * y, c) + at(2 * x, 2 * y + 1, c) + at(2 * x + 1, 2 * y + 1, c);
-                sheet[(size_t{top + y} * row + left + x) * 3 + c] = static_cast<std::byte>((sum + 2) / 4);
+                const float sum = at(2 * x, 2 * y, c) + at(2 * x + 1, 2 * y, c) + at(2 * x, 2 * y + 1, c) + at(2 * x + 1, 2 * y + 1, c);
+                sheet[(size_t{top + y} * row + left + x) * 3 + c] = static_cast<std::byte>(std::lround(std::pow(sum / 4, 1 / 2.2f) * 255));
             }
         }
     }
@@ -155,11 +169,11 @@ Object Shots(const render::Effect& effect, const Plan& plan, const Object& repor
 
 void Ours::Take(uint32_t chance, size_t frame, const std::vector<std::byte>& light) {
     if (frame == 0) {
-        scene = Shrink(light);
+        scene = LightOf(light);
         return;
     }
     frames.resize(chance + 1);
-    Light shrunk = Shrink(light);
+    Light shrunk = LightOf(light);
     frames[chance].push_back(Measure(scene, shrunk));
     if (chance == 0) drawn.push_back(std::move(shrunk));
 }

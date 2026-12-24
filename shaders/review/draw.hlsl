@@ -121,7 +121,7 @@ void Place(inout Varying i, Frame frame, out float view, out float scene) {
     scene = writes ? 1e9 : SceneDepth(i.clip.xy);
     view = dot(i.position - frame.eye, frame.forward);
     if (!kDecal) {
-        if (view >= scene) discard;
+        if (view >= scene || (frame.flags & kMirrored && i.position.z < 0)) discard;
         return;
     }
     Particle p = ReadParticle(i.pair.x);

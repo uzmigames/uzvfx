@@ -84,6 +84,7 @@ The first plan had five masters with a switch for each layer. Why it changed, an
 | decal | mesh renderer with a box, see "Material strategy" |
 | spawn, first values, noise, last step of the movement | modules of Epic |
 | other simulation modules | "Set Parameters" with the formulas of our simulator, because Epic's modules have others |
+| a value of ours that lives from step to step | named in the emitter's `AttributesToPreserve`, see below |
 | parameters, attachments | user variables `User.*` |
 | curve | dynamic input with curve keys (tested) |
 | tier | quality levels and spawn scale of each emitter; importance is missing, it needs an effect type of the game |
@@ -95,9 +96,17 @@ The first plan had five masters with a switch for each layer. Why it changed, an
 **Why separate systems for the phases:** a projectile leaves the hand and hits somewhere else, possibly never. Three small systems
 match how PoE2 splits a skill (F-005) and do not need events between emitters, which were not tested.
 
+**Particles that come from other particles** need no event either, which the toolset of Unreal could not add. Chance is the same sum in every emitter, so each child finds the way of the particle it comes from by
+itself: it is born together with it, moves by the modules of that emitter without being seen, and at the hit, the end or its own point on the way it becomes itself. It costs the movement of particles that nobody sees yet, for as
+long as the other one lives; so give a long-lived emitter few children.
+
+**What Unreal forgets.** Niagara leaves out the particle attributes that nobody reads, and to find them it follows only the last writer of each value. When two of our formulas change
+the velocity one after the other, what only the first one reads (such as a random drag) is lost after the first step, without a warning. So the exporter lists for each emitter what a step reads before it
+writes it. Nothing else is kept, and the memory of a particle stays small.
+
 **What "equal" means between our renderer and Niagara:** the same layers give the same picture for the same particle (parity sheet). Particles are the
-same one by one, also where chance made them: the exporter writes the sums of our random numbers into Niagara ([evidence](evidence/niagara-conformance.json): place, speed, size, colour and age). Only `curl_noise`
-has other swirls there, of the same strength and size, so what floats in it takes another way.
+same one by one, also where chance made them: the exporter writes the sums of our random numbers into Niagara ([evidence](evidence/niagara-conformance.json): place, speed, size, colour and age). `curl_noise` too is one field on both sides: the simplex noise that
+Niagara computes with "Evaluated (Ultra)", so an ember or a snowflake takes the same way in the preview and in the game. An emitter in the space of the world meets another part of the field at each place of the level.
 
 ## Operations
 
@@ -114,7 +123,7 @@ has other swirls there, of the same strength and size, so what floats in it take
 | `review --target niagara` | also the exported effect in Unreal, in the same scene: pictures, and a comparison with ours |
 | `publish` | copy to the folder of the catalogue |
 
-Exit codes follow the Toolbox: 0 passed, 2 a check failed, 1 invalid input. Each operation writes a JSON report. No operation opens a window.
+Exit codes follow the Toolbox: 0 passed, 2 a check failed, 1 invalid input. Each operation writes a JSON report. No operation opens a window: that is `uzvfx-view`, a program of its own over the same renderer (`12-render-base.md`, F-044).
 
 ## Folders
 

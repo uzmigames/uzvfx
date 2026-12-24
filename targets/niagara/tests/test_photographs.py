@@ -121,14 +121,15 @@ def constant(name: str) -> list[float]:
 
 
 def test_the_scene_in_unreal_is_that_of_our_renderer() -> None:
-    scene, common = ((SHADERS / name).read_text("utf8") for name in ("scene.hlsl", "common.hlsl"))
+    scene = (SHADERS / "scene.hlsl").read_text("utf8")
     outline = re.search(r"kFigure\[kRings \+ 1\] = \{[^\n]*\n(.*?)\};", scene, re.DOTALL)
     assert outline and numbers(outline[1].replace("float2", "")) == constant("FIGURE")
     assert re.search(r"kSides = (\d+)", scene)[1] == str(int(constant("SIDES")[0]))  # type: ignore[index]
-    sky = re.search(r"lerp\(float3\((.*?)\), float3\((.*?)\), normal\.z", common)
-    assert sky and [numbers(sky[1]), numbers(sky[2])] == [constant("SKY_DOWN"), constant("SKY_UP")]
-    sun = re.search(r"normalize\(float3\((.*?)\)\), view, smoke\) \* ([\d.]+);", common)
-    assert sun and numbers(sun[1]) == constant("TOWARDS_SUN") and numbers(sun[2]) == constant("SUN")
+    # The light of the review scene is what a frame has before the window changes it.
+    frame = (SHADERS.parents[1] / "src/render/renderer.cpp").read_text("utf8")
+    for name, field in (("SKY_UP", "sky"), ("SKY_DOWN", "ground"), ("SUN", "key"), ("TOWARDS_SUN", "toKey")):
+        given = re.search(rf"^    Vec3 {field}(.*);", frame, re.MULTILINE)
+        assert given and numbers(given[1].replace("f", ""))[: len(constant(name))] == constant(name), name
     # The floor: the same statements, but for the names of the places.
     floor = re.search(r"albedo = i\.position\.x.*?frame\.figure\.xy\)\)\);", scene, re.DOTALL)
     assert floor

@@ -68,6 +68,7 @@ const core_includes = [_][]const u8{
     "thirdparty/volk",              "thirdparty/vma/include",         "thirdparty/d3d12ma/include",
     "thirdparty/d3d12ma/src",       "thirdparty/directx-headers/include", "thirdparty/directx-headers/include/directx",
     "thirdparty/agility/build/native/include", "thirdparty/dxc/inc",  "thirdparty/zlib",
+    "thirdparty/imgui",
 };
 /// Always with -I: Zig looks into MinGW before the -isystem folders, and MinGW has a smaller directxmath.h.
 const math_include = "thirdparty/directxmath/Inc";
@@ -92,6 +93,20 @@ const zlib_sources = [_][]const u8{
     "inftrees.c", "trees.c",    "uncompr.c", "zutil.c",
 };
 
+const imgui_sources = [_][]const u8{
+    "imgui.cpp", "imgui_draw.cpp", "imgui_impl_win32.cpp", "imgui_tables.cpp", "imgui_widgets.cpp",
+};
+/// Of the program with a window. The command line has none of it.
+const view_sources = [_][]const u8{
+    "src/gpu/screen.cpp",
+    "src/view/app.cpp",
+    "src/view/app_ui.cpp",
+    "src/view/gui.cpp",
+    "src/view/orbit.cpp",
+    "src/view/player.cpp",
+    "src/view/shelf.cpp",
+};
+
 const own_sources = [_][]const u8{
     "src/core/files.cpp",
     "src/core/json.cpp",
@@ -113,6 +128,7 @@ const own_sources = [_][]const u8{
     "src/package/zip.cpp",
     "src/registry/registry.cpp",
     "src/render/assets.cpp",
+    "src/render/course.cpp",
     "src/render/effect.cpp",
     "src/render/preview.cpp",
     "src/render/renderer.cpp",
@@ -149,8 +165,21 @@ pub fn build(b: *std.Build) void {
     own_module.addCSourceFiles(.{ .files = &own_sources, .flags = &own_flags });
     const own = b.addLibrary(.{ .linkage = .static, .name = "uzvfxcore", .root_module = own_module });
 
+    const view_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
+    addIncludes(b, view_module);
+    view_module.addCSourceFiles(.{ .files = &view_sources, .flags = &own_flags });
+    // The gamepad of the backend would ask for another system library.
+    view_module.addCSourceFiles(.{ .root = b.path("thirdparty/imgui"), .files = &imgui_sources, .flags = &.{ "-std=c++23", "-DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD" } });
+    const view = b.addLibrary(.{ .linkage = .static, .name = "uzvfxview", .root_module = view_module });
+
     const exe = addProgram(b, "uzvfx", "src/main.cpp", &.{ own, core }, target, optimize);
     b.installArtifact(exe);
+    const viewer = addProgram(b, "uzvfx-view", "src/view/main.cpp", &.{ view, own, core }, target, optimize);
+    // No console beside the window.
+    viewer.subsystem = .Windows;
+    viewer.root_module.addWin32ResourceFile(.{ .file = b.path("src/view/window.rc") });
+    for ([_][]const u8{ "dwmapi", "imm32" }) |library| viewer.root_module.linkSystemLibrary(library, .{});
+    b.installArtifact(viewer);
     for (runtime_files) |file| {
         b.getInstallStep().dependOn(&b.addInstallBinFile(b.path(file[0]), file[1]).step);
     }
@@ -160,7 +189,7 @@ pub fn build(b: *std.Build) void {
         b.getInstallStep().dependOn(&b.addInstallBinFile(b.path(b.fmt("targets/niagara/{s}", .{file})), b.fmt("niagara/{s}", .{file})).step);
     }
 
-    const tests = addProgram(b, "uzvfx-tests", "tests/native_tests.cpp", &.{ own, core }, target, optimize);
+    const tests = addProgram(b, "uzvfx-tests", "tests/native_tests.cpp", &.{ view, own, core }, target, optimize);
     // Beside the program, where the runtime DLLs are.
     const install_tests = b.addInstallArtifact(tests, .{});
     const run_tests = b.addSystemCommand(&.{ b.getInstallPath(.bin, "uzvfx-tests.exe"), "zig-out/native-tests" });

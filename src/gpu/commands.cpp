@@ -142,6 +142,10 @@ void Commands::BeginPass(const Pass& pass) {
     m_inPass = true;
 }
 
+void Commands::Clip(const Area& area) {
+    m_list.SetScissor({static_cast<int32_t>(area.x), static_cast<int32_t>(area.y), static_cast<int32_t>(area.x + area.width), static_cast<int32_t>(area.y + area.height)});
+}
+
 void Commands::EndPass() {
     m_list.EndRenderPass();
     m_inPass = false;

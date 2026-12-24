@@ -56,6 +56,21 @@ def test_check_reports_changed_missing_and_unknown_files(folder: Path) -> None:
     ]
 
 
+def test_a_package_from_its_authors_is_checked_like_the_others(folder: Path) -> None:
+    with pytest.raises(SystemExit, match="no files"):
+        vendor.add(folder, "imgui", "https://example.org", COMMIT, "2026-12-24")
+    (folder / "imgui").mkdir()
+    (folder / "imgui/imgui.h").write_bytes(b"int c;\r\n")
+    assert vendor.check(folder) == ["imgui: not a vendored package"]
+    vendor.add(folder, "imgui", "https://example.org", COMMIT, "2026-12-24")
+    assert vendor.check(folder) == []
+    assert vendor.load(folder)["packages"]["imgui"]["source"] == "https://example.org"
+    (folder / "imgui/imgui.h").write_bytes(b"int d;\n")
+    assert vendor.check(folder) == ["imgui/imgui.h: differs from its record"]
+    with pytest.raises(SystemExit, match="already"):
+        vendor.add(folder, "imgui", "https://example.org", COMMIT, "2026-12-24")
+
+
 def test_a_recorded_change_must_be_named_and_described(folder: Path) -> None:
     (folder / "volk/src/a.cpp").write_bytes(b"int b;\n")
     vendor.record(folder, "volk/src/a.cpp", ["UZV-MOD-001"])

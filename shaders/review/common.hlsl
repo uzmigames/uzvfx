@@ -10,13 +10,19 @@ ConstantBuffer<Constants> c : register(b0);
 SamplerState clamped : register(s2);
 SamplerState wrapped : register(s3);
 
-// A camera, and the lights of its moment.
+// A camera, and the light around it (`GpuFrame` in src/render/renderer.cpp).
 struct Frame {
     float3 eye; float tan_x;
     float3 right; float tan_y;
     float3 up; uint first_light;
     float3 forward; uint light_count;
     float3 figure; uint emitters;     // one bit for each emitter that is shown
+    float3 sky; float air;            // light from above, and how much of the light the air gives back
+    float3 ground; uint flags;        // light from below
+    float3 key; float wet;            // the one strong light, and the share of the floor that is wet
+    float3 to_key; float unused_a;
+    float3 horizon; float unused_b;
+    uint4 mirror;                     // what the floor shows, each picture half as large as the one before
 };
 struct PointLight { float3 position; float radius; float3 color; uint emitter; };
 
@@ -31,6 +37,8 @@ struct Particle {
 };
 
 static const float kNear = 5;
+// `flags`. A mirrored camera stands below the floor and sees what the floor reflects.
+static const uint kMirrored = 1, kFigureStands = 2, kLines = 4, kReflects = 8;
 
 Frame CurrentFrame() { StructuredBuffer<Frame> frames = ResourceDescriptorHeap[c.frames]; return frames[c.frame]; }
 
@@ -58,8 +66,8 @@ float Reflected(float3 normal, float3 to, float3 view, float smoke) {
 // Light that a white surface, or white smoke, gives back.
 float3 SceneLight(Frame frame, float3 position, float3 normal, float smoke) {
     float3 view = normalize(frame.eye - position);
-    float3 light = lerp(float3(0.05, 0.052, 0.06), float3(0.10, 0.12, 0.16), normal.z * 0.5 + 0.5);
-    light += Reflected(normal, normalize(float3(-0.45, 0.5, 0.75)), view, smoke) * 0.22;
+    float3 light = lerp(frame.ground, frame.sky, normal.z * 0.5 + 0.5);
+    light += Reflected(normal, frame.to_key, view, smoke) * frame.key;
     StructuredBuffer<PointLight> lights = ResourceDescriptorHeap[c.lights];
     for (uint i = 0; i < frame.light_count; ++i) {
         PointLight p = lights[frame.first_light + i];

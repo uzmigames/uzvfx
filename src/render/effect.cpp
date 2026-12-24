@@ -108,6 +108,14 @@ public:
         for (const json::Value& item : AsArray(m_manifest.at("assets"))) LoadAsset(AsObject(item));
         for (const auto& [id, value] : Section(m_effect, "materials")) m_out.materials.push_back(LoadMaterial(id, AsObject(value)));
         for (const json::Value& item : AsArray(m_effect.at("emitters"))) m_out.emitters.push_back(LoadEmitter(AsObject(item)));
+        for (Emitter& emitter : m_out.emitters) {
+            if (!emitter.from) continue;
+            const json::Object& spawn = AsObject(AsObject(AsArray(m_effect.at("emitters"))[static_cast<size_t>(&emitter - m_out.emitters.data())]).at("spawn"));
+            emitter.from->leader = IndexOf(m_out.emitters, AsText(spawn.at("from")));
+            if (emitter.from->at != Origin::At::Path) continue;
+            const double longest = m_out.emitters[emitter.from->leader].life.Largest();
+            emitter.from->count = static_cast<uint32_t>(std::max(1.0, std::ceil(longest * emitter.from->rate - 1e-3)));
+        }
         return std::move(m_out);
     }
 
@@ -213,19 +221,35 @@ private:
         emitter.phase = IndexOf(m_out.phases, AsText(source.at("phase")));
         emitter.local = AsText(source.at("space")) == "local";
         const Object& spawn = AsObject(source.at("spawn"));
-        emitter.continuous = spawn.contains("rate");
-        emitter.amount = Read(spawn.at(emitter.continuous ? "rate" : "count"), "amount");
-        emitter.delay = Number(spawn, "delay", 0);
-        emitter.window = m_out.phases[emitter.phase].duration - emitter.delay;
-        if (const json::Value* duration = Find(spawn, "duration")) emitter.window = AsNumber(*duration);
+        if (spawn.contains("from")) {
+            Origin& from = emitter.from.emplace();
+            from.at = Among<Origin::At>(AsText(spawn.at("at")), {"hit", "death", "path"});
+            if (from.at == Origin::At::Path) from.rate = AsNumber(spawn.at("rate"));
+            else from.count = static_cast<uint32_t>(AsNumber(spawn.at("count")));
+            from.velocity = Number(spawn, "inherit_velocity", 0);
+            if (const json::Value* color = Find(spawn, "inherit_color")) from.color = std::get<bool>(color->data);
+        } else {
+            emitter.continuous = spawn.contains("rate");
+            emitter.amount = Read(spawn.at(emitter.continuous ? "rate" : "count"), "amount");
+            emitter.delay = Number(spawn, "delay", 0);
+            emitter.window = m_out.phases[emitter.phase].duration - emitter.delay;
+            if (const json::Value* duration = Find(spawn, "duration")) emitter.window = AsNumber(*duration);
+        }
         emitter.life = Read(source.at("life"), "life");
 
         const Object& init = Section(source, "init");
         const Object& shape = Section(init, "shape");
         if (!shape.empty()) {
-            emitter.shape.kind = Among<Shape::Kind>(AsText(shape.at("kind")), {"point", "disc", "sphere", "box", "line"});
+            emitter.shape.kind = Among<Shape::Kind>(AsText(shape.at("kind")), {"point", "disc", "sphere", "box", "line", "cylinder", "cone", "torus", "grid"});
             emitter.shape.radius = Number(shape, "radius", 0);
             emitter.shape.innerRadius = Number(shape, "inner_radius", 0);
+            emitter.shape.tubeRadius = Number(shape, "tube_radius", 0);
+            emitter.shape.height = Number(shape, "height", 0);
+            emitter.shape.arc = Number(shape, "arc", 360) * kPi / 180;
+            emitter.shape.slope = std::tan(Number(shape, "angle", 0) * kPi / 180);
+            if (const json::Value* count = Find(shape, "count")) {
+                for (size_t axis = 0; axis < 3; ++axis) emitter.shape.count[axis] = static_cast<uint32_t>(AsNumber(AsArray(*count)[axis]));
+            }
             if (const json::Value* size = Find(shape, "size")) emitter.shape.size = Vector(*size);
             emitter.shape.from = Read(shape, "from", {}, "shape");
             emitter.shape.to = Read(shape, "to", {}, "shape");

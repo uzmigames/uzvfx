@@ -80,6 +80,8 @@ public:
 
     void BeginPass(const Pass& pass);
     void EndPass();
+    /// Inside a pass: only this part of the picture, until the next one or the end of the pass.
+    void Clip(const Area& area);
 
     template <class Constants>
     void Dispatch(uz::RHIPipelineHandle pipeline, const Constants& constants, uint32_t x, uint32_t y = 1, uint32_t z = 1) {

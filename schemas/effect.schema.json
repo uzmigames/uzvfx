@@ -214,6 +214,30 @@
                 "delay": {"$ref": "#/$defs/delay"},
                 "duration": {"type": "number", "exclusiveMinimum": 0, "description": "Without it, until the phase ends."}
               }
+            },
+            {
+              "title": "hit", "type": "object", "additionalProperties": false, "required": ["from", "at", "count"],
+              "properties": {
+                "from": {"$ref": "#/$defs/leader"}, "at": {"const": "hit"},
+                "count": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "For each particle of the other emitter."},
+                "inherit_velocity": {"$ref": "#/$defs/inherit_velocity"}, "inherit_color": {"$ref": "#/$defs/inherit_color"}
+              }
+            },
+            {
+              "title": "death", "type": "object", "additionalProperties": false, "required": ["from", "at", "count"],
+              "properties": {
+                "from": {"$ref": "#/$defs/leader"}, "at": {"const": "death"},
+                "count": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "For each particle of the other emitter."},
+                "inherit_velocity": {"$ref": "#/$defs/inherit_velocity"}, "inherit_color": {"$ref": "#/$defs/inherit_color"}
+              }
+            },
+            {
+              "title": "path", "type": "object", "additionalProperties": false, "required": ["from", "at", "rate"],
+              "properties": {
+                "from": {"$ref": "#/$defs/leader"}, "at": {"const": "path"},
+                "rate": {"type": "number", "exclusiveMinimum": 0, "description": "Particles per second, from each particle of the other emitter while it lives."},
+                "inherit_velocity": {"$ref": "#/$defs/inherit_velocity"}, "inherit_color": {"$ref": "#/$defs/inherit_color"}
+              }
             }
           ]
         },
@@ -224,6 +248,12 @@
       }
     },
     "delay": {"type": "number", "minimum": 0, "default": 0, "description": "Seconds after the phase starts."},
+    "leader": {
+      "$ref": "#/$defs/id", "x-ref": "emitter",
+      "description": "The emitter whose particles give birth to these: when they first `hit` the floor of their `collide`, at their `death`, or all along their `path`. `position` and `velocity` are added to where and how fast that particle is. A curve in `life` or `init` is read at the time when that particle was born."
+    },
+    "inherit_velocity": {"type": "number", "default": 0, "description": "Share of the velocity of the particle that it comes from."},
+    "inherit_color": {"type": "boolean", "default": false, "description": "Multiplies the colour by the one that the other particle was born with."},
 
     "init": {
       "description": "Values of a particle when it is born.",
@@ -277,6 +307,7 @@
         "start_frame": {"$ref": "#/$defs/scalar", "default": 0, "description": "First frame of a flipbook."}
       }
     },
+    "arc": {"type": "number", "exclusiveMinimum": 0, "maximum": 360, "default": 360, "description": "Degrees around Z that are used, half of them on each side of forward."},
     "shape": {
       "oneOf": [
         {
@@ -287,14 +318,46 @@
           "title": "disc", "type": "object", "additionalProperties": false, "required": ["kind", "radius"],
           "properties": {
             "kind": {"const": "disc"}, "radius": {"type": "number", "exclusiveMinimum": 0},
-            "inner_radius": {"type": "number", "minimum": 0, "default": 0}
+            "inner_radius": {"type": "number", "minimum": 0, "default": 0}, "arc": {"$ref": "#/$defs/arc"}
           }
         },
         {
           "title": "sphere", "type": "object", "additionalProperties": false, "required": ["kind", "radius"],
           "properties": {
             "kind": {"const": "sphere"}, "radius": {"type": "number", "exclusiveMinimum": 0},
-            "inner_radius": {"type": "number", "minimum": 0, "default": 0}
+            "inner_radius": {"type": "number", "minimum": 0, "default": 0}, "arc": {"$ref": "#/$defs/arc"}
+          }
+        },
+        {
+          "title": "cylinder", "type": "object", "additionalProperties": false, "required": ["kind", "radius", "height"],
+          "description": "It stands on Z, with its centre in the middle of its height.",
+          "properties": {
+            "kind": {"const": "cylinder"}, "radius": {"type": "number", "exclusiveMinimum": 0}, "height": {"type": "number", "exclusiveMinimum": 0},
+            "inner_radius": {"type": "number", "minimum": 0, "default": 0}, "arc": {"$ref": "#/$defs/arc"}
+          }
+        },
+        {
+          "title": "cone", "type": "object", "additionalProperties": false, "required": ["kind", "angle", "height"],
+          "description": "Its tip is the centre, and it opens upward.",
+          "properties": {
+            "kind": {"const": "cone"}, "height": {"type": "number", "exclusiveMinimum": 0},
+            "angle": {"type": "number", "exclusiveMinimum": 0, "maximum": 85, "description": "Between the axis and the side."}, "arc": {"$ref": "#/$defs/arc"}
+          }
+        },
+        {
+          "title": "torus", "type": "object", "additionalProperties": false, "required": ["kind", "radius", "tube_radius"],
+          "description": "It lies on the floor.",
+          "properties": {
+            "kind": {"const": "torus"}, "radius": {"type": "number", "exclusiveMinimum": 0, "description": "From its centre to the middle of the tube."},
+            "tube_radius": {"type": "number", "exclusiveMinimum": 0}, "arc": {"$ref": "#/$defs/arc"}
+          }
+        },
+        {
+          "title": "grid", "type": "object", "additionalProperties": false, "required": ["kind", "count", "size"],
+          "description": "Not by chance: one particle after another takes the next place, first along X, then Y, then Z, and then from the start again.",
+          "properties": {
+            "kind": {"const": "grid"}, "size": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0}},
+            "count": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 1, "maximum": 100}, "description": "Places along each axis; each is in the middle of its part of the size."}
           }
         },
         {
@@ -321,7 +384,7 @@
         {
           "title": "curl_noise", "type": "object", "additionalProperties": false, "required": ["module", "strength", "scale"],
           "properties": {
-            "module": {"const": "curl_noise"}, "strength": {"$ref": "#/$defs/scalar", "description": "cm/s²."},
+            "module": {"const": "curl_noise"}, "strength": {"$ref": "#/$defs/scalar", "description": "cm/s², the same nearly everywhere; only the direction turns."},
             "scale": {"type": "number", "exclusiveMinimum": 0, "description": "Turns of the noise per centimetre."},
             "scroll": {"$ref": "#/$defs/number3", "default": [0, 0, 0], "description": "Movement of the noise, cm/s."}
           }

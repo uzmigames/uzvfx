@@ -2,6 +2,7 @@
 
 #include "core/png.h"
 #include "gpu/core_log.h"
+#include "render/course.h"
 #include "render/renderer.h"
 
 #include <algorithm>
@@ -28,11 +29,6 @@ constexpr size_t kLooksPerEmitter = 8, kPairsPerEmitter = 24;
 constexpr double kLeastSeen = 0.0001;  ///< Share of the picture, which is as large as the bounds.
 constexpr double kMostTail = 2;        ///< Seconds that something may live after the last phase.
 constexpr double kMostJump = 0.25;     ///< Share of an emitter that may change in one step where a loop starts again.
-/// Particles times steps, where a birth counts as ten: about ten seconds of work.
-constexpr double kMostWork = 20'000'000;
-constexpr double kMostParticles = 100'000;
-constexpr uint64_t kMostTextureBytes = uint64_t{2} << 30;
-constexpr size_t kMostVertices = 4'000'000;
 
 double Round(double value, int digits) {
     const double scale = std::pow(10, digits);
@@ -79,59 +75,6 @@ std::string ToPng(const Drawing& drawing) {
     return EncodePng(drawing.width, drawing.height, 3, rgb);
 }
 
-/// What happens when, in steps of the simulation, and what one run through it shows.
-struct Course {
-    int64_t cycles = 1;
-    int64_t first = 0, last = 0;  ///< The part to show.
-    Box box;
-    size_t most = 0, lost = 0;
-    double tail = 0;      ///< Seconds from the end of the last phase to that of the last particle.
-    Object events;        ///< The step at which each happens.
-    std::string problem;  ///< Why it cannot be drawn.
-};
-
-Course RunThrough(const Effect& effect, int64_t particles, const std::vector<float>& reach) {
-    Course course;
-    double life = 0;
-    for (const Emitter& emitter : effect.emitters) life = std::max(life, double{emitter.life.Largest()});
-    const auto steps = [](double seconds) { return static_cast<int64_t>(std::llround(std::min(seconds, 1e12) * Simulation::kStepsPerSecond)); };
-    const double wait = effect.loop ? std::ceil(life / effect.duration) * effect.duration : 0;
-    double whole = wait + effect.duration + (effect.loop ? 0 : life);
-    for (const Phase& phase : effect.phases) whole += phase.event.empty() ? 0 : phase.duration + life;
-    double alive = std::max(1.0, static_cast<double>(particles)), births = 0;
-    for (const Emitter& emitter : effect.emitters) {
-        const double amount = emitter.amount.Largest(), own = emitter.life.Largest();
-        if (emitter.continuous) alive += amount * (std::max(own, Simulation::kShortestLife) - own);
-        const bool timed = effect.phases[emitter.phase].event.empty();
-        births += amount * (emitter.continuous ? emitter.window : 1) * (timed ? wait / effect.duration + 1 : 1);
-    }
-    if (!(alive <= kMostParticles && alive * whole * Simulation::kStepsPerSecond + births * 10 <= kMostWork)) {
-        char text[160];
-        std::snprintf(text, sizeof(text), "is too much to simulate: up to %.0f particles at once and %.3g births, for %.0f s", alive, births, whole);
-        course.problem = text;
-        return course;
-    }
-    // A loop is shown once all its particles have been replaced, as the game sees it.
-    course.cycles = static_cast<int64_t>(std::llround(wait / effect.duration)) + 1;
-    course.first = steps(wait);
-    course.last = steps(wait + effect.duration);
-    Simulation simulation(effect, course.cycles);
-    const bool events = std::any_of(effect.phases.begin(), effect.phases.end(), [](const Phase& phase) { return !phase.event.empty(); });
-    const bool endless = effect.loop && !events;
-    while (endless ? simulation.Steps() < course.last : !simulation.Finished()) {
-        simulation.Step();
-        course.box.Add(Extent(effect, simulation, reach));
-        course.most = std::max(course.most, simulation.Alive());
-    }
-    course.last = simulation.Steps();
-    course.lost = simulation.Lost();
-    course.tail = endless ? 0 : simulation.Time() - simulation.End();
-    for (size_t i = 0; i < effect.phases.size(); ++i) {
-        if (const std::string& event = effect.phases[i].event; !event.empty()) course.events[event] = steps(simulation.EventStart(i));
-    }
-    return course;
-}
-
 Object ToJson(const Measurement& measurement) {
     return {{"coverage", Round(measurement.coverage, 4)}, {"light", Round(measurement.light, 3)}, {"peak", Round(measurement.peak, 2)},
             {"overdraw", Round(measurement.overdraw, 2)}, {"most_overdraw", Round(measurement.mostOverdraw, 0)}};
@@ -152,22 +95,7 @@ public:
     /// Fills `report`, and `errors` and `warnings` in it.
     void Run(Object& report, Object& times, package::Files& out) {
         const auto start = Clock::now();
-        std::vector<Picture> pictures;
-        std::vector<Triangles> meshes;
-        std::vector<float> reach;
-        uint64_t bytes = 0;
-        for (const TextureAsset& texture : m_effect.textures) {
-            bytes += MemoryOf(texture, m_files);
-            if (bytes > kMostTextureBytes) throw package::PackageError(texture.file, "brings the textures above " + std::to_string(kMostTextureBytes >> 30) + " GiB of memory");
-        }
-        for (const TextureAsset& texture : m_effect.textures) pictures.push_back(LoadPicture(texture, m_files));
-        size_t vertices = 0;
-        for (const MeshAsset& mesh : m_effect.meshes) {
-            const Triangles& added = meshes.emplace_back(LoadMesh(mesh, m_files));
-            reach.push_back(added.reach);
-            vertices += std::max(added.vertices.size(), added.indices.size() / 3);
-            if (vertices > kMostVertices) throw package::PackageError(mesh.file, "brings the meshes above " + std::to_string(kMostVertices / 1'000'000) + " million vertices");
-        }
+        const auto [pictures, meshes, reach] = LoadAssets(m_effect, m_files);
         Time(times, "assets", start);
 
         auto stage = Clock::now();
@@ -184,7 +112,8 @@ public:
         Time(times, "device", stage);
         stage = Clock::now();
         Shaders shaders(ExecutableFolder() / "shader-cache");
-        SceneRenderer renderer(device, shaders, m_effect, m_files, pictures, meshes, recorder);
+        SceneRenderer renderer(device, shaders, m_effect, m_files, pictures, meshes);
+        renderer.Load(recorder);
         Time(times, "shaders", stage);
         report["shaders"] = Object{{"cached", int64_t{shaders.GetStats().hits}}, {"compiled", int64_t{shaders.GetStats().compiled}}};
 
@@ -216,7 +145,8 @@ public:
             }
             taken.clear();
             for (size_t i = 0; i < kChances * frames; ++i) taken.push_back({i, close, cell});
-            SceneRenderer drawn(device, shaders, m_effect, m_files, pictures, meshes, again);
+            SceneRenderer drawn(device, shaders, m_effect, m_files, pictures, meshes);
+            drawn.Load(again);
             drawn.Draw(kSheetCell, kSheetCell, taken, [&](size_t shot, const std::vector<std::byte>& light) { m_options.light(static_cast<uint32_t>(shot / frames) + 1, shot % frames + 1, light); });
         }
         if (m_options.judge) Judge(device, shaders, pictures, meshes, reach, course, close, report);
@@ -307,7 +237,8 @@ private:
         for (size_t e = 0; e < present.size(); ++e) looks.push_back(LooksAt(e, present[e], follows, camera, shots));
         const auto count = static_cast<uint32_t>(shots.size());
         for (uint32_t i = 0; i < count; ++i) shots[i].area = {i % kMomentColumns * kMomentCell, i / kMomentColumns * kMomentCell, kMomentCell, kMomentCell};
-        SceneRenderer renderer(device, shaders, m_effect, m_files, pictures, meshes, recorder);
+        SceneRenderer renderer(device, shaders, m_effect, m_files, pictures, meshes);
+        renderer.Load(recorder);
         const Drawing drawing = renderer.Draw(kMomentColumns * kMomentCell, (count + kMomentColumns - 1) / kMomentColumns * kMomentCell, shots);
 
         auto &errors = std::get<Array>(report.at("errors").data), &warnings = std::get<Array>(report.at("warnings").data);

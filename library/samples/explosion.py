@@ -2,6 +2,7 @@
 
 from library.kit import (
     Sample,
+    born,
     chance,
     cone,
     curve,
@@ -40,6 +41,7 @@ SAMPLE = Sample(
             "fire_heat": smooth([0, 0.32], [0.25, 0.05], [1, -0.35]),
             "smoke_wear": smooth([0, 0.12], [0.5, 0.24], [1, 0.85]),
             "smoke_show": smooth([0, 0], [0.12, 0.85], [0.5, 0.7], [1, 0]),
+            "trail_show": smooth([0, 0], [0.12, 0.5], [0.4, 0.3], [1, 0]),
             "dust_show": smooth([0, 0], [0.1, 0.85], [0.4, 0.6], [1, 0]),
             "cooling": smooth([0, 1, 1, 1], [0.4, 1, 0.5, 0.22], [1, 0.25, 0.04, 0.01]),
             "lamp": linear([0, 90], [0.12, 60], [0.4, 16], [1, 0]),
@@ -111,6 +113,15 @@ SAMPLE = Sample(
                     "color": [0.2, 0.17, 0.14],
                 },
                 [GRAVITY, do("spin", chance(-500, 500)), do("scale_size", curve("whole")), floor(0.36, 0.5, 32)],
+            ),
+            emitter(
+                "trails",
+                "blast",
+                born("rocks", "path", 16, 0.12),
+                chance(0.35, 0.8),
+                sprite("trail"),
+                {"size": chance(38, 64), "rotation": chance(-180, 180), "color": [0.13, 0.11, 0.095]},
+                [do("scale_size", curve("roll"))],
             ),
             emitter(
                 "fireball",
@@ -189,6 +200,7 @@ SAMPLE = Sample(
             },
             "dust": smoke_material(curve("smoke_wear"), curve("dust_show"), tile=0.5, soft=50),
             "smoke": smoke_material(curve("smoke_wear"), curve("smoke_show"), tile=0.6, softness=0.42, soft=60),
+            "trail": smoke_material(curve("smoke_wear"), curve("trail_show"), tile=0.5, softness=0.5, soft=20),
             "stone": {"blend": "solid", "lighting": "lit", "two_sided": False, "layers": [use("coverage", value=1)]},
             "fire": {
                 "blend": "cover",
@@ -224,7 +236,7 @@ SAMPLE = Sample(
             "flash": glow(3, 60),
         },
         "tiers": {
-            "low": {"spawn_scale": 0.5, "disable": ["dust", "rocks"]},
+            "low": {"spawn_scale": 0.5, "disable": ["dust", "rocks", "trails"]},
             "medium": {"spawn_scale": 0.75},
         },
     },

@@ -422,7 +422,8 @@ private:
             const std::string path = Step("/emitters", i), &id = AsText(emitter.at("id"));
             if (!ids.insert(id).second) Error(kEffect, path + "/id", "'" + id + "' is used twice");
             passes += AsArray(emitter.at("render")).size();
-            total += CheckSpawn(path + "/spawn", emitter);
+            CheckSpawn(path + "/spawn", emitter);
+            total += Most(emitter);
             CheckShape(path + "/init", Section(emitter, "init"));
             for (size_t r = 0; r < AsArray(emitter.at("render")).size(); ++r) {
                 const Object& renderer = AsObject(AsArray(emitter.at("render"))[r]);
@@ -444,24 +445,63 @@ private:
         if (total > (level ? kManyParticlesInLevel : kManyParticles)) Warn("/emitters", "up to about " + Plain(std::ceil(total)) + " particles at once; more than " + Plain(level ? kManyParticlesInLevel : kManyParticles) + " is unusual");
     }
 
-    /// Checks the times of a spawn, and returns the most particles it can have alive.
-    double CheckSpawn(const std::string& path, const Object& emitter) {
+    /// The most particles that it can have alive.
+    double Most(const Object& emitter) const {
         const Object& spawn = AsObject(emitter.at("spawn"));
+        const bool loop = std::get<bool>(m_effect->at("loop").data);
+        const double life = Largest(emitter.at("life")), phase = AsNumber(Item("phases", AsText(emitter.at("phase")))->at("duration"));
+        if (const Value* from = Find(spawn, "from")) {
+            const Object& leader = *Item("emitters", AsText(*from));
+            if (Find(AsObject(leader.at("spawn")), "from")) return 0;  // an error, and maybe a circle
+            const Value* stream = Find(AsObject(leader.at("spawn")), "rate");
+            const double leads = Largest(leader.at("life"));
+            if (const Value* rate = Find(spawn, "rate")) return Most(leader) * AsNumber(*rate) * (stream ? life : std::min(life, leads));
+            return AsNumber(spawn.at("count")) * (stream ? Largest(*stream) * life : Most(leader));
+        }
+        if (const Value* count = Find(spawn, "count")) return Largest(*count) * (loop ? std::ceil(life / AsNumber(m_effect->at("duration"))) : 1);
+        const Value *delay = Find(spawn, "delay"), *duration = Find(spawn, "duration");
+        const double window = duration ? AsNumber(*duration) : phase - (delay ? AsNumber(*delay) : 0);
+        return Largest(spawn.at("rate")) * (loop ? life : std::min(life, window));
+    }
+
+    /// Checks what is asked of the emitter that these particles come from.
+    void CheckLeader(const std::string& path, const Object& emitter, const Object& spawn) {
+        const std::string &name = AsText(spawn.at("from")), &at = AsText(spawn.at("at")), from = path + "/from";
+        const Object& leader = *Item("emitters", name);
+        if (Find(AsObject(leader.at("spawn")), "from")) {
+            Error(kEffect, from, "'" + name + "' comes from another emitter itself; only one that does not can be named");
+            return;
+        }
+        for (const char* key : {"phase", "space"}) {
+            if (leader.at(key) != emitter.at(key)) Error(kEffect, from, "'" + name + "' has another " + key + "; both need the same");
+        }
+        const Value* modules = Find(leader, "simulate");
+        const auto collides = [](const Value& module) { return AsText(AsObject(module).at("module")) == "collide"; };
+        if (at == "hit" && !(modules && std::any_of(AsArray(*modules).begin(), AsArray(*modules).end(), collides))) Error(kEffect, from, "'" + name + "' never hits anything: it has no module 'collide'");
+        const Value& life = leader.at("life");
+        if (at == "path" && life.IsObject() && Find(AsObject(life), "parameter")) Error(kEffect, from, "the life of '" + name + "' is a parameter, but how many are born depends on it");
+        const Array& renderers = AsArray(emitter.at("render"));
+        for (size_t r = 0; r < renderers.size(); ++r) {
+            if (AsText(AsObject(renderers[r]).at("kind")) == "ribbon") Error(kEffect, Step(path.substr(0, path.rfind('/')) + "/render", r), "a ribbon would join what comes from different particles");
+        }
+    }
+
+    /// Checks the times of a spawn.
+    void CheckSpawn(const std::string& path, const Object& emitter) {
+        const Object& spawn = AsObject(emitter.at("spawn"));
+        if (Find(spawn, "from")) return CheckLeader(path, emitter, spawn);
         const double phase = AsNumber(Item("phases", AsText(emitter.at("phase")))->at("duration"));
         const Value* delay = Find(spawn, "delay");
-        const double start = delay ? AsNumber(*delay) : 0, life = Largest(emitter.at("life"));
+        const double start = delay ? AsNumber(*delay) : 0;
         if (start >= phase) Error(kEffect, path + "/delay", "is not inside the phase, which lasts " + Plain(phase) + " s");
         if (const Value* count = Find(spawn, "count")) {
             const double most = Largest(*count);
             if (most > kManyInOneFrame) Warn(path + "/count", Plain(most) + " particles in one frame; spread them over several");
-            const bool loop = std::get<bool>(m_effect->at("loop").data);
-            return most * (loop ? std::ceil(life / AsNumber(m_effect->at("duration"))) : 1);
+            return;
         }
         const Value* duration = Find(spawn, "duration");
         const double window = duration ? AsNumber(*duration) : phase - start;
         if (start + window > phase * 1.000001) Error(kEffect, path + "/duration", "ends after the phase, which lasts " + Plain(phase) + " s");
-        const bool endless = std::get<bool>(m_effect->at("loop").data);
-        return Largest(spawn.at("rate")) * (endless ? life : std::min(life, window));
     }
 
     static bool IsZero(const Value& vector) {
@@ -471,6 +511,7 @@ private:
     void CheckShape(const std::string& path, const Object& init) {
         const Object& shape = Section(init, "shape");
         if (const Value* inner = Find(shape, "inner_radius"); inner && AsNumber(*inner) > AsNumber(shape.at("radius"))) Error(kEffect, path + "/shape/inner_radius", "is larger than the radius");
+        if (const Value* tube = Find(shape, "tube_radius"); tube && AsNumber(*tube) > AsNumber(shape.at("radius"))) Error(kEffect, path + "/shape/tube_radius", "is larger than the radius");
         const Value* velocity = Find(init, "velocity");
         for (size_t i = 0; velocity && i < AsArray(*velocity).size(); ++i) {
             const Value* direction = Find(AsObject(AsArray(*velocity)[i]), "direction");

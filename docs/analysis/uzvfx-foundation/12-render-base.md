@@ -57,6 +57,9 @@ Evidence: [evidence/render-core-spike.json](evidence/render-core-spike.json) and
   fix in `engine\math\mat4.cpp` ("clip w must not include +1"), which UzPainter's copy lacks. UzVFX has it as its first logged change (`UZV-MOD-001`).
 - **Log defect in the core:** `LogFlushAll` flushes the loggers registered in spdlog, but the core never registers its own (`engine\logging\log.cpp`), so it writes
   nothing. In the spike the log stayed empty before a crash. UzPainter calls the same function. Corrected here (`UZV-MOD-002`), and called before every piece of GPU work.
+- **Pipeline defect in the core:** the pool keeps what a slot held, and only a compute pipeline sets `isCompute`. A graphics pipeline in the slot of a released compute pipeline stayed marked as compute, so its
+  root constants were lost and it drew with the textures of the draw before it. It shows only in a program that releases pipelines and makes others: the window did from the second effect on. Corrected here (`UZV-MOD-003`);
+  UzEngine and UzPainter still have it.
 - **Link trap:** the core must be linked as a static library, as UzPainter does. With its sources compiled straight into the executable, the process aborts while the device
   is created. The cause was not identified.
 - **Confidence:** high.
@@ -72,7 +75,7 @@ Evidence: [evidence/render-core-spike.json](evidence/render-core-spike.json) and
   3. a parity sheet draws every layer in both and compares them (task 5 of the plan).
 - **What stays different on purpose:** bloom, exposure, shadows and scene light belong to each engine. Our preview is for **working**; the owner's verdict is still given in
   Unreal (gate 4).
-- **Confidence:** high. All twelve layers were compared: `evidence/parity.json`. Not measured: whether `Custom` nodes cost Unreal some shader optimisation.
+- **Confidence:** high. All thirteen layers were compared: `evidence/parity.json`. Not measured: whether `Custom` nodes cost Unreal some shader optimisation.
 
 ## F-040 — Our renderer keeps the format honest and opens the GPU generators
 
@@ -106,3 +109,18 @@ Evidence: [evidence/render-core-spike.json](evidence/render-core-spike.json) and
 1. One effect, one review scene, one camera set. No level, no editor, no game loop.
 2. It implements what the format describes and what the exporter supports; nothing else.
 3. It never delays Niagara: tasks 3 and 4 of the plan are independent.
+
+## F-044 — The preview window is a second program over the same renderer
+
+| Choice | Why |
+|---|---|
+| **`uzvfx-view.exe`, and not an option of `uzvfx`** | what runs without a window never links the code of one |
+| **`SceneRenderer::Show`** beside `Draw` | the same shaders, particles and order; only the set, the bloom, the exposure and the finish are of the window. `Draw`, which the review measures, did not change |
+| **The camera frames what the effect paints most** (`Course::body`) | the declared bounds hold the last spark, and an effect framed by them is small. The box leaves out a thirtieth of what is painted at each side |
+| **Dear ImGui, drawn by our own layer** | one device and one way to make a pipeline. Its Windows backend gives keys and mouse |
+| **Files are read in the background, and again when they change** | an effect that no longer passes the validation leaves the last picture on screen, with the error over it |
+| **At rest nothing is drawn** | the window waits for a touch or a changed file, so it can stay open beside other work |
+
+- **Evidence:** `tests/test_view.py`; `TestPlayer`, `TestOrbit`, `TestBody` and `TestDevice` in `tests/native_tests.cpp`.
+- **Not there:** a root that moves, several copies at once, sound, saving a changed parameter.
+- **Confidence:** high for what the tests check; the look of the set was judged by eye.
