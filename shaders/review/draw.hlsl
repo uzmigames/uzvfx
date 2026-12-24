@@ -101,10 +101,24 @@ Varying RibbonVS(uint v : SV_VertexID, uint instance : SV_InstanceID) {
     return o;
 }
 
-// The whole picture; the pixel shader keeps what lies in the box of the decal or of the volume.
+// The part of the picture that the box of the decal or of the volume can cover: all of it when the box reaches behind the
+// camera. The pixel shader keeps what lies in the box.
 Varying DecalVS(uint v : SV_VertexID, uint instance : SV_InstanceID) {
     Frame frame = CurrentFrame();
-    float2 at = float2(v == 1 ? 3 : -1, v == 2 ? 3 : -1);
+    Particle p = ReadParticle(instance);
+    float3 up = float3(1, 0, 0), right = float3(0, 1, 0);
+    Rotate(right, up, p.rotation);
+    float bottom = kDecal ? -Binding(0).w : 0, top = kDecal ? 1 : Binding(0).w;
+    float2 low = 1, high = -1;
+    for (uint corner = 0; corner < 8; ++corner) {
+        float2 side = (float2(corner & 1, corner >> 1 & 1) - 0.5) * p.size;
+        float3 to = p.position + right * side.x + up * side.y + float3(0, 0, corner & 4 ? top : bottom) - frame.eye;
+        float ahead = dot(to, frame.forward);
+        float2 seen = float2(dot(to, frame.right) / frame.tan_x, dot(to, frame.up) / frame.tan_y) / max(ahead, 1e-3);
+        low = min(low, ahead < 1 ? -1 : seen);
+        high = max(high, ahead < 1 ? 1 : seen);
+    }
+    float2 at = lerp(max(low, -1), min(high, 1), kCorners[v]);
     Varying o;
     o.clip = float4(at, 0.5, 1);
     o.position = frame.eye + frame.forward + frame.right * (at.x * frame.tan_x) + frame.up * (at.y * frame.tan_y);

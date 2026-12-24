@@ -53,7 +53,7 @@ is seen twice between two frames.
 ### Drops
 
 Water that is hit is not a gas: it flies, falls and tears into drops. With `drops`, the sources throw up to 80,000 of them. The place of each at any time is known from its throw, its weight and the air that
-holds it back, so nothing is computed step by step. They are added up in the same grid, and drawn, shaded and written as smoke is. Three sheets come from it: `splash`, the white crown; `surge`, the water that
+holds it back, so nothing is computed step by step. They are added up in the same grid, and drawn, shaded and written as smoke is. Four sheets come from it: `spurt`, thick strands that fly from a point; `splash`, the white crown; `surge`, the water that
 runs over the ground; `stream`, what follows a blade.
 
 | Rule | Why |

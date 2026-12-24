@@ -62,6 +62,17 @@ def turning(count: int, low: float, high: float, spin: float, up: float, uneven:
     return made
 
 
+def spurting(count: int, seed: int, wide: float) -> list[Json]:
+    """Thin jets from one point, upwards, each up to `wide` to the side: the straightest go the farthest."""
+    dice, made = random.Random(seed), []
+    for _ in range(count):
+        angle, aside = dice.uniform(0, 2 * math.pi), wide * dice.random()
+        way = (aside * math.cos(angle), aside * math.sin(angle), 1.0)
+        one = jet(way, (way[0] * 0.03, way[1] * 0.03, 0.05), dice.uniform(0.005, 0.01), dice.uniform(0.7, 1.15))
+        made.append({**one, "smoke": 14, "uneven": 0.32, "lumps": 52, "to": round(dice.uniform(0.02, 0.05), 3)})
+    return made
+
+
 def each(jets: list[Json], **more: float) -> list[Json]:
     return [{**one, **more} for one in jets]
 
@@ -151,6 +162,22 @@ SIMULATIONS: dict[str, Json] = {
                 "lumps": 8,
             }
         ],
+    },
+    # Something thick that spurts from a point, upwards in the picture: strands that part into drops. It hardly falls,
+    # because the picture is turned to where it flies.
+    "spurt": {
+        "seconds": 0.8,
+        "begin": 0.03,
+        "pace": 1.4,
+        "cells": 256,
+        "depth": 0.6,
+        "seed": 11,
+        "lift": -0.5,
+        "drag": 0,
+        "fade": 1.6,
+        "drops": {"count": 9000, "size": 0.005, "stretch": 1, "spray": 0.03},
+        "look": {"thickness": 300, "glow": 0, "shade": 0.35, "scatter": 0.3},
+        "sources": spurting(20, 5, 0.5),
     },
     # Water that is hit: a crown of spikes, white with foam, which falls back.
     "splash": {

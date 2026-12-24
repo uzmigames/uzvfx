@@ -50,6 +50,10 @@ def unit(p: Point) -> Point:
     return p[0] / size, p[1] / size, p[2] / size
 
 
+def cross(a: Point, b: Point) -> Point:
+    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+
+
 def flat(name: str, faces: list[tuple[Point, Point, Point]]) -> bytes:
     """Every triangle with a normal of its own: stone and ice. Seen from outside the corners go counter-clockwise."""
     corners: list[Corner] = []
@@ -251,6 +255,79 @@ def jet(v: float) -> tuple[float, float]:
     return 0.03 + 0.8 * seconds, JET * seconds - 4.905 * seconds * seconds
 
 
+def hoops(name: str, ways: list[tuple[Callable[[float], Point], int, int, float, Callable[[float], float]]]) -> bytes:
+    """Closed rods: for each its line from 0 to 1, how often it is cut along and around, how thick it is, and the u of
+    each place."""
+    corners: list[Corner] = []
+    triangles = []
+    for line, cuts, sides, thick, u in ways:
+        first = len(corners)
+        for cut in range(cuts + 1):
+            at, before, after = line(cut / cuts), line((cut - 0.5) / cuts), line((cut + 0.5) / cuts)
+            way = unit((after[0] - before[0], after[1] - before[1], after[2] - before[2]))
+            middle = [sum(line(i / 8)[axis] for i in range(8)) / 8 for axis in range(3)]
+            out = (at[0] - middle[0], at[1] - middle[1], at[2] - middle[2])
+            along = sum(out[axis] * way[axis] for axis in range(3))
+            out = unit((out[0] - along * way[0], out[1] - along * way[1], out[2] - along * way[2]))
+            side = cross(way, out)
+            for turn in range(sides + 1):
+                angle = 2 * math.pi * turn / sides
+                x, y = math.cos(angle), math.sin(angle)
+                normal = (out[0] * x + side[0] * y, out[1] * x + side[1] * y, out[2] * x + side[2] * y)
+                place = (at[0] + normal[0] * thick, at[1] + normal[1] * thick, at[2] + normal[2] * thick)
+                corners.append((place, normal, (u(cut / cuts), 0.3 + 0.4 * turn / sides)))
+        for cut in range(cuts):
+            for turn in range(sides):
+                a = first + cut * (sides + 1) + turn
+                b = a + sides + 1
+                triangles += [(a, a + 1, b + 1), (a, b + 1, b)]
+    return glb(name, corners, triangles)
+
+
+ANCHORS = [(-2.3, -1.7), (0.0, -1.7), (2.3, -1.7), (-2.3, 1.7), (0.0, 1.7), (2.3, 1.7)]  # the places of a grid 3 x 2
+COLLAR, HIGH = 0.3, 1.05
+
+
+def chains() -> bytes:
+    """Six chains, from under the floor at `ANCHORS` to an iron ring that hangs 1.05 m high. u runs along each from
+    0.35 in the ground to 1 at the ring, and each begins a little later than the one before it; v is around the rod."""
+    ways: list[tuple[Callable[[float], Point], int, int, float, Callable[[float], float]]] = []
+    for number, (x, z) in enumerate(ANCHORS):
+        far = math.hypot(x, z)
+        begin, end = (x * 1.06, -0.2, z * 1.06), (x / far * COLLAR, HIGH, z / far * COLLAR)
+        links = round(math.dist(begin, end) / 0.17)
+
+        def on(t: float, begin: Point = begin, end: Point = end) -> Point:
+            x, y, z = (a + (b - a) * t for a, b in zip(begin, end, strict=True))
+            return x, y - 0.14 * math.sin(math.pi * t), z
+
+        for link in range(links):
+            middle, half = (link + 0.5) / links, 0.5 / links
+            a, b = on(middle - half), on(middle + half)
+            way = unit((b[0] - a[0], b[1] - a[1], b[2] - a[2]))
+            place, level = on(middle), unit(cross(way, (0.0, 1.0, 0.0)))
+            tilt = math.radians(90 * (link % 2) + 14 * math.sin(link * 2.4 + number))
+            upright = cross(level, way)
+            wide = [level[axis] * math.cos(tilt) + upright[axis] * math.sin(tilt) for axis in range(3)]
+
+            def line(t: float, at: Point = place, way: Point = way, wide: tuple[float, ...] = tuple(wide)) -> Point:
+                x, y = math.cos(2 * math.pi * t), math.sin(2 * math.pi * t)
+                long, across = 0.055 * (1 if x > 0 else -1) * min(abs(x) * 3, 1) + 0.055 * x, 0.066 * y
+                return (
+                    at[0] + way[0] * long + wide[0] * across,
+                    at[1] + way[1] * long + wide[1] * across,
+                    at[2] + way[2] * long + wide[2] * across,
+                )
+
+            late = 0.35 + 0.03 * number
+            ways.append((line, 12, 5, 0.021, lambda t, u=late + (1 - late) * middle: u))  # type: ignore[misc]
+
+    def ring(t: float) -> Point:
+        return math.cos(2 * math.pi * t) * COLLAR, HIGH, math.sin(2 * math.pi * t) * COLLAR
+
+    return hoops("chains", [*ways, (ring, 28, 8, 0.045, lambda t: 1.0)])
+
+
 MESHES: dict[str, Callable[[], bytes]] = {
     "rock": rock,
     "crystal": crystal,
@@ -274,6 +351,7 @@ MESHES: dict[str, Callable[[], bytes]] = {
     "pool": lambda: turned("pool", 48, 12, lambda v: (1.0 - v, 0.1 - 0.13 * (1 - v) ** 8)),
     "curtain": lambda: sheet("curtain", 24, 24, curtain),
     "jet": lambda: turned("jet", 32, 32, jet),
+    "chains": chains,
     # A funnel that opens upwards, 1 m high.
     "funnel": lambda: turned("funnel", 48, 16, lambda v: (0.05 + 0.27 * v**1.7, v)),
 }

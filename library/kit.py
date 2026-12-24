@@ -356,6 +356,26 @@ def book_material(
     return {"blend": "cover", "lighting": lighting, "layers": [*layers, use("soft_depth", distance=soft)]}
 
 
+def liquid_material(book: str, torn: Any, *, pace: float = 0.75) -> Json:
+    """Something thick that is thrown, from a sheet of simulated drops: strands with a firm border, which shine. `torn`
+    is how much of the thin parts is gone, from 0 to 0.35."""
+    layers = [
+        use(
+            "smoke_book",
+            book={"texture": book},
+            light={"texture": book + LIGHT},
+            mirror=1,
+            pace=pace,
+            thickness=0.45,
+            relief=2,
+            shade=0.4,
+        ),
+        use("erosion", threshold=torn, softness=0.14),
+        use("soft_depth", distance=6),
+    ]
+    return {"blend": "cover", "lighting": "lit", "layers": layers}
+
+
 def comet_material(thickness: Any, *, fire: Any = 16, cooled: Any = 0, ramp: str = "ramp_burn") -> Json:
     """Fire that flies, on the meshes `orbits` and `dart`: u runs to its head."""
     layers = [
@@ -443,6 +463,20 @@ def coals_material(cold: Any, light: float) -> Json:
         use("soft_depth", distance=6),
     ]
     return {"blend": "additive", "layers": layers}
+
+
+def iron_material(head: Any, cold: Any, light: float) -> Json:
+    """Old iron, on the mesh `chains`: it comes out of the ground up to `head`, and glows from the ring outwards when
+    `cold` falls from 1 to 0."""
+    layers = [
+        use("scroll", tile=[9, 1.7], speed=[0, 0]),
+        read("smoke", "noise_fine"),
+        use("gloss", least=0.3, most=0.72),
+        use("sweep", head=head, tail=100, thin=0.01),
+        use("tail", cooled=1.6),
+        use("burn", gradient={"texture": "ramp_burn"}, intensity=light, cooled=cold),
+    ]
+    return {"blend": "masked", "lighting": "lit", "layers": layers}
 
 
 def carved_material(

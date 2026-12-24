@@ -364,7 +364,6 @@ void SceneRenderer::DrawEffect(Commands& commands, const Shot& shot, Constants c
         constants.layers = shot.layers;
         constants.facing = static_cast<uint32_t>(renderer.facing);
         uint32_t vertices = 6;
-        if (renderer.kind == Renderer::Kind::Decal || renderer.kind == Renderer::Kind::Volume) vertices = 3;
         if (renderer.kind == Renderer::Kind::Mesh) {
             constants.geometry = commands.Read(*m_vertices[renderer.mesh]);
             constants.indices = commands.Read(*m_indices[renderer.mesh]);

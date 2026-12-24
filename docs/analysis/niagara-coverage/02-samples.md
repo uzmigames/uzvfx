@@ -46,6 +46,8 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 |---|---|---|---|
 | `cinder-lance` | Spells | three flames that orbit a heart, a lance of simulated fire that flies, a ball of fire that tears into smoke, a crater with coals and small fires | a flight to a target that moves: `phase2c` |
 | `storm-judgement` | Spells | lightning from a sheet of drawn bolts, dust that is drawn in, the great bolt, slabs, rubble, coals | a bolt that finds its way to a target: `phase2d` |
+| `blood-hit` | Attacks | a spurt of simulated drops, drops that fall and leave spots, a wet patch | spots on what is not a floor: `phase3d` |
+| `grave-chains` | Spells | six chains that tear out of the ground, a ring that gets hot, the pull downwards, coals in the holes | a ring that holds a moving target: `phase2d` |
 | `tide-cleave` | Attacks | a sheet of clear water behind a blade, a white crown and a wave of simulated drops, a puddle with foam that dries | a trail that follows a real sword: `phase2d` |
 | `void-collapse` | Spells | dust in a spiral, light that is bent towards the middle, a collapse and its wave of dust | none |
 

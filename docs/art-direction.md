@@ -39,6 +39,8 @@ Found by looking at realistic effects frame by frame, and used in the spells bel
 | `storm-judgement` | thin strands of lightning, drawn dust, slabs, rubble | pale blue, then amber in the crater |
 | `meteor-strike` | burning rock, crater, smoke | dark orange |
 | `tide-cleave` | clear water, white crown, puddle | none: white and grey |
+| `grave-chains` | iron chains, thrown earth, dust, coals in the holes | iron that gets hot, dark orange |
+| `blood-hit` | thick strands that part into drops, spots, a wet patch | a red that is nearly black |
 | `void-collapse` | dust that spirals in, bent light, a wave of dust | grey-violet |
 
 ## The set
@@ -82,6 +84,8 @@ They had neon and rings. What replaced it, and what was learned:
 - **Earth breaks the outline of a fire.** The first tenth of a second of a blast is a group of smooth balloons, also in a good simulation. In the world, thrown earth stands before it. The sheet `splash`, made for water, does this in the colour of soot.
 - **Fire is born a little cool.** `cooled` begins at 0.1, not at 0: orange with dark gaps, instead of an even yellow.
 - **A blow without fire has no light of its own.** A weak light far above the dust shows it; one inside it draws a bright spot.
+- **Everything at one place starts from one grid.** Chains, cracks, earth, stones and coals of `grave-chains` stand on the same grid of 3 x 2, so each chain comes out of its own hole.
+- **Blood by torchlight is dark.** Only its thin strands show red; the drops on the floor make the hit readable for 2 s.
 - **Light follows a torn edge** when `burn` comes after `erosion`: the gradient has one narrow peak at the threshold, and is black on both sides.
 
 A test keeps the second rule of the table: from green over blue to purple, no colour of a sample has more than half of the full saturation (`tests/test_library.py`).
