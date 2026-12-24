@@ -79,10 +79,10 @@ def charred(amount: Any = AMOUNT, begin: float = 0, end: float = TALL) -> Json:
 def iced(amount: Any = AMOUNT, begin: float = 0, end: float = TALL) -> Json:
     """Ice that closes over the skin behind a white front."""
     return covered(
-        wrapped(46),
-        use("relief", channels=[0.2, 0, 0.8, 0], height=0.8),
+        wrapped(27),
+        use("relief", channels=[0.2, 0, 0.5, 0.3], height=0.45),
         use("spread", amount=amount, **{"from": begin, "to": end}, rough=0.4, wide=0.22),
-        use("rime", clear=[0.17, 0.225, 0.26], milk=[0.6, 0.68, 0.73], least=0.78),
+        use("rime", clear=[0.085, 0.13, 0.165], milk=[0.62, 0.74, 0.82], least=0.6),
     )
 
 
@@ -103,11 +103,22 @@ def creature(color: Sequence[float] = HIDE, phase: str = "held", life: float = T
 
 
 def torch(
-    phase: str = "held", life: float = TURN, at: Sequence[float] = (170, 70, 215), bright: float = 3.4, far: float = 520
+    phase: str = "held",
+    life: float = TURN,
+    at: Sequence[float] = (170, 70, 215),
+    bright: float = 3.4,
+    far: float = 520,
+    color: Sequence[float] = (1, 0.74, 0.5),
 ) -> Json:
     """A light of the place, so that the creature can be seen where the state gives none."""
-    light = {"kind": "light", "color": [1, 0.74, 0.5], "intensity": bright, "radius": far}
+    light = {"kind": "light", "color": list(color), "intensity": bright, "radius": far}
     return emitter("torch", phase, {"count": 1}, life, light, {"position": list(at)}, stand_in=True)
+
+
+def moon(phase: str = "held", life: float = TURN) -> Json:
+    """A cold light from behind, which draws the outline of the creature and what shines on it."""
+    light = {"kind": "light", "color": [0.62, 0.76, 1], "intensity": 5, "radius": 620}
+    return emitter("moon", phase, {"count": 1}, life, light, {"position": [-190, -150, 250]}, stand_in=True)
 
 
 def cover(material: str, color: Sequence[float] = (1, 1, 1), name: str = "", life: float = TURN) -> Json:
@@ -161,6 +172,7 @@ def state(
     category: str = "Spells",
     group: str = "",
     phases: list[Json] | None = None,
+    lamp: Json | None = None,
 ) -> Sample:
     held = {"id": "held", "kind": "sustain", "start": 0, "duration": TURN}
     return gathered(
@@ -170,7 +182,7 @@ def state(
         seed,
         bounds,
         [held, *(phases or [])],
-        [creature(), torch(), *emitters],
+        [creature(), lamp or torch(), moon(), *emitters],
         {**CURVES, **curves},
         {**MATERIALS, **materials},
         category=category,

@@ -4,7 +4,7 @@ a pool grows below."""
 from library.creature import AMOUNT, GRAVITY, cover, covered, given_off, state, wrapped
 from library.kit import born, chance, cone, curve, do, drop_material, floor, liquid_material, read, smooth, sprite, use
 
-BLOOD, DRIED = [0.17, 0.008, 0.0065], [0.075, 0.0036, 0.003]
+BLOOD, DRIED = [0.105, 0.0042, 0.0034], [0.055, 0.0026, 0.0022]
 CHEST, BELLY, THIGH = [8.8, 8, 142], [4.7, -7, 118], [6, 14, 76]
 POINT = {"kind": "point"}
 
@@ -39,7 +39,7 @@ SAMPLE = state(
                 "position": [6, 2, 82],
                 "velocity": [cone([1, 0, 0], 60, chance(4, 26))],
                 "size": {"width": chance(0.9, 2.4), "height": chance(1.6, 3.6)},
-                "color": [0.22, 0.011, 0.009],
+                "color": [0.14, 0.006, 0.005],
             },
             [GRAVITY, {**floor(), "die": True}],
         ),
@@ -67,7 +67,7 @@ SAMPLE = state(
     {
         "blood": covered(
             wrapped(15, 16),
-            use("gloss", least=0.82, most=0.82),
+            use("gloss", least=0.88, most=0.88),
             use("bleed", first=[*CHEST, 7], second=[*BELLY, 5.5], third=[*THIGH, 6], amount=AMOUNT, reach=74),
         ),
         "spurt": liquid_material("spurt", curve("torn"), pace=0.75),

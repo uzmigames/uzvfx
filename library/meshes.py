@@ -107,6 +107,12 @@ def crystal() -> bytes:
     return flat("crystal", faces)
 
 
+def icicle(v: float) -> tuple[float, float]:
+    """It hangs 1 m down from the origin, thick where it grew, with the rings that running water leaves."""
+    rings = 1 + 0.11 * math.sin(v * 31) + 0.05 * math.sin(v * 73 + 1)
+    return 0.085 * v**0.72 * rings * min(1.0, 0.35 + (1 - v) * 9), v - 1
+
+
 def turned(name: str, sides: int, rows: int, at: Callable[[float], tuple[float, float]], low: float = 0) -> bytes:
     """A line turned around the up axis: `at` gives radius and height from 0 to 1.
 
@@ -381,6 +387,7 @@ def lash() -> bytes:
 MESHES: dict[str, Callable[[], bytes]] = {
     "rock": rock,
     "crystal": crystal,
+    "icicle": lambda: turned("icicle", 7, 18, icicle),
     # Flat on the ground, 1 m of radius: v goes from the inner border to the outer one.
     "ring": lambda: turned("ring", 64, 4, lambda v: (0.55 + 0.45 * v, 0.0)),
     "orbits": lambda: orbits(3, 116, 1.0),

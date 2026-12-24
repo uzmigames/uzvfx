@@ -76,7 +76,7 @@ A state is told by the skin first, by what comes out of it second, and by the gr
 | State | The skin | What comes out | The ground | How it begins |
 |---|---|---|---|---|
 | `burning` | black char, coals in its cracks | flames that cling and lean, embers, soot | lit from above | a glowing front, from the feet up |
-| `frozen` | clear ice, white on what faces up and at the edges | small crystals, cold air that falls | clusters at the feet, frost | from the feet up; when it is broken, the body goes with it |
+| `frozen` | dark, clear ice through which the body is seen, with fine white frost on what faces up and at the edges; no large blots | icicles that hang from it, a few small crystals, cold air that falls | clusters at the feet, frost | from the feet up; when it is broken, the body goes with it |
 | `poisoned` | dark veins that stand out, a sick stain around them | boils that burst, bile that drips, fumes | dark spots | from the head down |
 | `bleeding` | soaked around the wound, dark inside, strands that run down | a spurt with each beat, drops | a pool that grows | from the wound |
 | `electrocuted` | thin lines that jump twelve times a second, over a part of the body only | short leaps, metal sparks, smoke | burnt branches | at once |

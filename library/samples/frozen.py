@@ -1,7 +1,7 @@
 """A frozen creature: rime climbs it from the feet, ice grows out of the skin, cold air falls. When it is broken, the
 body goes with the ice."""
 
-from library.creature import GRAVITY, UP, breath, cover, given_off, iced, state
+from library.creature import GRAVITY, UP, breath, cover, given_off, iced, state, torch
 from library.kit import (
     book_material,
     carved_material,
@@ -31,14 +31,26 @@ SAMPLE = state(
         cover("rime"),
         given_off(
             "spikes",
-            {"rate": 15},
+            {"rate": 9},
             chance(2.6, 4),
             SPIKE,
             {
                 "velocity": [outward(0.4), cone(UP, 60, 0.15)],
                 "orientation": {"random": [[-25, -112, 0], [25, -68, 0]]},
-                "scale": chance(0.04, 0.12),
+                "scale": chance(0.03, 0.075),
                 "color": ICE,
+            },
+            [do("scale_size", curve("grown"))],
+        ),
+        given_off(
+            "icicles",
+            {"rate": 34},
+            chance(3, 4),
+            {"kind": "mesh", "mesh": "icicle", "material": "icicle"},
+            {
+                "scale": chance(0.06, 0.24),
+                "orientation": {"random": [[-4, -4, 0], [4, 4, 360]]},
+                "color": [0.34, 0.41, 0.45],
             },
             [do("scale_size", curve("grown"))],
         ),
@@ -58,7 +70,7 @@ SAMPLE = state(
         ),
         given_off(
             "ground",
-            {"rate": 0.5},
+            {"rate": 1.25},
             4,
             {"kind": "decal", "material": "frost", "depth": 20},
             {"shape": {"kind": "point"}, "size": 210, "rotation": chance(0, 360)},
@@ -121,10 +133,15 @@ SAMPLE = state(
     ],
     {
         "grown": smooth([0, 0], [0.12, 0.9], [0.22, 1], [0.85, 1], [1, 0]),
-        "frosted": smooth([0, 0], [0.4, 0.8], [0.6, 0.8], [1, 0]),
+        "frosted": smooth([0, 0], [0.4, 0.34], [0.6, 0.34], [1, 0]),
     },
     {
         "rime": iced(),
+        "icicle": {
+            "blend": "solid",
+            "lighting": "lit",
+            "layers": [use("gloss", least=0.9, most=0.9), use("rim", color=[0.09, 0.115, 0.13], power=2, inside=0.12)],
+        },
         "ice_splinter": carved_material("splinter", rim=[0.05, 0.065, 0.075], inside=0.05, shine=1.4),
         "ice_cluster": carved_material("ice_cluster", rim=[0.05, 0.065, 0.075], inside=0.05, shine=1.4),
         "splinter": carved_material("splinter"),
@@ -143,4 +160,5 @@ SAMPLE = state(
     },
     group="Ice",
     phases=[BREAKS],
+    lamp=torch(color=(0.86, 0.92, 1)),
 )

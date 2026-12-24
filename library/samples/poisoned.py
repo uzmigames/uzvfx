@@ -4,13 +4,13 @@ fumes."""
 from library.creature import AMOUNT, GRAVITY, TALL, UP, breath, cover, covered, given_off, state, wrapped
 from library.kit import born, chance, cone, curve, do, drop_material, floor, outward, read, smooth, sprite, use
 
-BILE, FUME = [0.1, 0.112, 0.026], [0.15, 0.16, 0.085]
+BILE, FUME = [0.1, 0.112, 0.026], [0.2, 0.2, 0.1]
 
 SAMPLE = state(
     "Poisoned",
     ["poison"],
     317,
-    ([-150, -160, -80], [140, 160, 380]),
+    ([-160, -170, -80], [150, 170, 390]),
     [
         cover("sick"),
         given_off(
@@ -18,7 +18,7 @@ SAMPLE = state(
             {"rate": 40},
             chance(0.8, 1.7),
             {"kind": "mesh", "mesh": "ball", "material": "boil"},
-            {"scale": chance(0.012, 0.045), "color": [0.23, 0.21, 0.09]},
+            {"scale": chance(0.014, 0.055), "color": [0.23, 0.21, 0.09]},
             [do("scale_size", curve("boil"))],
             space="local",
         ),
@@ -49,10 +49,10 @@ SAMPLE = state(
         ),
         breath(
             "fumes",
-            13,
-            (36, 84),
+            16,
+            (40, 96),
             FUME,
-            {"opacity": 0.6, "velocity": [outward(chance(4, 20)), cone(UP, 25, chance(18, 52))]},
+            {"opacity": 0.85, "velocity": [outward(chance(4, 20)), cone(UP, 25, chance(18, 52))]},
         ),
     ],
     {
