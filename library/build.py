@@ -19,7 +19,19 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from library.kit import CHANNELS, LIGHT, RELIEF, RELIEF_CHANNELS, SHEETS, STAGES, TILING, Json, Sample
+from library.kit import (
+    CHANNELS,
+    LIGHT,
+    RELIEF,
+    RELIEF_CHANNELS,
+    SHEETS,
+    SKIN,
+    SKIN_CHANNELS,
+    STAGES,
+    TILING,
+    Json,
+    Sample,
+)
 from library.meshes import MESHES
 
 LIBRARY = Path(__file__).resolve().parent
@@ -90,6 +102,13 @@ def texture(name: str, out: Path) -> tuple[Json, bytes]:
         entry: Json = {"id": name, "kind": "texture", "file": f"textures/{name}.png", "color_space": "linear"}
         data = (LIBRARY / "models" / f"{piece}.png").read_bytes()
         return {**entry, "channels": RELIEF_CHANNELS, "tiling": False, "origin": of_model(piece)}, data
+    if name.endswith(SKIN):
+        piece = name.removesuffix(SKIN)
+        repeats = not (LIBRARY / "models" / f"{piece}.glb").exists()
+        origin = {"license": "own", "source": "library/models/surfaces", "tool": "Codex and library/models/skin.py"}
+        entry = {"id": name, "kind": "texture", "file": f"textures/{name}.png", "color_space": "srgb"}
+        data = (LIBRARY / "models" / f"{name}.png").read_bytes()
+        return {**entry, "channels": SKIN_CHANNELS, "tiling": repeats, "origin": origin}, data
     source = LIBRARY / "textures" / f"{name}.json"
     beside = "" if source.exists() else LIGHT
     source = source.with_stem(name.removesuffix(beside))

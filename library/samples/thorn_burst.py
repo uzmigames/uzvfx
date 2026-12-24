@@ -37,7 +37,7 @@ def roots(name: str, count: int, delay: float, inner: float, outer: float, scale
             "position": [0, 0, -14],
             "scale": chance(*scale),
             "orientation": {"random": [[-16, -16, 0], [16, 16, 360]]},
-            "color": [0.13, 0.085, 0.055],
+            "color": [0.21, 0.165, 0.125],
         },
         [do("scale_size", curve("shoot"))],
         importance="important",
@@ -57,7 +57,7 @@ def clods(name: str, delay: float, radius: float, count: int) -> Json:
             "velocity": [outward(chance(40, 170)), cone(UP, 26, chance(220, 520))],
             "scale": chance(0.1, 0.32),
             "orientation": {"random": [[0, 0, 0], [360, 360, 360]]},
-            "color": [0.12, 0.09, 0.065],
+            "color": [0.17, 0.14, 0.11],
         },
         [GRAVITY, do("spin", chance(-520, 520)), do("scale_size", curve("whole")), floor(0.15, 0.7, 5)],
     )
@@ -156,9 +156,7 @@ SAMPLE = Sample(
             ),
         ],
         "materials": {
-            "root": carved_material(
-                "thorns", seams=[1.1, 0.55, 0.1], level=curve("sap"), flicker=0.5, gloss=(0.15, 0.5)
-            ),
+            "root": carved_material("thorns", seams=[1.1, 0.55, 0.1], level=curve("sap"), flicker=0.5),
             "clod": carved_material("slab"),
             "earth": book_material("splash", curve("thin"), pace=0.62, relief=1.5, shade=0.8, soft=14),
             "dust": book_material("puff", curve("thin"), pace=0.62, soft=50),

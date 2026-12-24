@@ -160,8 +160,8 @@ SAMPLE = Sample(
             ),
         ],
         "materials": {
-            "ice": carved_material("ice_cluster", rim=[0.1, 0.14, 0.17], inside=0.1, hollow=0.85, gloss=(0.45, 0.82)),
-            "shard": carved_material("ice_shard", rim=[0.1, 0.14, 0.17], inside=0.1, hollow=0.85, gloss=(0.45, 0.82)),
+            "ice": carved_material("ice_cluster", rim=[0.1, 0.14, 0.17], inside=0.1, hollow=0.85),
+            "shard": carved_material("ice_shard", rim=[0.1, 0.14, 0.17], inside=0.1, hollow=0.85),
             "mist": book_material("puff", curve("thin"), pace=0.62, soft=60),
             "wave": book_material("shock", curve("thin"), pace=0.62, shade=0.4, soft=12),
             "frozen": {

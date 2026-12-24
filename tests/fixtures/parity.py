@@ -68,6 +68,16 @@ def relief(size: int = 64) -> bytes:
     return png(size, size, 4, bytes(pixels))
 
 
+def grain(size: int = 64) -> bytes:
+    """The colour of a surface, around a third of white, and how it shines: warm spots on a cold ground."""
+    pixels = bytearray()
+    for y in range(size):
+        for x in range(size):
+            high = (1 + math.sin(2 * math.pi * 5 * x / size) * math.sin(2 * math.pi * 4 * y / size)) / 2
+            pixels += bytes(round(p) for p in (110 + 100 * high, 130 + 40 * high, 170 - 60 * high, 60 + 160 * high))
+    return png(size, size, 4, bytes(pixels))
+
+
 BOOK = {"book": {"texture": "book"}, "mirror": 1, "pace": 0.7}
 SMOKE = {"light": {"texture": "book_light"}, "thickness": 0.8, "relief": 1.2, "shade": 0.9}
 
@@ -275,6 +285,12 @@ def write(folder: Path, alone: bool = False) -> Path:
     entry = {"id": "waves", "kind": "texture", "file": "textures/waves.png", "color_space": "linear", "tiling": False}
     entry |= {"channels": channels, "origin": variety.OWN, "sha256": hashlib.sha256(waves).hexdigest()}
     manifest["assets"].append(entry)
+    skin = grain()
+    (folder / "textures/grain.png").write_bytes(skin)
+    channels = {"r": "red", "g": "green", "b": "blue", "a": "alpha"}
+    entry = {"id": "grain", "kind": "texture", "file": "textures/grain.png", "color_space": "srgb", "tiling": True}
+    entry |= {"channels": channels, "origin": variety.OWN, "sha256": hashlib.sha256(skin).hexdigest()}
+    manifest["assets"].append(entry)
     moving = {"tile": "float2", "speed": "float2"}
     numbers = {name: "float" for name in ("mirror", "pace", "thickness", "relief", "shade")}
     for entry in (
@@ -285,6 +301,9 @@ def write(folder: Path, alone: bool = False) -> Path:
         variety.layer("rim", "Rim", "color", {"color": "float3", "power": "float", "inside": "float"}),
         variety.layer("gloss", "Gloss", "source", {"least": "float", "most": "float"}),
         variety.layer("carved", "Carved", "source", {"maps": "texture", "strength": "float", "hollow": "float"}),
+        variety.layer(
+            "skin", "Skin", "source", {"map": "texture", "strength": "float", "shine": "float", "bump": "float"}
+        ),
         variety.layer(
             "seams", "Seams", "color", {"color": "float3", "level": "float", "soft": "float", "flicker": "float"}
         ),

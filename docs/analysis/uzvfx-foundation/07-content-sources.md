@@ -79,12 +79,28 @@ words ─► picture ─► high (16 to 97 million triangles) ─► light mesh 
 | Choice | Why |
 |---|---|
 | **An effect needs 250 to 2,600 triangles**, a prop 6,000 and more | many pieces fly at once, for a second |
-| **One picture per piece: where it faces, openness, height; no colour** | the effect gives the colour. The same stone is basalt, lava or ice, and height drives the light in its cracks |
+| **One picture per piece for its form: where it faces, openness, height** | height drives the light in its cracks, and tells the second picture, its colour ([below](#the-colour-of-a-piece)), where earth lies and what is worn |
 | **The light mesh is taken from a new skin**, not from the high | the high has tunnels and loose sheets. Taken from it directly, the reduction to 800 stopped at 22,763 triangles; from the skin it reached 800, closed |
 | **The high is read as it comes, onto a grid of 0.75 cells per pixel of the relief** | the cleaner of Assets3D needs 11 GiB of the graphics card, and ran out of memory on the two largest pieces. On the processor each piece took 12 to 238 s, and none failed |
 | **What nothing outside can see is dropped before the relief is made** | a high is often a hollow shell with a second wall inside. The rays met that wall, and the skull had holes |
 | **The relief is told against the frame that the shader finds by itself** | no tangents in the mesh, and the same result in our renderer and in Unreal |
 | **GLB and relief are kept in git** | the high is not the same on another card, and takes minutes |
+
+### The colour of a piece
+
+Until 2026-12-24 a piece had only its relief, in the one colour of its particle. The owner called the meshes dry, and they were: under a light, plaster with good cracks is still plaster.
+
+| Choice | Why |
+|---|---|
+| **Nine photographs of surfaces** (iron, basalt, paving, flint, crust, bark, bone, ice, earth), drawn by Codex from [our words](../../../library/models/surfaces.py) | a high of TRELLIS.2 holds places only, and its picture shows one side |
+| **Laid on the piece from three sides, in centimetres** | the grain has the same size on a pebble and on a crater, and there is no seam |
+| **Earth in what is low and closed, pale edges where it is high** | the relief already knows both. This is what makes it look old and used |
+| **Alpha is how it shines** | bone shines on its ridges, ice where it is clear, rust not at all |
+| **Kept around a third of white, with half the colour of the photograph** | the particle still gives the mean tone, so an effect can darken or cool its stones; and the game is nearly grey |
+| **The grain bends the light too** (`bump` of `skin.hlsl`) | 512 pixels of relief on a stone of 40 cm end at a millimetre; the photograph goes on |
+
+- **Evidence:** [`library/models/skin.py`](../../../library/models/skin.py), [`shaders/layers/skin.hlsl`](../../../shaders/layers/skin.hlsl), and `molten no skin` in `tests/test_preview.py`. All ten skins take 17 s on the processor.
+- **Not proven yet:** the same material in Unreal.
 
 ## Starter library (proposal)
 

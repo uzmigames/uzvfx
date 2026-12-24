@@ -290,7 +290,8 @@ COLLAR, HIGH = 0.3, 1.05
 
 def chains() -> bytes:
     """Six chains, from under the floor at `ANCHORS` to an iron ring that hangs 1.05 m high. u runs along each from
-    0.35 in the ground to 1 at the ring, and each begins a little later than the one before it; v is around the rod."""
+    0.35 in the ground to 1 at the ring, and each begins a little later than the one before it; it goes on around the
+    ring, to a place where a picture that is tiled 14 times meets itself. v is around the rod."""
     ways: list[tuple[Callable[[float], Point], int, int, float, Callable[[float], float]]] = []
     for number, (x, z) in enumerate(ANCHORS):
         far = math.hypot(x, z)
@@ -320,12 +321,23 @@ def chains() -> bytes:
                 )
 
             late = 0.35 + 0.03 * number
-            ways.append((line, 12, 5, 0.021, lambda t, u=late + (1 - late) * middle: u))  # type: ignore[misc]
+
+            def along(
+                t: float,
+                at: Point = place,
+                way: Point = way,
+                line: Callable[[float], Point] = line,
+                u: float = late + (1 - late) * middle,
+                wide: float = (1 - late) / math.dist(begin, end),
+            ) -> float:
+                return u + wide * sum((p - q) * w for p, q, w in zip(line(t), at, way, strict=True))
+
+            ways.append((line, 12, 5, 0.021, along))
 
     def ring(t: float) -> Point:
         return math.cos(2 * math.pi * t) * COLLAR, HIGH, math.sin(2 * math.pi * t) * COLLAR
 
-    return hoops("chains", [*ways, (ring, 28, 8, 0.045, lambda t: 1.0)])
+    return hoops("chains", [*ways, (ring, 28, 8, 0.045, lambda t: 1 + 3 / 14 * t)])
 
 
 MESHES: dict[str, Callable[[], bytes]] = {

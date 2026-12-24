@@ -126,8 +126,9 @@ def test_simulated_sheets_and_reliefs_draw(tmp_path: Path) -> None:
 
     light = parts(lit.write(tmp_path / "lit"))
     whole = light["material molten"]
-    assert light["molten no seams"] < whole and light["molten no gloss"] < whole and light["molten no rim"] < whole
-    assert abs(light["molten no carved"] - whole) > 0.02 * whole
+    assert light["molten no seams"] < whole and light["molten no rim"] < whole
+    for layer in ("molten no carved", "molten no skin"):
+        assert abs(light[layer] - whole) > 0.02 * whole, layer
     assert light["cloud no burn"] < light["material cloud"]
     for layer in ("pool no waves", "pool no water", "drop no lens", "drop no clear"):
         drawn = light["material " + layer.split()[0]]

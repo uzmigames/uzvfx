@@ -81,7 +81,7 @@ SAMPLE = Sample(
             "open": smooth([0, 7], [0.18, 1.6], [0.24, 0.5], [1, 0.4]),
             "wakes": smooth([0, 1.1], [0.5, 0.5], [0.88, 0.3], [1, 1.2]),
             "wound": smooth([0, 0], [0.06, 0.55], [0.2, 0.9], [0.8, 0.85], [1, 0]),
-            "head": linear([0, 0.3], [0.14, 1.06], [1, 1.06]),
+            "head": linear([0, 0.3], [0.13, 1.04], [0.17, 1.28], [1, 1.28]),
             "rattle": smooth(
                 [0, 1],
                 [0.12, 1.02],
@@ -393,7 +393,7 @@ SAMPLE = Sample(
             "broken": cracks_material(0.35, curve("wound")),
             "soot": soot_material(curve("gone"), 0.85),
             "iron": iron_material(curve("head"), curve("cold"), 3.2),
-            "hot_iron": iron_material(1.06, 0.2, 3.2),
+            "hot_iron": iron_material(1.28, 0.2, 3.2),
             "slab": carved_material("slab"),
             "boulder": carved_material("boulder"),
             "splinter": carved_material("splinter"),

@@ -116,7 +116,7 @@ def effect() -> Json:
                 "lighting": "lit",
                 "layers": [
                     use("carved", maps={"texture": "waves"}, strength=0.8, hollow=0.7),
-                    use("gloss", least=0.2, most=0.7),
+                    use("skin", map={"texture": "grain"}, strength=0.8, shine=0.9, bump=2),
                     use("seams", color=[0.9, 0.25, 0.05], level=0.1, soft=0.25, flicker=0),
                     use("rim", color=[0.05, 0.1, 0.3], power=2, inside=0),
                 ],

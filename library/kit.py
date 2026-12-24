@@ -28,6 +28,7 @@ STAGES = {
     "smoke_book": "source",
     "fire_book": "source",
     "carved": "source",
+    "skin": "source",
     "gloss": "source",
     "waves": "source",
     "lens": "source",
@@ -70,6 +71,9 @@ TILING = {"smoke", "flame", "flow", "foam"}
 # The relief of a piece of library/models: "boulder" is its mesh, and "boulder_relief" the picture that goes on it.
 RELIEF = "_relief"
 RELIEF_CHANNELS = {"r": "normal_x", "g": "normal_y", "b": "light", "a": "height"}
+# Its colour, and how it shines: "boulder_skin". "iron_skin" repeats, and is not of one piece.
+SKIN = "_skin"
+SKIN_CHANNELS = {"r": "red", "g": "green", "b": "blue", "a": "alpha"}
 # The two sheets of a simulation: "fireball" and, with this at its end, how it is lit.
 LIGHT = "_light"
 SHEETS = {
@@ -469,9 +473,9 @@ def iron_material(head: Any, cold: Any, light: float) -> Json:
     """Old iron, on the mesh `chains`: it comes out of the ground up to `head`, and glows from the ring outwards when
     `cold` falls from 1 to 0."""
     layers = [
-        use("scroll", tile=[9, 1.7], speed=[0, 0]),
+        use("scroll", tile=[14, 1], speed=[0, 0]),
         read("smoke", "noise_fine"),
-        use("gloss", least=0.3, most=0.72),
+        use("skin", map={"texture": "iron" + SKIN}, strength=1, shine=1, bump=5),
         use("sweep", head=head, tail=100, thin=0.01),
         use("tail", cooled=1.6),
         use("burn", gradient={"texture": "ramp_burn"}, intensity=light, cooled=cold),
@@ -488,14 +492,13 @@ def carved_material(
     rim: Sequence[float] | None = None,
     inside: float = 0,
     hollow: float = 0.85,
-    gloss: tuple[float, float] | None = None,
+    shine: float = 1,
 ) -> Json:
     """A piece of library/models in the colour of its particle. `seams` is a light out of its cracks up to the height
-    `level`, and `rim` one at its edges, with the share `inside` of it on all that stands out. `gloss` is how it shines
-    in its hollows and on its edges."""
+    `level`, and `rim` one at its edges, with the share `inside` of it on all that stands out. `shine` is
+    how much of its own shine it has: more when it is wet."""
     layers = [use("carved", maps={"texture": piece + RELIEF}, strength=1, hollow=hollow)]
-    if gloss is not None:
-        layers.append(use("gloss", least=gloss[0], most=gloss[1]))
+    layers.append(use("skin", map={"texture": piece + SKIN}, strength=1, shine=shine, bump=3))
     if seams is not None:
         layers.append(use("seams", color=list(seams), level=level, soft=0.22, flicker=flicker))
     if rim is not None:

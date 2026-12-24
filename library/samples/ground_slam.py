@@ -24,7 +24,7 @@ from library.kit import (
 
 UP = [0, 0, 1]
 GRAVITY = do("acceleration", [0, 0, -980])
-STONE = [0.2, 0.175, 0.15]
+STONE = [0.3, 0.27, 0.24]
 
 
 def stones(
@@ -212,7 +212,7 @@ SAMPLE = Sample(
             ),
         ],
         "materials": {
-            "crater": carved_material("crater", gloss=(0.15, 0.4)),
+            "crater": carved_material("crater"),
             "earth": book_material("splash", curve("thick"), pace=0.62, relief=1.6, shade=0.8, soft=30),
             "slab": carved_material("slab"),
             "boulder": carved_material("boulder"),

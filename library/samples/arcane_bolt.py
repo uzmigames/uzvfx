@@ -194,7 +194,7 @@ SAMPLE = Sample(
             ),
         ],
         "materials": {
-            "crystal": carved_material("ice_shard", rim=[0.4, 0.38, 0.55], inside=0.12, hollow=0.7, gloss=(0.4, 0.8)),
+            "crystal": carved_material("ice_shard", rim=[0.4, 0.38, 0.55], inside=0.12, hollow=0.7),
             "halo": glow(2.6, 6),
             "flame": book_material(
                 "fireball", curve("smoke"), fire=2.4, cooled=curve("cool_fast"), ramp="ramp_void", soft=14
