@@ -1,4 +1,4 @@
-"""A skull that rises out of a burning circle, with light in its eyes, looks at its victim and bursts into souls."""
+"""A skull that rises out of smouldering ground, with a pale light in its eyes, looks at its victim and bursts."""
 
 from library.kit import (
     Sample,
@@ -15,15 +15,15 @@ from library.kit import (
     linear,
     noise,
     outward,
-    read,
     smooth,
     sprite,
     use,
+    warning_material,
 )
 
 UP = [0, 0, 1]
 RISE, STAY = 0.3, 1.25  # seconds: when it comes, and how long it stays
-SOUL = [2.2, 9, 6]
+SOUL = [2.4, 3.3, 3.6]
 
 SAMPLE = Sample(
     "Soul skull",
@@ -33,7 +33,7 @@ SAMPLE = Sample(
         "duration": 2.6,
         "loop": False,
         "seed": 211,
-        "bounds": {"min": [-450, -440, -300], "max": [480, 440, 640]},
+        "bounds": {"min": [-450, -440, -270], "max": [480, 440, 640]},
         "curves": {
             "circle": smooth([0, 0], [0.12, 1], [0.75, 0.85], [1, 0]),
             "come": smooth([0, 0.25], [0.18, 1.04], [0.3, 1], [0.86, 1.02], [0.95, 1.22], [1, 1.3]),
@@ -47,8 +47,8 @@ SAMPLE = Sample(
             "cool": smooth([0, 0], [0.3, 0.12], [0.7, 0.6], [1, 1]),
             "cool_fast": smooth([0, 0.12], [0.35, 0.22], [0.75, 0.62], [1, 1]),
             "fade": smooth([0, 1], [0.35, 0.7], [1, 0]),
-            "lamp": smooth([0, 0], [0.2, 3.2], [0.8, 4], [1, 9]),
-            "blink": linear([0, 34], [0.2, 13], [0.6, 3], [1, 0]),
+            "lamp": smooth([0, 0], [0.2, 1.3], [0.8, 1.7], [1, 4]),
+            "blink": linear([0, 9], [0.25, 4], [0.6, 1.2], [1, 0]),
         },
         "phases": [
             {"id": "call", "kind": "anticipation", "start": 0, "duration": RISE},
@@ -62,7 +62,7 @@ SAMPLE = Sample(
                 {"count": 1},
                 RISE + STAY + 0.35,
                 sprite("circle", facing="ground", sort="none"),
-                {"position": [0, 0, 5], "size": 470, "color": [0.24, 1.4, 0.9]},
+                {"position": [0, 0, 5], "size": 470, "color": [1, 1, 1]},
                 importance="gameplay",
             ),
             emitter(
@@ -77,7 +77,7 @@ SAMPLE = Sample(
                     "velocity": [cone(UP, 25, chance(40, 130))],
                     "size": chance(110, 190),
                     "rotation": chance(-180, 180),
-                    "color": [0.05, 0.12, 0.1],
+                    "color": [0.1, 0.108, 0.112],
                 },
                 [do("scale_size", curve("open")), do("spin", chance(-30, 30))],
             ),
@@ -90,7 +90,7 @@ SAMPLE = Sample(
                     {"kind": "mesh", "mesh": "skull", "material": "bone"},
                     {
                         "kind": "light",
-                        "color": [0.25, 1, 0.68],
+                        "color": [0.86, 0.95, 1],
                         "intensity": curve("lamp"),
                         "radius": 560,
                         "on_smoke": False,
@@ -149,7 +149,7 @@ SAMPLE = Sample(
                     "velocity": [outward(chance(260, 820)), cone(UP, 30, chance(0, 200))],
                     "size": chance(190, 360),
                     "rotation": chance(-180, 180),
-                    "color": [0.03, 0.07, 0.055],
+                    "color": [0.05, 0.055, 0.058],
                 },
                 [do("drag", 4.6), do("scale_size", curve("open")), do("spin", chance(-60, 60))],
                 importance="important",
@@ -165,7 +165,7 @@ SAMPLE = Sample(
                     "velocity": [outward(chance(160, 520)), cone(UP, 30, chance(40, 160))],
                     "size": chance(170, 290),
                     "rotation": chance(-180, 180),
-                    "color": [0.07, 0.11, 0.095],
+                    "color": [0.11, 0.115, 0.118],
                 },
                 [do("drag", 3.4), do("scale_size", curve("open"))],
             ),
@@ -213,16 +213,16 @@ SAMPLE = Sample(
                 {
                     "size": chance(26, 48),
                     "rotation": chance(-180, 180),
-                    "color": [0.02, 0.05, 0.04],
+                    "color": [0.04, 0.045, 0.048],
                 },
                 [do("scale_size", curve("rise"))],
             ),
             emitter(
                 "sparks",
                 "burst",
-                {"count": chance(46, 60)},
+                {"count": chance(16, 22)},
                 chance(0.3, 0.8),
-                sprite("spark", facing="velocity", stretch=0.035, sort="none"),
+                sprite("spark", facing="velocity", stretch=0.016, sort="none"),
                 {
                     "position": [0, 0, 110],
                     "velocity": [outward(chance(300, 1250))],
@@ -240,46 +240,38 @@ SAMPLE = Sample(
                 "flash",
                 "burst",
                 {"count": 1},
-                0.26,
+                0.14,
                 [
                     sprite("flash", sort="none"),
-                    {"kind": "light", "color": [0.3, 1, 0.7], "intensity": curve("blink"), "radius": 1200},
+                    {"kind": "light", "color": [0.86, 0.95, 1], "intensity": curve("blink"), "radius": 1000},
                 ],
-                {"position": [0, 0, 110], "size": 560, "color": [0.5, 2, 1.35]},
+                {"position": [0, 0, 110], "size": 170, "color": [0.6, 0.72, 0.76]},
                 [do("scale_opacity", curve("fade"))],
                 importance="important",
             ),
         ],
         "materials": {
-            "bone": carved_material("skull", seams=[2.4, 13, 8.6], level=curve("eyes"), rim=[0.12, 0.7, 0.46]),
-            "chip": carved_material("splinter", rim=[0.12, 0.7, 0.46]),
+            "bone": carved_material("skull", seams=[2.6, 3.9, 4.4], level=curve("eyes"), rim=[0.05, 0.07, 0.08]),
+            "chip": carved_material("splinter", rim=[0.05, 0.07, 0.08]),
             "crown": {
                 "blend": "additive",
                 "layers": [
                     use("fire_book", book={"texture": "campfire"}, mirror=1, pace=1),
                     use("radial_mask", stretch=[0.75, 0.88], power=0.45),
-                    use("ramp", gradient={"texture": "ramp_wraith"}, intensity=5, offset=0),
+                    use("ramp", gradient={"texture": "ramp_wraith"}, intensity=1.6, offset=0),
                     use("opacity", value=curve("burning")),
                     use("soft_depth", distance=30),
                 ],
             },
             "flame": book_material(
-                "fireball", curve("smoke"), fire=13, cooled=curve("cool_fast"), ramp="ramp_wraith", soft=20
+                "fireball", curve("smoke"), fire=1.6, cooled=curve("cool_fast"), ramp="ramp_wraith", soft=20
             ),
             "blast": book_material(
-                "fireball", curve("smoke"), fire=15, cooled=curve("cool"), ramp="ramp_wraith", soft=40
+                "fireball", curve("smoke"), fire=1.1, cooled=curve("cool"), ramp="ramp_wraith", soft=40
             ),
             "ash": book_material("puff", curve("smoke"), pace=0.62, soft=50),
             "veil": book_material("puff", curve("veil"), pace=0.62, soft=50),
-            "circle": {
-                "blend": "additive",
-                "layers": [
-                    use("scroll", tile=[0.9, 0.9], speed=[0.03, 0.06]),
-                    read("smoke", "edge"),
-                    use("mask", map={"texture": "rings", "channel": "edge"}, bend=0.06),
-                    use("opacity", value=curve("circle")),
-                ],
-            },
+            "circle": warning_material("ramp_wraith", curve("circle"), 0.35),
             "spark": glow(1.4, 4),
             "flash": glow(3.6, 40),
         },

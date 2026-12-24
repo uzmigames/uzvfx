@@ -66,6 +66,22 @@ What makes those effects real, beyond the rules above:
 - **Water has three states at once**: a clear sheet, a white crown of splashes, and foam that stays on the puddle.
 - **Lightning is a bundle** of strands of different age, not one thick line.
 
-## Still to do
+## The first samples, made again
 
-The samples from before this page are too colourful: `arcane-bolt`, `portal`, `healing-aura`, `poison-cloud`, `soul-skull`, `frost-burst`, `fireflies`, `thorn-burst`, and the ring of `explosion`.
+They had neon and rings. What replaced it, and what was learned:
+
+| Sample | Before | Now |
+|---|---|---|
+| `arcane-bolt` | a violet crystal in violet fire | a black shard in a cold, pale flame, that ends in dust |
+| `portal` | an oval with a burning rim | a narrow tear, black, whose thin rim runs along the torn edge; dust and splinters go in |
+| `healing-aura` | a wall and a ribbon of gold | candle light, warm dust that climbs, haze that turns, a faint rim |
+| `poison-cloud` | a neon ring with green bubbles | sludge that boils, a heavy gas as a volume, scum, flies |
+| `soul-skull` | green light, green circle | bone, a pale light in the eyes, ash |
+| `explosion`, `ground-slam`, `thorn-burst` | flash, glowing ring, glowing cracks | earth that is thrown up before the fire, dust, stones |
+
+- **Earth breaks the outline of a fire.** The first tenth of a second of a blast is a group of smooth balloons, also in a good simulation. In the world, thrown earth stands before it. The sheet `splash`, made for water, does this in the colour of soot.
+- **Fire is born a little cool.** `cooled` begins at 0.1, not at 0: orange with dark gaps, instead of an even yellow.
+- **A blow without fire has no light of its own.** A weak light far above the dust shows it; one inside it draws a bright spot.
+- **Light follows a torn edge** when `burn` comes after `erosion`: the gradient has one narrow peak at the threshold, and is black on both sides.
+
+A test keeps the second rule of the table: from green over blue to purple, no colour of a sample has more than half of the full saturation (`tests/test_library.py`).

@@ -1,117 +1,114 @@
-"""A quiet blessing around a character: a ring on the floor, a low curtain of light, motes that climb and a band."""
+"""A quiet blessing around a character: the light of a candle, warm dust that climbs in it, a breath of haze that turns
+around the feet, and a thin smouldering rim that says how far it reaches."""
 
-import math
+from library.kit import (
+    Sample,
+    book_material,
+    chance,
+    cone,
+    curve,
+    do,
+    emitter,
+    glow,
+    noise,
+    outward,
+    smooth,
+    sprite,
+    warning_material,
+)
 
-from library.kit import Sample, chance, cone, curve, do, emitter, glow, linear, noise, read, smooth, sprite, use
-
-# Twice around while the band climbs.
-TURN = [[i / 30, 78 * math.cos(i * math.tau / 15), 78 * math.sin(i * math.tau / 15), 12 + 5 * i] for i in range(31)]
+UP = [0, 0, 1]
+CANDLE = [1, 0.62, 0.3]
 
 SAMPLE = Sample(
     "Healing aura",
     "Spells",
-    ["heal", "holy", "loop"],
+    ["heal", "light", "loop"],
     {
-        "duration": 3,
+        "duration": 4,
         "loop": True,
         "seed": 89,
-        "bounds": {"min": [-270, -270, -190], "max": [270, 270, 240]},
+        "bounds": {"min": [-290, -340, -130], "max": [290, 290, 240]},
         "curves": {
-            "helix": linear(*([round(value, 3) for value in key] for key in TURN)),
             "show": smooth([0, 0], [0.2, 1], [0.7, 0.8], [1, 0]),
-            "ring_show": smooth([0, 0], [0.3, 0.8], [0.7, 0.8], [1, 0]),
-            "open": smooth([0, 0.7], [1, 1.08]),
-            "thin": smooth([0, 1], [1, 0.15]),
-            "lamp": smooth([0, 0.55], [0.5, 0.8], [1, 0.55]),
+            "rim": smooth([0, 0], [0.3, 0.8], [0.7, 0.8], [1, 0]),
+            "haze": smooth([0, 0], [0.3, 0.3], [0.6, 0.24], [1, 0]),
+            "open": smooth([0, 0.75], [1, 1.25]),
+            "flicker": smooth(
+                [0, 1.5], [0.12, 1.8], [0.2, 1.45], [0.37, 1.9], [0.5, 1.55], [0.62, 1.75], [0.8, 1.4], [1, 1.5]
+            ),
         },
-        "phases": [{"id": "bless", "kind": "sustain", "start": 0, "duration": 3}],
+        "phases": [{"id": "bless", "kind": "sustain", "start": 0, "duration": 4}],
         "emitters": [
             emitter(
-                "floor",
+                "rim",
                 "bless",
-                {"rate": 1.4},
-                2.1,
-                sprite("floor", facing="ground", sort="none"),
-                {"position": [0, 0, 2], "size": 300, "rotation": chance(-180, 180)},
-                [do("spin", 24), do("scale_size", curve("open"))],
+                {"rate": 1},
+                2.6,
+                sprite("rim", facing="ground", sort="none"),
+                {"position": [0, 0, 2], "size": 330, "rotation": chance(-180, 180)},
+                [do("spin", 6)],
+                space="local",
+                importance="important",
+            ),
+            emitter(
+                "haze",
+                "bless",
+                {"rate": 6},
+                chance(2, 3.2),
+                sprite("haze"),
+                {
+                    "shape": {"kind": "disc", "radius": 130, "inner_radius": 70},
+                    "position": [0, 0, 26],
+                    "velocity": [outward(chance(-14, 10)), cone(UP, 30, chance(6, 26))],
+                    "size": chance(120, 190),
+                    "rotation": chance(-180, 180),
+                    "color": [0.5, 0.44, 0.37],
+                },
+                [
+                    {"module": "vortex", "center": [0, 0, 0], "axis": UP, "strength": 42},
+                    do("drag", 0.6),
+                    do("scale_size", curve("open")),
+                ],
                 space="local",
             ),
             emitter(
-                "curtain",
+                "dust",
                 "bless",
-                {"rate": 1.6},
-                1.9,
-                {"kind": "mesh", "mesh": "wall", "material": "curtain"},
-                {"scale": chance(0.95, 1.2), "orientation": [0, 0, 30], "color": [1, 0.92, 0.7]},
-                [do("spin", 30), do("scale_opacity", curve("show"))],
-                space="local",
-            ),
-            emitter(
-                "band",
-                "bless",
-                {"rate": 40},
-                0.75,
-                {"kind": "ribbon", "material": "band"},
-                {"position": curve("helix"), "size": 24},
-                [do("scale_size", curve("thin"))],
-                space="local",
-            ),
-            emitter(
-                "motes",
-                "bless",
-                {"rate": 20},
-                chance(1.2, 2.2),
+                {"rate": 26},
+                chance(1.6, 3),
                 sprite("mote", sort="none"),
                 {
-                    "shape": {"kind": "disc", "radius": 105, "inner_radius": 30},
+                    "shape": {"kind": "disc", "radius": 140, "inner_radius": 10},
                     "position": [0, 0, 8],
-                    "velocity": [cone([0, 0, 1], 6, chance(45, 110))],
-                    "size": chance(5, 13),
-                    "color": [3.4, 2.7, 1.1],
+                    "velocity": [cone(UP, 8, chance(35, 95))],
+                    "size": chance(1.6, 3.6),
+                    "color": [3.6, 2, 0.75],
                 },
-                [noise(46, 0.014), do("drag", 0.4), do("scale_opacity", curve("show"))],
+                [
+                    {"module": "vortex", "center": [0, 0, 0], "axis": UP, "strength": 60},
+                    noise(60, 0.014),
+                    do("drag", 0.5),
+                    do("scale_opacity", curve("show")),
+                ],
                 space="local",
+                importance="important",
             ),
             emitter(
                 "light",
                 "bless",
                 {"count": 1},
-                3,
-                {"kind": "light", "color": [1, 0.78, 0.38], "intensity": curve("lamp"), "radius": 330},
-                {"position": [0, 0, 70]},
+                4,
+                {"kind": "light", "color": CANDLE, "intensity": curve("flicker"), "radius": 400},
+                {"position": [40, 30, 130]},
                 space="local",
             ),
         ],
         "materials": {
-            "floor": {
-                "blend": "additive",
-                "layers": [
-                    use("scroll", tile=[1.4, 1.4], speed=[0.02, 0.03]),
-                    read("smoke", "noise_fine"),
-                    use("mask", map={"texture": "rings", "channel": "edge"}, bend=0.02),
-                    use("ramp", gradient={"texture": "ramp_holy"}, intensity=0.8, offset=-0.1),
-                    use("opacity", value=curve("ring_show")),
-                ],
-            },
-            "curtain": {
-                "blend": "additive",
-                "layers": [
-                    use("scroll", tile=[4, 0.5], speed=[0.03, -0.22]),
-                    read("flame", "noise_fine"),
-                    use("radial_mask", stretch=[0, 1], power=1.4),
-                    use("ramp", gradient={"texture": "ramp_holy"}, intensity=0.35, offset=-0.12),
-                    use("soft_depth", distance=10),
-                ],
-            },
-            "band": {
-                "blend": "additive",
-                "layers": [
-                    use("radial_mask", stretch=[0.15, 1], power=2.6),
-                    use("ramp", gradient={"texture": "ramp_holy"}, intensity=0.9, offset=-0.2),
-                ],
-            },
-            "mote": glow(2.6, 8),
+            "rim": warning_material("ramp_burn", curve("rim"), 0.13),
+            "haze": book_material("puff", curve("haze"), pace=0.8, soft=40),
+            "mote": glow(1.6, 5),
         },
-        "tiers": {"low": {"spawn_scale": 0.6, "disable": ["curtain"]}, "medium": {"spawn_scale": 0.8}},
+        "tiers": {"low": {"spawn_scale": 0.6, "disable": ["haze"]}, "medium": {"spawn_scale": 0.8}},
     },
 )

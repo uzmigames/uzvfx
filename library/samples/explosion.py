@@ -1,4 +1,5 @@
-"""A blast on the ground: flash, shock ring, simulated fire and smoke, sparks, rocks, dust that rolls outwards, mark."""
+"""A blast on the ground: a short flash, earth thrown up before the fire, smoke, sparks, rocks, dust that rolls
+outwards, a burnt mark."""
 
 from library.kit import (
     Sample,
@@ -31,17 +32,17 @@ SAMPLE = Sample(
         "duration": 2.4,
         "loop": False,
         "seed": 53,
-        "bounds": {"min": [-1300, -1110, -1000], "max": [1110, 1110, 1210]},
+        "bounds": {"min": [-1300, -1050, -1000], "max": [1040, 1000, 1000]},
         "curves": {
             "roll": smooth([0, 0.55], [0.25, 1], [1, 1.5]),
             "ring": smooth([0, 0.08], [0.35, 0.72], [1, 1]),
             "snap": linear([0, 1], [0.25, 0.75], [1, 0]),
-            "cool": smooth([0, 0], [0.2, 0], [0.5, 0.4], [0.8, 0.85], [1, 1]),
+            "cool": smooth([0, 0.08], [0.08, 0.2], [0.3, 0.5], [0.7, 0.88], [1, 1]),
             "thick": smooth([0, 1.3], [0.35, 1], [0.7, 0.45], [1, 0]),
             "thin": smooth([0, 0.9], [0.3, 0.6], [1, 0]),
             "cooling": smooth([0, 1, 1, 1], [0.4, 1, 0.5, 0.22], [1, 0.25, 0.04, 0.01]),
             "lamp": linear([0, 80], [0.12, 40], [0.35, 16], [0.65, 6], [1, 0]),
-            "heated": smooth([0, 5, 2.6, 1.2], [0.25, 1.4, 1.2, 1], [0.5, 1, 1, 1], [1, 1, 1, 1]),
+            "heated": smooth([0, 2, 1.4, 1], [0.25, 1.1, 1.05, 1], [0.5, 1, 1, 1], [1, 1, 1, 1]),
             "burnt": smooth([0, 0], [0.04, 0.9], [0.6, 0.85], [1, 0]),
             "whole": smooth([0, 1], [0.8, 1], [1, 0]),
             "molten": smooth([0, 0.5], [0.25, 0.3], [0.7, 0], [1, -0.25]),
@@ -161,9 +162,22 @@ SAMPLE = Sample(
                 importance="important",
             ),
             emitter(
+                "earth",
+                "blast",
+                {"count": 3},
+                chance(0.8, 1.2),
+                sprite("earth", pivot=[0.5, 0.045]),
+                {
+                    "shape": {"kind": "disc", "radius": 70},
+                    "size": chance(560, 940),
+                    "color": [0.06, 0.05, 0.043],
+                },
+                importance="important",
+            ),
+            emitter(
                 "balls",
                 "blast",
-                {"count": 8},
+                {"count": 5},
                 chance(0.55, 0.95),
                 sprite("ball"),
                 {
@@ -182,11 +196,8 @@ SAMPLE = Sample(
                 "blast",
                 {"count": 1},
                 0.3,
-                [
-                    sprite("bend", facing="ground", sort="none"),
-                    sprite("ring", facing="ground", sort="none"),
-                ],
-                {"position": [0, 0, 18], "size": 1150, "color": [0.7, 0.28, 0.09]},
+                sprite("bend", facing="ground", sort="none"),
+                {"position": [0, 0, 18], "size": 1150},
                 [do("scale_size", curve("ring"))],
                 importance="important",
             ),
@@ -209,9 +220,9 @@ SAMPLE = Sample(
                 "flash",
                 "blast",
                 {"count": 1},
-                0.13,
+                0.08,
                 sprite("flash", sort="none"),
-                {"position": [0, 0, 100], "size": 1500, "color": [7, 3.4, 1.2]},
+                {"position": [0, 0, 100], "size": 800, "color": [5, 2, 0.6]},
                 [do("scale_opacity", curve("snap"))],
                 importance="important",
             ),
@@ -220,7 +231,7 @@ SAMPLE = Sample(
                 "blast",
                 {"count": 1},
                 0.8,
-                {"kind": "light", "color": [1, 0.48, 0.16], "intensity": curve("lamp"), "radius": 1500},
+                {"kind": "light", "color": [1, 0.4, 0.11], "intensity": curve("lamp"), "radius": 1500},
                 {"position": [0, 0, 160]},
                 importance="important",
             ),
@@ -242,8 +253,9 @@ SAMPLE = Sample(
             "trail": book_material("puff", curve("thin"), pace=0.62, soft=20),
             "stone": carved_material("boulder", seams=[14, 3.6, 0.5], level=curve("molten")),
             "chip": carved_material("splinter"),
-            "body": book_material("blast", curve("thick"), fire=14, cooled=curve("cool"), pace=0.55, soft=110),
-            "ball": book_material("fireball", curve("thick"), fire=14, cooled=curve("cool"), pace=0.55, soft=50),
+            "body": book_material("blast", curve("thick"), fire=18, cooled=curve("cool"), pace=0.55, soft=110),
+            "ball": book_material("fireball", curve("thick"), fire=18, cooled=curve("cool"), pace=0.55, soft=50),
+            "earth": book_material("splash", curve("thick"), pace=0.62, relief=1.6, shade=0.8, soft=30),
             "bend": {
                 "blend": "distort",
                 "layers": [
@@ -251,15 +263,6 @@ SAMPLE = Sample(
                     use("mask", map={"texture": "rings", "channel": "mask"}, bend=0),
                     use("opacity", value=curve("snap")),
                     use("refraction", strength=26),
-                ],
-            },
-            "ring": {
-                "blend": "additive",
-                "layers": [
-                    use("scroll", tile=[0.8, 0.8], speed=[0, 0]),
-                    read("smoke", "noise"),
-                    use("mask", map={"texture": "rings", "channel": "edge"}, bend=0.05),
-                    use("opacity", value=curve("snap")),
                 ],
             },
             "spark": glow(1.1, 4),

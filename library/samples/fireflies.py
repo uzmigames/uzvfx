@@ -27,8 +27,8 @@ def flies(name: str, rate: float, render: list[Json]) -> Json:
             "shape": {"kind": "box", "size": [620, 620, 130]},
             "position": [0, 0, 95],
             "velocity": [cone([0, 0, 1], 90, chance(10, 45))],
-            "size": chance(22, 34),
-            "color": [3.4, 5.6, 0.9],
+            "size": chance(9, 15),
+            "color": [2.6, 2.7, 0.8],
         },
         [*WANDER, do("scale_opacity", curve("blink"))],
     )
@@ -42,10 +42,10 @@ SAMPLE = Sample(
         "duration": 6,
         "loop": True,
         "seed": 71,
-        "bounds": {"min": [-700, -620, -320], "max": [600, 560, 500]},
+        "bounds": {"min": [-620, -560, -290], "max": [550, 510, 440]},
         "curves": {
             "blink": smooth(*BLINK),
-            "lamp": smooth(*([at, value * 0.07] for at, value in BLINK)),
+            "lamp": smooth(*([at, value * 0.045] for at, value in BLINK)),
         },
         "phases": [{"id": "night", "kind": "sustain", "start": 0, "duration": 6}],
         "emitters": [
@@ -55,7 +55,7 @@ SAMPLE = Sample(
                 0.9,
                 [
                     sprite("point", sort="none"),
-                    {"kind": "light", "color": [0.6, 1, 0.2], "intensity": curve("lamp"), "radius": 170},
+                    {"kind": "light", "color": [0.95, 1, 0.5], "intensity": curve("lamp"), "radius": 170},
                 ],
             ),
             emitter(
@@ -69,7 +69,7 @@ SAMPLE = Sample(
                     "position": [0, 0, 130],
                     "velocity": [cone([1, 0.4, 0.2], 30, chance(6, 18))],
                     "size": chance(5, 9),
-                    "color": [0.4, 0.5, 0.34],
+                    "color": [0.3, 0.3, 0.24],
                     "opacity": chance(0.2, 0.6),
                 },
                 [noise(20, 0.01), do("scale_opacity", curve("blink"))],

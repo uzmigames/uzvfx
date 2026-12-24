@@ -5,6 +5,7 @@ They are built where `python -m library.build` puts them, so a texture is genera
 
 from __future__ import annotations
 
+import colorsys
 import json
 import struct
 from collections.abc import Iterator
@@ -38,6 +39,37 @@ def reviews(request: pytest.FixtureRequest) -> Iterator[dict[str, Future[dict[st
 @pytest.mark.parametrize("name", build.names())
 def test_a_sample_passes_the_review(name: str, reviews: dict[str, Future[dict[str, Any]]]) -> None:
     assert reviews[name].result()["errors"] == []
+
+
+def colours(node: Any, key: str = "") -> Iterator[list[float]]:
+    """Every colour that is written in an effect or in the stops of a gradient."""
+    if isinstance(node, dict):
+        for name, value in node.items():
+            yield from colours(value, name)
+    elif isinstance(node, list):
+        if key == "stops":
+            yield from (stop[1:4] for stop in node)
+        elif key == "color" and len(node) == 3 and not any(isinstance(part, list) for part in node):
+            yield node
+        else:
+            for value in node:
+                yield from colours(value, key)
+
+
+def neon(red: float, green: float, blue: float) -> bool:
+    hue, saturation, value = colorsys.rgb_to_hsv(red, green, blue)
+    return 75 / 360 < hue < 340 / 360 and saturation > 0.5 and value > 0.01
+
+
+def test_only_fire_has_a_strong_colour() -> None:
+    """docs/art-direction.md: from green over blue to purple, everything is nearly grey."""
+    assert neon(0.24, 1.4, 0.9) and not neon(1, 0.4, 0.1) and not neon(0.7, 0.88, 1)
+    sources = {name: build.load(name).effect for name in build.names()}
+    ramps = {
+        path.stem: json.loads(path.read_text("utf-8")) for path in (build.LIBRARY / "textures").glob("ramp_*.json")
+    }
+    found = {name: [one for one in colours(node) if neon(*one)] for name, node in {**sources, **ramps}.items()}
+    assert {name: bad for name, bad in found.items() if bad} == {}
 
 
 def test_the_same_source_gives_the_same_bytes() -> None:

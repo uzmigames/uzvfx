@@ -29,7 +29,7 @@ GRAVITY = do("acceleration", [0, 0, -980])
 BORN, GONE, HIT = 0.5, 2.7, 2.86  # seconds: the sphere comes, has fallen into itself, and bursts
 HIGH = 235  # centimetres, of its middle
 HEART = [0, 0, HIGH]
-PALE = [0.8, 0.76, 0.96]
+PALE = [0.9, 0.87, 1]
 
 
 def pulled(strength: float, around: float) -> list[dict[str, object]]:
@@ -48,7 +48,7 @@ SAMPLE = Sample(
         "duration": 5.6,
         "loop": False,
         "seed": 57,
-        "bounds": {"min": [-1770, -1770, -1760], "max": [1770, 1770, 1780]},
+        "bounds": {"min": [-1670, -1670, -1670], "max": [1670, 1670, 1670]},
         "curves": {
             "gather": smooth([0, 0], [0.25, 0.8], [0.9, 1], [1, 0]),
             "orb": smooth([0, 0], [0.12, 0.7], [0.2, 0.95], [0.72, 1.05], [0.9, 1.3], [1, 0.02]),
@@ -61,13 +61,13 @@ SAMPLE = Sample(
             "roll": smooth([0, 0.55], [0.25, 1], [1, 1.5]),
             "thick": smooth([0, 1.3], [0.35, 1], [0.7, 0.45], [1, 0]),
             "rise": smooth([0, 0], [0.15, 0.7], [0.5, 0.45], [1, 0]),
-            "cool": smooth([0, 0], [0.25, 0.05], [0.55, 0.45], [0.8, 0.85], [1, 1]),
-            "cool_fast": smooth([0, 0], [0.12, 0.05], [0.5, 0.6], [1, 1]),
+            "cool": smooth([0, 0.12], [0.25, 0.25], [0.55, 0.6], [0.8, 0.9], [1, 1]),
+            "cool_fast": smooth([0, 0.12], [0.12, 0.26], [0.5, 0.75], [1, 1]),
             "run": smooth([0, 9], [0.03, 0.8], [0.08, 0.15], [1, 0.1]),
             "burnt": smooth([0, 0], [0.03, 0.92], [0.7, 0.88], [1, 0]),
             "whole": smooth([0, 1], [0.8, 1], [1, 0]),
             "dim": smooth([0, 0], [0.2, 9], [0.8, 16], [0.93, 22], [1, 0]),
-            "lamp": linear([0, 260], [0.05, 160], [0.1, 40], [0.35, 14], [0.65, 4], [1, 0]),
+            "lamp": linear([0, 130], [0.05, 70], [0.1, 24], [0.35, 8], [0.65, 3], [1, 0]),
         },
         "phases": [
             {"id": "open", "kind": "anticipation", "start": 0, "duration": GONE},
@@ -225,7 +225,7 @@ SAMPLE = Sample(
                     "position": [0, 0, 150],
                     "velocity": [outward(chance(700, 1500)), cone(UP, 40, chance(100, 500))],
                     "scale": chance(0.35, 1),
-                    "color": [0.012, 0.007, 0.02],
+                    "color": [0.013, 0.012, 0.016],
                 },
                 [GRAVITY, do("drag", 0.7), do("scale_size", curve("whole")), floor(0.2, 0.6, 4)],
                 importance="important",
@@ -243,9 +243,9 @@ SAMPLE = Sample(
                 "flash",
                 "burst",
                 {"count": 1},
-                0.15,
+                0.1,
                 [sprite("flash", facing="ground", sort="none"), sprite("halo", sort="none")],
-                {"position": [0, 0, 9], "size": 2400, "color": [2.2, 1.9, 2.9]},
+                {"position": [0, 0, 9], "size": 1700, "color": [0.55, 0.52, 0.62]},
                 [do("scale_opacity", curve("snap"))],
                 importance="important",
             ),
@@ -347,10 +347,10 @@ SAMPLE = Sample(
             "shard": carved_material("splinter", rim=[0.9, 0.75, 1.2], inside=0.03),
             "smoke": book_material("puff", curve("rise"), pace=0.62, soft=60),
             "body": book_material(
-                "blast", curve("thick"), fire=15, cooled=curve("cool"), pace=0.55, soft=110, ramp="ramp_void"
+                "blast", curve("thick"), fire=4.5, cooled=curve("cool"), pace=0.55, soft=110, ramp="ramp_void"
             ),
             "ball": book_material(
-                "fireball", curve("thick"), fire=15, cooled=curve("cool_fast"), pace=0.55, soft=50, ramp="ramp_void"
+                "fireball", curve("thick"), fire=4.5, cooled=curve("cool_fast"), pace=0.55, soft=50, ramp="ramp_void"
             ),
             "mark": cracks_material(curve("run"), curve("burnt")),
             "wave": book_material("shock", curve("front"), pace=0.62, relief=1.8, shade=0.4, soft=12),

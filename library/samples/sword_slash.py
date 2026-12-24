@@ -41,9 +41,9 @@ def cut(name: str, turn: list[float], size: float) -> list[Json]:
 
     return [
         way("air", 2.6, [1, 1, 1], "cosmetic"),
-        way("wind", 2.62, [0.5, 0.62, 0.8], "cosmetic"),
+        way("wind", 2.62, [0.3, 0.32, 0.35], "cosmetic"),
         way("steel", 2.4, [1, 1, 1], "gameplay"),
-        way("edge", 2.42, [2.6, 2.5, 2.3]),
+        way("edge", 2.42, [1.1, 1.06, 1]),
         emitter(
             f"{name}_sparks",
             name,
@@ -58,7 +58,7 @@ def cut(name: str, turn: list[float], size: float) -> list[Json]:
                     cone([0, ahead, 0.1], 24, chance(180, 720)),
                 ],
                 "size": chance(1.4, 3),
-                "color": [15, 13, 10],
+                "color": [16, 8, 2.6],
             },
             [do("acceleration", [0, 0, -500]), do("drag", 3), do("scale_color", curve("cooling"))],
         ),
@@ -67,7 +67,7 @@ def cut(name: str, turn: list[float], size: float) -> list[Json]:
             name,
             {"count": 1},
             0.16,
-            {"kind": "light", "color": [0.75, 0.88, 1], "intensity": curve("lamp"), "radius": 520},
+            {"kind": "light", "color": [1, 0.9, 0.78], "intensity": curve("lamp"), "radius": 520},
             {"position": [130, 0, 125]},
         ),
     ]
@@ -88,10 +88,10 @@ SAMPLE = Sample(
             "tail": smooth([0, 0.5], [0.3, 0.95], [0.6, 1.3], [1, 1.5]),
             "worn": smooth([0, 0.05], [0.3, 0.12], [0.65, 0.5], [1, 1.25]),
             "blown": smooth([0, 0.2], [0.3, 0.3], [1, 1.1]),
-            "hot": linear([0, 2.4], [0.3, 2], [0.6, 0.8], [1, 0.35]),
+            "hot": linear([0, 0.7], [0.3, 0.5], [0.6, 0.2], [1, 0.06]),
             "gone": smooth([0, 1], [0.32, 1], [0.6, 0], [1, 0]),
             "cooling": smooth([0, 1, 1, 1], [0.5, 1, 0.62, 0.28], [1, 0.2, 0.04, 0.01]),
-            "lamp": linear([0, 2], [0.35, 7], [1, 0]),
+            "lamp": linear([0, 1], [0.35, 3], [1, 0]),
             "puff": smooth([0, 0], [0.2, 0.34], [1, 0]),
             "roll": smooth([0, 0.5], [0.3, 1], [1, 1.5]),
         },
@@ -128,7 +128,7 @@ SAMPLE = Sample(
                     use("sweep", head=curve("head"), tail=curve("tail"), thin=1.5),
                     use("erosion", threshold=curve("worn"), softness=0.4),
                     use("ramp", gradient={"texture": "ramp_steel"}, intensity=curve("hot"), offset=0.12),
-                    use("coverage", value=0.75),
+                    use("coverage", value=0.45),
                 ],
             },
             "edge": {

@@ -15,19 +15,19 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 | `fireflies` | Biomes | few particles that blink, each with a light | none |
 | `dust-devil` | Biomes | vortex, attraction and drag that hold dust in orbit around a turning mesh | none |
 | `waterfall-mist` | Biomes | a mesh of falling water that tears, a pool that is seen into, foam, rings, simulated spray and a volume of mist | water that hits rocks: `phase2c` |
-| `explosion` | Attacks | phases, flash, simulated ball of fire, shock ring, hot rocks that bounce and pull smoke, sparks, smoke, mark | none |
+| `explosion` | Attacks | a short flash, earth thrown up before the fire, simulated ball of fire, hot rocks that bounce and pull smoke, sparks, smoke, mark | none |
 | `sparks` | Attacks | hit of metal: stretched sparks with gravity, that bounce | sparks that break in two: `phase2c` |
-| `portal` | Spells | meshes with scrolling masks, distortion, particles that go in | polar coordinates: `phase2e` |
-| `healing-aura` | Spells | quiet loop on the floor, ribbon | none |
-| `poison-cloud` | Spells | area with a readable edge | none |
-| `frost-burst` | Spells | crystals that shoot up and break, ring, cold mist | light that goes through the ice: `phase2e` |
+| `portal` | Spells | a torn hole with light along its edge, distortion, dust and splinters that go in | polar coordinates: `phase2e` |
+| `healing-aura` | Spells | quiet loop on the floor: candle light, dust, haze | none |
+| `poison-cloud` | Spells | area with a readable edge: sludge, bubbles, gas as a volume, flies | none |
+| `frost-burst` | Spells | crystals that shoot up and break, cold mist | light that goes through the ice: `phase2e` |
 
 ## Second wave: particles that come from other particles (`phase2c`)
 
 | Sample | Category | What it proves | What it cannot do yet |
 |---|---|---|---|
 | `fireworks` | Biomes | rockets that leave a trail and burst into stars of their own colour | stars that leave a trail too: a leader may not follow another |
-| `arcane-bolt` | Spells | a crystal in a simulated flame that flies, with wake, motes and a burst where it ends | an effect whose root moves: `phase2c` |
+| `arcane-bolt` | Spells | a black shard in a simulated flame that flies, with wake, motes and a burst where it ends | an effect whose root moves: `phase2c` |
 | `fountain` | Biomes | a mesh of clear water that rises and falls back, drops that end in the pool and throw small drops | drops that meet the pool where it stands, not the floor |
 
 ## Third wave: meshes that start from a picture (`phase2i`)
@@ -38,7 +38,7 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 | `soul-skull` | Spells | a skull with light in its eyes under a simulated flame, and its burst | a skull that turns to look at its target |
 | `sword-slash` | Attacks | two cuts of a blade as a mesh whose light runs with the blow, and sparks | a trail that follows a real sword: `phase2d` |
 | `thorn-burst` | Spells | roots that break out of the floor, one after the other, and die | roots that grow along themselves: `phase2g` |
-| `ground-slam` | Bosses | a crater with slabs that rise, dust and light in the cracks | cracks that follow a real floor: `phase3d` |
+| `ground-slam` | Bosses | a crater with slabs that rise, thrown earth, dust | cracks that follow a real floor: `phase3d` |
 
 ## Fourth wave: spells of many phases, in the light of the game ([art direction](../../art-direction.md))
 

@@ -50,7 +50,7 @@ def clods(name: str, delay: float, radius: float, count: int) -> Json:
         "burst",
         {"count": count, "delay": delay},
         chance(0.8, 1.4),
-        {"kind": "mesh", "mesh": "slab", "material": "earth"},
+        {"kind": "mesh", "mesh": "slab", "material": "clod"},
         {
             "shape": {"kind": "disc", "radius": radius, "inner_radius": radius * 0.6},
             "position": [0, 0, 6],
@@ -90,7 +90,7 @@ SAMPLE = Sample(
         "duration": 2.7,
         "loop": False,
         "seed": 211,
-        "bounds": {"min": [-590, -540, -300], "max": [530, 580, 310]},
+        "bounds": {"min": [-590, -540, -490], "max": [530, 580, 490]},
         "curves": {
             "shoot": smooth([0, 0.03], [0.05, 0.7], [0.085, 1.1], [0.13, 1], [0.84, 0.97], [1, 0.02]),
             "roll": smooth([0, 0.5], [0.3, 1], [1, 1.5]),
@@ -100,7 +100,7 @@ SAMPLE = Sample(
             "open": smooth([0, 0], [0.08, 1], [0.75, 0.9], [1, 0]),
             "spread": smooth([0, 0.3], [0.15, 0.9], [1, 1]),
             "drift": smooth([0, 0], [0.2, 1], [1, 0]),
-            "lamp": linear([0, 7], [0.2, 4], [1, 0]),
+            "lamp": linear([0, 5], [0.2, 2.4], [1, 0]),
         },
         "phases": [{"id": "burst", "kind": "impact", "start": 0, "duration": 0.5}],
         "emitters": [
@@ -116,6 +116,15 @@ SAMPLE = Sample(
             roots("heart", 1, 0, 0, 1, (1.25, 1.35)),
             roots("inner", 5, 0.09, 110, 160, (0.85, 1.1)),
             roots("outer", 9, 0.2, 230, 300, (0.5, 0.8)),
+            emitter(
+                "earth",
+                "burst",
+                {"count": 1},
+                0.95,
+                sprite("earth", pivot=[0.5, 0.045]),
+                {"size": 430, "color": [0.15, 0.115, 0.085]},
+                importance="important",
+            ),
             clods("clods_heart", 0, 50, 10),
             clods("clods_inner", 0.09, 160, 14),
             clods("clods_outer", 0.2, 300, 18),
@@ -133,7 +142,7 @@ SAMPLE = Sample(
                     "position": [0, 0, 30],
                     "velocity": [cone(UP, 50, chance(40, 240))],
                     "size": chance(2, 4.6),
-                    "color": [1.6, 5.4, 0.7],
+                    "color": [0.5, 0.46, 0.3],
                 },
                 [noise(240, 0.012), do("drag", 1.4), do("scale_opacity", curve("drift"))],
             ),
@@ -142,13 +151,16 @@ SAMPLE = Sample(
                 "burst",
                 {"count": 1},
                 1.5,
-                {"kind": "light", "color": [0.5, 1, 0.25], "intensity": curve("lamp"), "radius": 620},
-                {"position": [0, 0, 90]},
+                {"kind": "light", "color": [1, 0.8, 0.55], "intensity": curve("lamp"), "radius": 620},
+                {"position": [0, 0, 260]},
             ),
         ],
         "materials": {
-            "root": carved_material("thorns", seams=[1.5, 5, 0.45], level=curve("sap"), flicker=0.5, gloss=(0.15, 0.5)),
-            "earth": carved_material("slab"),
+            "root": carved_material(
+                "thorns", seams=[1.1, 0.55, 0.1], level=curve("sap"), flicker=0.5, gloss=(0.15, 0.5)
+            ),
+            "clod": carved_material("slab"),
+            "earth": book_material("splash", curve("thin"), pace=0.62, relief=1.5, shade=0.8, soft=14),
             "dust": book_material("puff", curve("thin"), pace=0.62, soft=50),
             "torn": {
                 "blend": "alpha",

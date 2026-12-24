@@ -1,4 +1,4 @@
-"""A crystal that flies ten metres, burns with a dark light, leaves smoke and motes, and breaks where it ends."""
+"""A black shard that flies ten metres in a cold, pale flame, leaves smoke and motes, and breaks where it ends."""
 
 from library.kit import (
     Sample,
@@ -42,8 +42,8 @@ SAMPLE = Sample(
             "smoke": smooth([0, 0.85], [0.4, 0.45], [1, 0]),
             "cool": smooth([0, 0], [0.3, 0.1], [0.7, 0.6], [1, 1]),
             "cool_fast": smooth([0, 0], [0.25, 0.12], [0.6, 0.6], [1, 1]),
-            "lamp": smooth([0, 3], [0.5, 3.6], [1, 3]),
-            "blink": linear([0, 26], [0.25, 11], [0.6, 3], [1, 0]),
+            "lamp": smooth([0, 1.1], [0.5, 1.5], [1, 1.2]),
+            "blink": linear([0, 15], [0.3, 6], [0.6, 2], [1, 0]),
         },
         "phases": [{"id": "flight", "kind": "travel", "start": 0, "duration": 1.2}],
         "emitters": [
@@ -55,15 +55,15 @@ SAMPLE = Sample(
                 [
                     {"kind": "mesh", "mesh": "ice_shard", "material": "crystal"},
                     sprite("halo", facing="velocity", stretch=0.03, sort="none"),
-                    {"kind": "light", "color": [0.55, 0.3, 1], "intensity": curve("lamp"), "radius": 520},
+                    {"kind": "light", "color": [0.88, 0.85, 1], "intensity": curve("lamp"), "radius": 420},
                 ],
                 {
                     "position": [-450, 0, 110],
                     "velocity": [cone(FORWARD, 0, 1250)],
-                    "size": 62,
+                    "size": 44,
                     "scale": 0.62,
                     "orientation": [30, 60, 0],
-                    "color": [0.5, 0.26, 1.2],
+                    "color": [0.16, 0.15, 0.22],
                 },
                 [do("spin", 720)],
                 importance="gameplay",
@@ -78,7 +78,7 @@ SAMPLE = Sample(
                     "shape": {"kind": "sphere", "radius": 7},
                     "size": chance(58, 96),
                     "rotation": chance(-180, 180),
-                    "color": [0.05, 0.03, 0.1],
+                    "color": [0.05, 0.048, 0.055],
                 },
                 [do("scale_size", curve("trail"))],
                 importance="important",
@@ -93,21 +93,21 @@ SAMPLE = Sample(
                     "shape": {"kind": "sphere", "radius": 6},
                     "size": chance(44, 76),
                     "rotation": chance(-180, 180),
-                    "color": [0.16, 0.09, 0.3],
+                    "color": [0.13, 0.125, 0.14],
                 },
                 [do("scale_size", curve("open")), do("spin", chance(-50, 50))],
             ),
             emitter(
                 "motes",
                 "flight",
-                born("bolt", "path", 110, 0.12),
+                born("bolt", "path", 60, 0.12),
                 chance(0.35, 0.8),
                 sprite("spark", facing="velocity", stretch=0.012, sort="none"),
                 {
                     "shape": {"kind": "sphere", "radius": 14},
                     "velocity": [outward(chance(10, 90))],
                     "size": chance(1.6, 3.6),
-                    "color": [6, 2.4, 14],
+                    "color": [2.6, 2.5, 3.4],
                 },
                 [noise(420, 0.02), do("drag", 2.2), do("scale_opacity", curve("fade"))],
             ),
@@ -122,7 +122,7 @@ SAMPLE = Sample(
                     "velocity": [outward(chance(180, 620)), cone(FORWARD, 30, chance(0, 260))],
                     "size": chance(170, 310),
                     "rotation": chance(-180, 180),
-                    "color": [0.06, 0.035, 0.12],
+                    "color": [0.07, 0.066, 0.076],
                 },
                 [do("drag", 5), do("scale_size", curve("open")), do("spin", chance(-60, 60))],
                 importance="important",
@@ -137,7 +137,7 @@ SAMPLE = Sample(
                     "velocity": [outward(chance(120, 380)), cone([0, 0, 1], 30, chance(20, 90))],
                     "size": chance(120, 200),
                     "rotation": chance(-180, 180),
-                    "color": [0.14, 0.09, 0.24],
+                    "color": [0.15, 0.143, 0.16],
                 },
                 [do("drag", 4), do("scale_size", curve("open"))],
             ),
@@ -151,7 +151,7 @@ SAMPLE = Sample(
                     "velocity": [outward(chance(180, 560)), cone([0, 0, 1], 40, chance(60, 260))],
                     "scale": chance(0.1, 0.28),
                     "orientation": {"random": [[0, 0, 0], [360, 360, 360]]},
-                    "color": [0.3, 0.16, 0.8],
+                    "color": [0.05, 0.048, 0.056],
                 },
                 [
                     do("acceleration", [0, 0, -980]),
@@ -163,10 +163,10 @@ SAMPLE = Sample(
             emitter(
                 "sparks",
                 "flight",
-                born("bolt", "death", 40, 0.12),
+                born("bolt", "death", 26, 0.12),
                 chance(0.25, 0.6),
                 sprite("spark", facing="velocity", stretch=0.035, sort="none"),
-                {"velocity": [outward(chance(260, 1100))], "size": chance(1.8, 4), "color": [8, 3.4, 17]},
+                {"velocity": [outward(chance(260, 1100))], "size": chance(1.8, 4), "color": [4.6, 4.4, 6]},
                 [do("acceleration", [0, 0, -500]), do("drag", 3), do("scale_opacity", curve("fade")), floor(0.4, 0.2)],
             ),
             emitter(
@@ -183,25 +183,23 @@ SAMPLE = Sample(
                 "flash",
                 "flight",
                 born("bolt", "death", 1),
-                0.2,
+                0.12,
                 [
                     sprite("flash", sort="none"),
-                    {"kind": "light", "color": [0.55, 0.3, 1], "intensity": curve("blink"), "radius": 900},
+                    {"kind": "light", "color": [0.88, 0.85, 1], "intensity": curve("blink"), "radius": 760},
                 ],
-                {"size": 330, "color": [0.9, 0.5, 2]},
+                {"size": 210, "color": [0.9, 0.86, 1.15]},
                 [do("scale_opacity", curve("fade"))],
                 importance="important",
             ),
         ],
         "materials": {
-            "crystal": carved_material("ice_shard", rim=[2.6, 1.1, 6.5], inside=0.5, hollow=0.7, gloss=(0.4, 0.8)),
+            "crystal": carved_material("ice_shard", rim=[0.4, 0.38, 0.55], inside=0.12, hollow=0.7, gloss=(0.4, 0.8)),
             "halo": glow(2.6, 6),
             "flame": book_material(
-                "fireball", curve("smoke"), fire=15, cooled=curve("cool_fast"), ramp="ramp_soul", soft=14
+                "fireball", curve("smoke"), fire=2.4, cooled=curve("cool_fast"), ramp="ramp_void", soft=14
             ),
-            "burst": book_material(
-                "fireball", curve("smoke"), fire=17, cooled=curve("cool"), ramp="ramp_soul", soft=30
-            ),
+            "burst": book_material("fireball", curve("smoke"), fire=3, cooled=curve("cool"), ramp="ramp_void", soft=30),
             "wake": book_material("puff", curve("smoke"), pace=0.62, soft=24),
             "spark": glow(1.4, 5),
             "flash": glow(4, 9),
