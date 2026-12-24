@@ -166,6 +166,19 @@ def test_a_ribbon_with_tiles_knows_how_far_along_it_a_place_is(tmp_path: Path) -
     assert 0.35 < len(older) / len(ribbon_x) < 0.65
 
 
+def test_a_volume_stands_on_its_particle_and_is_looked_into(tmp_path: Path) -> None:
+    """A box of 120 x 120 cm on the ground and 100 cm high. Its layer is told where the view comes in and goes out."""
+    volume = {"kind": "volume", "material": "paint", "height": 100}
+    inside = "all(l.enter > -0.01) && all(l.enter < 1.01) && all(l.leave > -0.01) && all(l.leave < 1.01)"
+    shader = f"l.color = float3({inside}, distance(l.enter, l.leave) > 0.3, l.extent.z == 100) * 50;"
+    folder = one_thing(tmp_path / "volume", volume, PLAIN, {"blend": "alpha"}, shader, height=200)
+    report("preview", folder, "--out", tmp_path / "out", "--validate")
+    picture = Picture(tmp_path / "out/poster.png")
+    assert min(picture.at(0.5, 0.42)) > 200
+    around = [picture.at(0.5, 0.62), picture.at(0.3, 0.42), picture.at(0.7, 0.42), picture.at(0.5, 0.2)]
+    assert all(max(place) < 200 for place in around)
+
+
 def test_the_front_of_a_mesh_is_the_side_its_file_says(tmp_path: Path) -> None:
     mesh = {"kind": "mesh", "mesh": "coal_bed", "material": "paint"}
     one_sided = {"blend": "additive", "two_sided": False}

@@ -1,0 +1,40 @@
+{
+ "size": [
+  512,
+  512
+ ],
+ "channels": {
+  "r": {
+   "kind": "noise",
+   "pattern": "bubbles",
+   "cells": [
+    7,
+    7
+   ],
+   "octaves": 3,
+   "roughness": 0.42,
+   "warp": 0.5,
+   "seed": 5,
+   "levels": [
+    0.38,
+    0.9
+   ]
+  },
+  "g": {
+   "kind": "noise",
+   "pattern": "bubbles",
+   "cells": [
+    16,
+    16
+   ],
+   "octaves": 2,
+   "roughness": 0.5,
+   "warp": 0.5,
+   "seed": 9,
+   "levels": [
+    0.35,
+    0.9
+   ]
+  }
+ }
+}

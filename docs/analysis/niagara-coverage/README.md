@@ -31,7 +31,7 @@ Of the 161 that matter for an effect, **74 are there (46%)**. When the tasks bel
 | Niagara | UzVFX |
 |---|---|
 | Sprite, mesh, ribbon, light, decal | have |
-| Volume | planned, `phase3c_volumes`, after a measurement of its cost |
+| Volume | started: a box with a march through it, ours; its cost in Unreal is to be measured in `phase3c_volumes` |
 | Component | left out: it starts objects of the game; the game does that |
 | Geometry cache | left out: a format of one engine. Mesh animation kept in a texture gives the same (`phase2g`) |
 

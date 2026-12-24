@@ -29,6 +29,16 @@ bool Ready(const std::future<Result>& future) {
 /// Where a figure is near what it is compared with, and not in it.
 render::Vec3 Beside(const render::Box& body) { return body.IsEmpty() ? render::Vec3{-60, 0, 0} : render::Vec3{body.min.x - 45, (body.min.y + body.max.y) / 2, 0}; }
 
+/// Rain, snow and fog are all around: what is worth a look is a part of them, with the figure in it.
+constexpr float kAround = 800, kPart = 300;
+bool IsAround(const render::Effect& effect, const render::Box& body) {
+    return effect.loop && !body.IsEmpty() && std::min(body.max.x - body.min.x, body.max.y - body.min.y) > kAround;
+}
+render::Box Part(const render::Box& body) {
+    const render::Vec3 middle = (body.min + body.max) * 0.5f;
+    return {{middle.x - kPart, middle.y - kPart, 0}, {middle.x + kPart, middle.y + kPart, std::min(body.max.z, kPart)}};
+}
+
 float Aspect(const Texture& picture) { return static_cast<float>(picture.width) / static_cast<float>(picture.height); }
 
 }  // namespace
@@ -156,7 +166,8 @@ void App::SetView(View view, bool at_once) {
     if (!m_scene) return;
     const render::Effect& effect = m_scene->opened->effect;
     const float aspect = m_picture ? Aspect(*m_picture) : 16.0f / 9;
-    m_goal = view == View::Hero ? HeroView(m_scene->opened->course.body, aspect) : view == View::Review ? ReviewView(effect.boundsMin, effect.boundsMax, aspect) : GameView();
+    const render::Box& body = m_scene->opened->course.body;
+    m_goal = view == View::Hero ? HeroView(IsAround(effect, body) ? Part(body) : body, aspect) : view == View::Review ? ReviewView(effect.boundsMin, effect.boundsMax, aspect) : GameView();
     if (at_once) m_orbit = m_goal;
 }
 
@@ -175,7 +186,8 @@ void App::Render(Texture& picture, const std::function<void(Commands&)>& then) {
         Shot shot;
         if (m_scene) {
             const Opened& opened = *m_scene->opened;
-            shown.stand = Beside(opened.course.body);
+            shown.stand = IsAround(opened.effect, opened.course.body) ? Part(opened.course.body).min * 0.5f + Part(opened.course.body).max * 0.5f : Beside(opened.course.body);
+            shown.stand->z = 0;
             shot = {0, m_orbit.Look(Aspect(picture)), {0, 0, kMeasured, kMeasured}, m_scene->emitters};
             recorder.emplace(opened.effect, opened.assets.reach, shot.camera.forward);
             recorder->Take(m_scene->player.Now());

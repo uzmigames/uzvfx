@@ -79,7 +79,7 @@ UzVFX is **in development** (no release yet). The foundation analysis was finish
 | **Materials, textures and meshes in Unreal** | Working | One master material for each different stack of layers, shared by all effects; instances with the numbers and textures. Compared with our renderer picture by picture ([sheet](docs/analysis/uzvfx-foundation/evidence/parity.png), [numbers](docs/analysis/uzvfx-foundation/evidence/parity.json)), the lit ones in the review scene ([picture](docs/analysis/uzvfx-foundation/evidence/lit.png)) |
 | **Review in Unreal** | Working | `uzvfx review --target niagara` plays the exported effect in a scene equal to ours, and compares coverage and light frame by frame. Of eight effects broken on purpose, seven are caught; half as many particles look like chance, and the export finds them ([numbers](docs/analysis/uzvfx-foundation/evidence/niagara-review.json)). No real level, and no cost |
 | **`.uzvc` package** | Working | `validate`, `pack`, `unpack` and `inspect`; same content, same bytes; hostile archives refused. Every rule has a test that breaks it ([format](docs/analysis/uzvfx-foundation/05-file-format.md)) |
-| **Material layers** | Started | Twenty-one HLSL functions, drawn by our renderer and by Unreal from the same files |
+| **Material layers** | Started | Twenty-seven HLSL functions, drawn by our renderer and by Unreal from the same files |
 | **Catalogue** | Started | `uzvfx publish` puts an effect with its pictures into a folder of the catalogue. UzCatalog does not read that folder yet, so its VFX tab is empty |
 
 ## Repository Layout

@@ -67,19 +67,19 @@ void Box::Add(const Box& other) {
     Add(other.max, {});
 }
 
-/// As `SpriteVS` and the decals of shaders/review/draw.hlsl place it.
+/// As `SpriteVS`, the decals and the volumes of shaders/review/draw.hlsl place it.
 static void AddSprite(Box& box, const Renderer& renderer, const Particle& particle) {
     const float left = renderer.pivotX * Width(particle), right = Width(particle) - left;
     const float speed = Length(particle.velocity), turn = (particle.rotation + particle.spun) * kPi / 180;
     const bool along = renderer.kind == Renderer::Kind::Sprite && renderer.facing == Renderer::Facing::Velocity && speed > 1e-3f;
     const float height = Height(particle) + (along ? speed * renderer.stretch : 0), below = renderer.pivotY * height, above = height - below;
-    const bool decal = renderer.kind == Renderer::Kind::Decal;
-    if (decal || renderer.facing == Renderer::Facing::Ground) {
+    const bool decal = renderer.kind == Renderer::Kind::Decal, volume = renderer.kind == Renderer::Kind::Volume;
+    if (decal || volume || renderer.facing == Renderer::Facing::Ground) {
         const Vec3 across{std::sin(turn), std::cos(turn), 0}, up{std::cos(turn), -std::sin(turn), 0};
         for (const float x : {-left, right}) {
             for (const float y : {-below, above}) {
                 box.Add(particle.position + across * x + up * y, {});
-                if (decal) box.Add(particle.position + across * x + up * y - Vec3{0, 0, renderer.depth}, {});
+                if (decal || volume) box.Add(particle.position + across * x + up * y + Vec3{0, 0, volume ? renderer.depth : -renderer.depth}, {});
             }
         }
         return;

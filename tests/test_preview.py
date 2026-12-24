@@ -107,10 +107,10 @@ def test_every_renderer_draws_without_debug_messages(tmp_path: Path) -> None:
     assert frames[0]["particles"] == 0 and frames[0]["coverage"] == 0 and "bounds" not in frames[0]
     assert frames[1]["coverage"] > 0
     quiet, hit = (next(f for f in frames if f["time"] >= t) for t in (1.0, 1.2))
-    assert quiet["particles"] <= 1 and hit["particles"] >= 13
+    assert quiet["particles"] <= 1 and hit["particles"] >= 14
     assert 1.2 + 0.8 <= result["seconds"] <= 1.2 + 1.2
     parts = {part["shows"]: part for part in result["breakdown"]}
-    for name in ("ring", "pieces", "shell", "puff", "mark"):
+    for name in ("ring", "pieces", "shell", "puff", "mark", "haze"):
         assert parts["only " + name]["coverage"] > 0, name
     assert parts["only mark"]["light"] < 0  # the scorched floor is darker
     assert parts["shell no fresnel"]["light"] > parts["material shell"]["light"]

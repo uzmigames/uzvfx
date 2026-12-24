@@ -163,6 +163,21 @@ def effect() -> dict[str, Any]:
                 ],
                 "render": [{"kind": "sprite", "material": "puff"}],
             },
+            {
+                "id": "haze",
+                "phase": "hit",
+                "importance": "cosmetic",
+                "space": "world",
+                "spawn": {"count": 1},
+                "life": 0.6,
+                "init": {
+                    "position": [60, -120, 0],
+                    "size": {"width": 120, "height": 90},
+                    "rotation": 30,
+                    "color": [0.7, 0.8, 0.9],
+                },
+                "render": [{"kind": "volume", "material": "haze", "height": 60}],
+            },
         ],
         "materials": {
             "scorch": {"blend": "alpha", "lighting": "lit", "layers": [round_mask, fade]},
@@ -179,6 +194,11 @@ def effect() -> dict[str, Any]:
                     fade,
                     use("coverage", value=0.6),
                 ],
+            },
+            "haze": {
+                "blend": "cover",
+                "lighting": "lit",
+                "layers": [use("mist", map=noise, density=2, tile=[1, 1], speed=[0.1, 0]), fade],
             },
             "rock": {"blend": "masked", "lighting": "lit", "layers": [round_mask]},
             "shell": {"blend": "additive", "layers": [use("fresnel", power=1.5, least=0.1), fade]},
@@ -215,6 +235,7 @@ def write(folder: Path) -> Path:
         layer("fresnel", "Fresnel", "shape", {"power": "float", "least": "float"}),
         layer("flipbook", "Flipbook", "source", {"map": "flipbook"}),
         layer("mask", "Mask", "shape", {"map": "channel", "bend": "float"}),
+        layer("mist", "Mist", "shape", {"map": "channel", "density": "float", "tile": "float2", "speed": "float2"}),
     ]
     for asset in added:
         name = Path(str(asset["file"])).name

@@ -182,7 +182,7 @@ struct Draw {
 
 /// Renderers that can read the same particle: they need the same size, turn, colour and place of it.
 struct Group {
-    bool alone = false;  ///< A light and a decal give the size, the colour and the place of a particle another meaning.
+    bool alone = false;  ///< A light, a decal and a volume give the size, the colour and the place of a particle another meaning.
     std::optional<float> stretch{};  ///< Of its sprites, if it has any.
     std::optional<bool> along{};     ///< Its meshes, if it has any, point along the movement.
     std::optional<size_t> material{};  ///< The one that takes numbers from the particle, if there is one.
@@ -212,7 +212,7 @@ std::vector<Group> GroupsOf(const Emitter& emitter, Materials& materials, const 
     std::vector<Group> groups;
     for (const Draw& draw : draws) {
         const Renderer& renderer = emitter.renderers[draw.renderer];
-        const bool alone = renderer.kind == Renderer::Kind::Light || renderer.kind == Renderer::Kind::Decal, moving = renderer.facing == Renderer::Facing::Velocity;
+        const bool alone = renderer.kind == Renderer::Kind::Light || renderer.kind == Renderer::Kind::Decal || renderer.kind == Renderer::Kind::Volume, moving = renderer.facing == Renderer::Facing::Velocity;
         std::optional<float> stretch;
         std::optional<bool> along;
         std::optional<size_t> material;
@@ -487,8 +487,10 @@ private:
     /// As it is, or as an expression.
     static Object Number(const Setting& setting, const std::string& term) { return IsFixed(setting) ? Float(setting.from[0]) : Expression("float", term); }
 
-    /// The box of a decal has its place in its middle, and goes from 1 cm above that of the format to `depth` below.
-    float Down() const { return Has(Renderer::Kind::Decal) ? (1 - OnlyOne().depth) / 2 : 0; }
+    /// The box of a decal has its place in its middle, and goes from 1 cm above that of the format to `depth` below. That of
+    /// a volume stands on it.
+    float Down() const { return Has(Renderer::Kind::Decal) ? (1 - OnlyOne().depth) / 2 : Has(Renderer::Kind::Volume) ? OnlyOne().depth / 2 : 0; }
+    bool IsBox() const { return Has(Renderer::Kind::Decal) || Has(Renderer::Kind::Volume); }
 
     /// Its place in its shape goes to a parameter. Says whether there is one.
     bool SetOffset() {
@@ -573,7 +575,7 @@ private:
         const std::string width = Term(m_emitter.width, 1, "Width", When::Birth), height = m_emitter.square ? width : Term(m_emitter.height, 1, "Height", When::Birth);
         const std::string rotation = Term(m_emitter.rotation, 1, "Rotation", When::Birth), scale = Term(m_emitter.scale, 1, "Scale", When::Birth);
         m_scale = scale;
-        if (Has(Renderer::Kind::Sprite) || Has(Renderer::Kind::Decal)) {
+        if (Has(Renderer::Kind::Sprite) || IsBox()) {
             first.emplace_back(Give("Sprite Size Mode", Option("Non-Uniform")));
             first.emplace_back(Give("Sprite Size", Expression("vector2", "float2(" + width + ", " + height + ")")));
             first.emplace_back(Give("Sprite Rotation Mode", Option("Direct Angle (Degrees)")));
@@ -604,7 +606,7 @@ private:
         }
 
         Array more;
-        const bool turned = !m_emitter.local && (Has(Renderer::Kind::Decal) || Has(Renderer::Kind::Mesh));
+        const bool turned = !m_emitter.local && (IsBox() || Has(Renderer::Kind::Mesh));
         if (turned) more.emplace_back(Give(kOwner, Link("quaternion", "Engine.Owner.Rotation")));
         if (Has(Renderer::Kind::Mesh)) {
             const std::string angles = Term(m_emitter.orientation, 3, "Angles", When::Birth);
@@ -742,7 +744,7 @@ private:
                 case Module::Kind::Spin: {
                     Use("module.spin");
                     const std::string turn = value("Spin") + " * " + (slows ? std::string(kTurning) + " * " : "") + step;
-                    if (Has(Renderer::Kind::Sprite) || Has(Renderer::Kind::Decal)) SetInLife("Particles.SpriteRotation", "float", "Particles.SpriteRotation - " + turn);
+                    if (Has(Renderer::Kind::Sprite) || IsBox()) SetInLife("Particles.SpriteRotation", "float", "Particles.SpriteRotation - " + turn);
                     if (Has(Renderer::Kind::Mesh)) SetInLife(kSpun, "float", std::string(kSpun) + " + " + turn);
                     break;
                 }
@@ -836,7 +838,7 @@ private:
             if (!factor.empty()) give("Particles.RibbonWidth", "float", First("RibbonWidth", "float") + factor);
             give("Particles.RibbonLinkOrder", "float", "Particles.Age");
         }
-        if (Has(Renderer::Kind::Decal)) DecalOutputs(give, factor);
+        if (IsBox()) BoxOutputs(give, factor);
         if (Has(Renderer::Kind::Light)) {
             const Renderer& light = OnlyOne();
             const std::string color = First("Color", "color") + ".rgb" + (m_color.empty() ? "" : " * " + m_color) + " * " + Term(light.color, 3, "LightColor", When::Life) + " * (max(0.0, " + Term(light.intensity, 1, "Intensity", When::Life) + ") * " + Hlsl(kCandela) + ")";
@@ -884,11 +886,12 @@ private:
     }
 
     template <class Function>
-    void DecalOutputs(const Function& give, const std::string& factor) {
-        // A box of 100 units, up of the picture along its X axis. A negative scale turns it inside out: its far walls are
-        // drawn, so the camera may be in the box, and every pixel is painted once.
+    void BoxOutputs(const Function& give, const std::string& factor) {
+        // A box of 100 units, up of the picture along its X axis. A negative scale turns that of a decal inside out: its far
+        // walls are drawn, so the camera may be in the box, and every pixel is painted once. The material of a volume draws
+        // both, and chooses.
         const std::string size = "(" + First("SpriteSize", "vector2") + factor + ")", half = Half("Particles.SpriteRotation");
-        give("Particles.Scale", "vector", "float3(" + size + ".y, " + size + ".x, " + Hlsl(-(OnlyOne().depth + 1)) + ") * 0.01");
+        give("Particles.Scale", "vector", "float3(" + size + ".y, " + size + ".x, " + Hlsl(Has(Renderer::Kind::Volume) ? OnlyOne().depth : -(OnlyOne().depth + 1)) + ") * 0.01");
         Quaternion turn{"0.0", "0.0", "sin(" + half + ")", "cos(" + half + ")"};
         if (!m_emitter.local) turn = Times(PartsOf(kOwner), turn);
         give("Particles.MeshOrientation", "quaternion", turn.Text());
@@ -903,7 +906,7 @@ private:
     const std::set<std::string>& m_colors;
     std::set<std::string>& m_features;
     Actor m_own{&m_emitter, kIdentity, kOffset, kStep, "Particles.NormalizedAge", ""}, m_actor = m_own;
-    std::array<bool, 5> m_has{};
+    std::array<bool, 6> m_has{};
     std::map<std::string, int> m_names;
     bool m_ratePhase = false, m_birthPhase = false;  ///< Which of the two a curve reads.
     bool m_turnChance = false, m_birthChance = false, m_wholeChance = false, m_leadChance = false;  ///< Who asks for chance.
@@ -1064,8 +1067,8 @@ private:
     /// `order`: emitters and renderers are drawn as the effect lists them.
     Object WriteRenderer(const Renderer& renderer, const Draw& draw, int64_t order) {
         // Niagara's own decal takes no numbers from its particle but a colour. A box that reads the depth of the scene does.
-        static constexpr const char* kKinds[] = {"Sprite", "Mesh", "Ribbon", "Mesh", "Light"};
-        static constexpr const char* kFeatures[] = {"renderer.sprite", "renderer.mesh", "renderer.ribbon", "renderer.decal", "renderer.light"};
+        static constexpr const char* kKinds[] = {"Sprite", "Mesh", "Ribbon", "Mesh", "Light", "Mesh"};
+        static constexpr const char* kFeatures[] = {"renderer.sprite", "renderer.mesh", "renderer.ribbon", "renderer.decal", "renderer.light", "renderer.volume"};
         // The age sorts by Particles.Age, which is what Niagara takes when nothing else is chosen.
         static constexpr const char* kSorts[] = {"None", "ViewDepth", "CustomDecending"};
         m_out.features.insert(kFeatures[static_cast<size_t>(renderer.kind)]);
@@ -1101,7 +1104,8 @@ private:
                     properties["uV0Settings"] = Object{{"distributionMode", "TiledOverRibbonLength"}, {"tilingLength", Plain(renderer.tileLength)}};
                 }
                 break;
-            case Renderer::Kind::Decal: wears("/Engine/BasicShapes/Cube", 1); break;
+            case Renderer::Kind::Decal:
+            case Renderer::Kind::Volume: wears("/Engine/BasicShapes/Cube", 1); break;
             case Renderer::Kind::Light: {
                 // Unreal asks for care with it, because each such light costs more: only where a material of this effect needs it.
                 const auto shows = [](const render::Material& one) { return one.lit && !gpu::WritesDepth(one.blend); };
@@ -1172,6 +1176,7 @@ const std::map<std::string, Capability>& Capabilities() {
         {"renderer.ribbon.tile_length", {Support::Approximate, "the texture is measured from the youngest particle, so it moves with that end of the ribbon"}},
         {"renderer.decal", {Support::Full, ""}},
         {"renderer.light", {Support::Full, ""}},
+        {"renderer.volume", {Support::Full, ""}},
         {"material", {Support::Full, ""}},
         {"mesh", {Support::Full, ""}},
         {"importance", {Support::Missing, "needs effect types, which belong to the project"}},

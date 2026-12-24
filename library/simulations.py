@@ -45,6 +45,13 @@ def ball(count: int, seed: int, high: float, speed: float, radius: Range, off: f
     return made
 
 
+def falling(count: int, seed: int, half: float, high: float, radius: Range, speed: float) -> list[Json]:
+    """Jets side by side, downwards."""
+    dice = random.Random(seed)
+    places = [half * (2 * (i + dice.uniform(0.1, 0.9)) / count - 1) for i in range(count)]
+    return [jet((0, 0, -1), (x, 0, high), dice.uniform(*radius), speed * dice.uniform(0.7, 1.2)) for x in places]
+
+
 def turning(count: int, low: float, high: float, spin: float, up: float, uneven: float) -> list[Json]:
     """Rings one over the other, wider above, that keep the air turning."""
     made = []
@@ -198,6 +205,79 @@ SIMULATIONS: dict[str, Json] = {
             *turning(12, 0.05, 0.17, 5, 0.55, 0.3),
             {"at": [0, 0, 0.04], "ring": 0.07, "radius": 0.04, "smoke": 0.8, "uneven": 0.9, "lumps": 16},
         ],
+    },
+    # Fog that lies on the ground and turns slowly, without a seam.
+    "fog": {
+        "columns": 4,
+        "rows": 4,
+        "seconds": 5,
+        "begin": 5,
+        "overlap": 2,
+        "cells": 160,
+        "depth": 0.5,
+        "floor": 0.2,
+        "seed": 8,
+        "lift": 0,
+        "weight": 0.2,
+        "swirl": 0.25,
+        "drag": 0.8,
+        "fade": 0.55,
+        "turbulence": {"strength": 0.9, "size": 0.13, "speed": 0.5},
+        "look": {"thickness": 14, "shade": 0.8, "scatter": 0.6},
+        "sources": [
+            {"at": [x, y, 0.25], "radius": 0.075, "flat": 0.5, "smoke": 0.55, "uneven": 1.6, "lumps": 7}
+            for x, y in ((-0.17, 0.03), (-0.08, -0.05), (0.02, 0.05), (0.1, -0.02), (0.18, 0.03))
+        ],
+    },
+    # Water that falls over an edge and breaks into mist, without a seam. Heavy gas alone opens like a mushroom, so jets
+    # all the way down keep it falling.
+    "waterfall": {
+        "columns": 4,
+        "rows": 4,
+        "seconds": 0.8,
+        "begin": 1.8,
+        "overlap": 0.4,
+        "steps": 270,
+        "cells": 192,
+        "depth": 0.375,
+        "floor": 0.08,
+        "seed": 3,
+        "lift": 0,
+        "weight": 2,
+        "swirl": 0.25,
+        "drag": 0.6,
+        "fade": 1.1,
+        "turbulence": {"strength": 5, "size": 0.05, "speed": 3},
+        "look": {"thickness": 34, "shade": 0.6, "scatter": 0.6},
+        "sources": [
+            *each(falling(11, 3, 0.2, 0.97, (0.016, 0.026), 2.1), smoke=1.6, uneven=1.8, lumps=30),
+            *(
+                {"at": [x, 0, z], "radius": 0.06, "push": [0, 0, -2.1], "uneven": 1.2, "lumps": 16}
+                for z in (0.84, 0.7, 0.56, 0.42)
+                for x in (-0.18, -0.09, 0, 0.09, 0.18)
+            ),
+        ],
+    },
+    # Water that is pushed up and falls back around, without a seam.
+    "fountain": {
+        "columns": 4,
+        "rows": 4,
+        "seconds": 0.9,
+        "begin": 2.4,
+        "steps": 360,
+        "overlap": 0.4,
+        "cells": 192,
+        "depth": 0.75,
+        "floor": 0.05,
+        "seed": 4,
+        "lift": 0,
+        "weight": 8,
+        "swirl": 0.2,
+        "drag": 0.4,
+        "fade": 0.9,
+        "turbulence": {"strength": 6, "size": 0.05, "speed": 2},
+        "look": {"thickness": 40, "shade": 0.6, "scatter": 0.6},
+        "sources": [{"at": [0, 0, 0.08], "radius": 0.024, "push": [0, 0, 9], "smoke": 1.6, "uneven": 1, "lumps": 30}],
     },
     # Dust that a blow drives over the ground, from above.
     "shock": {

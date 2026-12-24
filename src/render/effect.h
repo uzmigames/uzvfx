@@ -96,7 +96,7 @@ struct Module {
 };
 
 struct Renderer {
-    enum class Kind : uint8_t { Sprite, Mesh, Ribbon, Decal, Light };
+    enum class Kind : uint8_t { Sprite, Mesh, Ribbon, Decal, Light, Volume };
     enum class Facing : uint8_t { Camera, Velocity, Ground, None };
     enum class Sort : uint8_t { None, Distance, Age };
     Kind kind = Kind::Sprite;
@@ -107,7 +107,7 @@ struct Renderer {
     float stretch = 0;
     float pivotX = 0.5f, pivotY = 0.5f;
     float tileLength = 0;  ///< 0: one texture covers the ribbon.
-    float depth = 0;
+    float depth = 0;  ///< Centimetres: of a decal downwards, and of a volume upwards.
     Setting color, intensity, radius;
     bool onSmoke = true;  ///< Of a light.
 };

@@ -133,21 +133,38 @@ const char* VertexEntry(Renderer::Kind kind) {
     switch (kind) {
         case Renderer::Kind::Mesh: return "MeshVS";
         case Renderer::Kind::Ribbon: return "RibbonVS";
-        case Renderer::Kind::Decal: return "DecalVS";
+        case Renderer::Kind::Decal:
+        case Renderer::Kind::Volume: return "DecalVS";
         default: return "SpriteVS";
     }
 }
 
+/// Whether a layer gives `field` a value of its own.
+bool Writes(std::string_view text, std::string_view field) {
+    const std::string name = "." + std::string(field);
+    for (size_t at = text.find(name); at != std::string_view::npos; at = text.find(name, at + 1)) {
+        const size_t next = text.find_first_not_of(" *+-/", at + name.size());
+        if (next < text.size() && text[next] == '=' && text[next + 1] != '=') return true;
+    }
+    return false;
+}
+
 }  // namespace
 
-bool IsSmoke(const Material& material, Renderer::Kind kind) { return material.lit && !IsSolid(material) && (kind == Renderer::Kind::Sprite || kind == Renderer::Kind::Ribbon); }
+bool Bends(const Material& material, const package::Files& files) {
+    return std::any_of(material.layers.begin(), material.layers.end(), [&](const Layer& layer) { return Writes(files.at(layer.file), "normal"); });
+}
+
+bool IsSmoke(const Material& material, const package::Files& files, Renderer::Kind kind) {
+    return material.lit && !IsSolid(material) && (kind == Renderer::Kind::Sprite || kind == Renderer::Kind::Ribbon) && !Bends(material, files);
+}
 
 std::string MaterialSource(const Effect& effect, const Material& material, const package::Files& files, Renderer::Kind kind) {
     std::string text(Text(kCommon));
     text.append(Text(kInputs)).append(Text(kContract)).append(Text(kRoundNormal));
     text += "static const uint kBlend = " + std::to_string(static_cast<int>(material.blend)) + ";\n";
-    text += std::string("static const bool kLit = ") + (material.lit ? "true" : "false") + ", kSmoke = " + (IsSmoke(material, kind) ? "true" : "false") + ", kTwoSided = " + (material.twoSided ? "true" : "false") +
-            ", kDecal = " + (kind == Renderer::Kind::Decal ? "true" : "false") + ", kRibbon = " + (kind == Renderer::Kind::Ribbon ? "true" : "false") + ";\n";
+    text += std::string("static const bool kLit = ") + (material.lit ? "true" : "false") + ", kSmoke = " + (IsSmoke(material, files, kind) ? "true" : "false") + ", kTwoSided = " + (material.twoSided ? "true" : "false") +
+            ", kDecal = " + (kind == Renderer::Kind::Decal ? "true" : "false") + ", kVolume = " + (kind == Renderer::Kind::Volume ? "true" : "false") + ", kRibbon = " + (kind == Renderer::Kind::Ribbon ? "true" : "false") + ";\n";
     // Each file in a space of its own, so that two of them may use the same name.
     std::map<std::string, std::string> spaces;
     for (const Layer& layer : material.layers) {
@@ -345,7 +362,7 @@ void SceneRenderer::DrawEffect(Commands& commands, const Shot& shot, Constants c
         constants.layers = shot.layers;
         constants.facing = static_cast<uint32_t>(renderer.facing);
         uint32_t vertices = 6;
-        if (renderer.kind == Renderer::Kind::Decal) vertices = 3;
+        if (renderer.kind == Renderer::Kind::Decal || renderer.kind == Renderer::Kind::Volume) vertices = 3;
         if (renderer.kind == Renderer::Kind::Mesh) {
             constants.geometry = commands.Read(*m_vertices[renderer.mesh]);
             constants.indices = commands.Read(*m_indices[renderer.mesh]);

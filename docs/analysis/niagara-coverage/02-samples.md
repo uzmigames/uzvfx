@@ -6,15 +6,15 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 
 | Sample | Category | What it proves | What it cannot do yet |
 |---|---|---|---|
-| `ground-fog` | Biomes | large lit sprites, soft against the floor | shafts of light, real depth: `phase3c` |
-| `rain` | Biomes | many thin fast sprites, each with a ring and a splash where it lands | around the camera: `phase2h` |
+| `ground-fog` | Biomes | a volume that is looked into, with hills that drift and simulated wisps | shafts of light: `phase3c` |
+| `rain` | Biomes | many thin fast sprites that scatter the light, each with a ring and a splash where it lands, over a low mist | a wet floor with puddles; around the camera: `phase2h` |
 | `snow` | Biomes | slow particles with chance in the way, that rest on the floor | wind: `phase2h` |
 | `falling-ash` | Biomes | flakes and glowing flakes in a turbulent air, that rest on the floor | flakes that turn on all axes: `phase2g` |
 | `bonfire` | Biomes | simulated flames, embers, heat, lit smoke, light | none |
 | `smoke-column` | Biomes | simulated smoke that rises for long, lit from its sides | none |
 | `fireflies` | Biomes | few particles that blink, each with a light | none |
 | `dust-devil` | Biomes | vortex, attraction and drag that hold dust in orbit around a turning mesh | none |
-| `waterfall-mist` | Biomes | wide spray and falling water | water that hits rocks: `phase2c` |
+| `waterfall-mist` | Biomes | a mesh of falling water that tears, a pool that is seen into, foam, rings, simulated spray and a volume of mist | water that hits rocks: `phase2c` |
 | `explosion` | Attacks | phases, flash, simulated ball of fire, shock ring, hot rocks that bounce and pull smoke, sparks, smoke, mark | none |
 | `sparks` | Attacks | hit of metal: stretched sparks with gravity, that bounce | sparks that break in two: `phase2c` |
 | `portal` | Spells | meshes with scrolling masks, distortion, particles that go in | polar coordinates: `phase2e` |
@@ -28,7 +28,7 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 |---|---|---|---|
 | `fireworks` | Biomes | rockets that leave a trail and burst into stars of their own colour | stars that leave a trail too: a leader may not follow another |
 | `arcane-bolt` | Spells | a crystal in a simulated flame that flies, with wake, motes and a burst where it ends | an effect whose root moves: `phase2c` |
-| `fountain` | Biomes | drops that end on the floor, each with a ring and small drops | a surface of water: `phase2e` |
+| `fountain` | Biomes | a mesh of clear water that rises and falls back, drops that end in the pool and throw small drops | drops that meet the pool where it stands, not the floor |
 
 ## Third wave: meshes that start from a picture (`phase2i`)
 

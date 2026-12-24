@@ -15,7 +15,9 @@ from job import Json, main_over_frames
 EDIT = unreal.MaterialEditingLibrary
 ASSETS = unreal.EditorAssetLibrary
 USAGES = ("NIAGARA_SPRITES", "NIAGARA_RIBBONS", "NIAGARA_MESH_PARTICLES")
-BOX = {"box_pixel": "WorldPosition", "box_camera": "CameraPositionWS"}  # in the box of a decal
+BOX = {"box_pixel": "WorldPosition", "box_camera": "CameraPositionWS"}  # in the box of a decal or a volume
+# Where the picture on its floor runs, and up: in the world, and as long as the box is for one of its units.
+BOX_WAYS = {"box_across": (0, 1, 0), "box_along": (-1, 0, 0), "box_up": (0, 0, 1)}
 WHITE = {
     True: "/Engine/EngineResources/WhiteSquareTexture",
     False: "/Engine/EngineMaterials/WeightMapPlaceholderTexture",
@@ -67,6 +69,14 @@ def node_of(material: Any, entry: Json, y: int, layers: Any) -> tuple[Any, str]:
         if not EDIT.connect_material_expressions(place, "", node, ""):
             raise RuntimeError(f"{kind} is not connected")
         return node, output
+    if kind in BOX_WAYS:
+        way, _ = make("Constant3Vector", constant=unreal.LinearColor(*BOX_WAYS[kind], 0))
+        sources, targets = unreal.MaterialVectorCoordTransformSource, unreal.MaterialVectorCoordTransform
+        spaces = {"transform_source_type": sources.TRANSFORMSOURCE_INSTANCE, "transform_type": targets.TRANSFORM_WORLD}
+        node, output = make("Transform", **spaces)
+        if not EDIT.connect_material_expressions(way, "", node, ""):
+            raise RuntimeError(f"{kind} is not connected")
+        return node, output
     return make(*plain[kind])
 
 
@@ -116,8 +126,9 @@ def make_master(path: str, recipe: Json) -> Any:
         {
             "blend_mode": getattr(unreal.BlendMode, f"BLEND_{blend}"),
             "shading_model": lit if recipe["lit"] else shading.MSM_UNLIT,
-            "two_sided": recipe["two_sided"] and not recipe["decal"],
-            "disable_depth_test": recipe["decal"],  # what is before the far walls of its box is what it lies on
+            "two_sided": recipe["volume"] or (recipe["two_sided"] and not recipe["decal"]),
+            # What is before the far walls of its box is what a decal lies on, and what stands in a volume.
+            "disable_depth_test": recipe["decal"] or recipe["volume"],
         }
     )
     for usage in USAGES:

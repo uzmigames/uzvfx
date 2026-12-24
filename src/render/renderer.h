@@ -51,7 +51,9 @@ struct Look {
 };
 
 /// Lit, seen through and without a surface of its own: light goes around and through it (common.hlsl).
-bool IsSmoke(const Material& material, Renderer::Kind kind);
+bool IsSmoke(const Material& material, const package::Files& files, Renderer::Kind kind);
+/// Whether one of its layers says itself where the surface faces.
+bool Bends(const Material& material, const package::Files& files);
 /// The HLSL of a material on a kind of renderer, whole.
 std::string MaterialSource(const Effect& effect, const Material& material, const package::Files& files, Renderer::Kind kind);
 

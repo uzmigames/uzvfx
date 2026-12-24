@@ -1,0 +1,25 @@
+{
+  "size": [2048, 2048],
+  "simulation": {
+    "columns": 4,
+    "rows": 4,
+    "seconds": 0.9,
+    "begin": 2.4,
+    "steps": 360,
+    "overlap": 0.4,
+    "cells": 192,
+    "depth": 0.75,
+    "floor": 0.05,
+    "seed": 4,
+    "lift": 0,
+    "weight": 8,
+    "swirl": 0.2,
+    "drag": 0.4,
+    "fade": 0.9,
+    "turbulence": {"strength": 6, "size": 0.05, "speed": 2},
+    "look": {"thickness": 40, "shade": 0.6, "scatter": 0.6},
+    "sources": [
+      {"at": [0, 0, 0.08], "radius": 0.024, "push": [0, 0, 9], "smoke": 1.6, "uneven": 1, "lumps": 30}
+    ]
+  }
+}

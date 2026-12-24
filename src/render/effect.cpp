@@ -309,7 +309,7 @@ private:
 
     Renderer LoadRenderer(const Object& source, const std::string& place) const {
         Renderer renderer;
-        renderer.kind = Among<Renderer::Kind>(AsText(source.at("kind")), {"sprite", "mesh", "ribbon", "decal", "light"});
+        renderer.kind = Among<Renderer::Kind>(AsText(source.at("kind")), {"sprite", "mesh", "ribbon", "decal", "light", "volume"});
         if (const json::Value* material = Find(source, "material")) renderer.material = IndexOf(m_out.materials, AsText(*material));
         if (const json::Value* mesh = Find(source, "mesh")) renderer.mesh = IndexOf(m_out.meshes, AsText(*mesh));
         const bool sorts = renderer.kind == Renderer::Kind::Sprite || renderer.kind == Renderer::Kind::Mesh;
@@ -323,7 +323,7 @@ private:
             renderer.pivotY = Number(AsArray(*pivot)[1]);
         }
         renderer.tileLength = Number(source, "tile_length", 0);
-        renderer.depth = Number(source, "depth", 0);
+        renderer.depth = Number(source, renderer.kind == Renderer::Kind::Volume ? "height" : "depth", 0);
         renderer.color = Read(source, "color", Constant(1, 1, 1), place);
         renderer.intensity = Read(source, "intensity", Constant(1), place);
         renderer.radius = Read(source, "radius", Constant(1), place);

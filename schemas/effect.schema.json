@@ -282,7 +282,7 @@
           }
         },
         "size": {
-          "description": "Centimetres. Of a sprite or a decal; for a ribbon, its width.", "default": 10,
+          "description": "Centimetres. Of a sprite, a decal or the ground of a volume; for a ribbon, its width.", "default": 10,
           "oneOf": [
             {"title": "number", "type": "number", "exclusiveMinimum": 0},
             {
@@ -300,7 +300,7 @@
           ]
         },
         "scale": {"$ref": "#/$defs/positive", "default": 1, "description": "Of a mesh."},
-        "rotation": {"$ref": "#/$defs/scalar", "default": 0, "description": "Of a sprite or decal, counter-clockwise as the camera or the sky sees it."},
+        "rotation": {"$ref": "#/$defs/scalar", "default": 0, "description": "Of a sprite, decal or volume, counter-clockwise as the camera or the sky sees it."},
         "orientation": {"$ref": "#/$defs/vector", "default": [0, 0, 0], "description": "Of a mesh: roll, pitch and yaw."},
         "color": {"$ref": "#/$defs/color", "default": [1, 1, 1], "description": "Multiplies the material; above 1 is brighter than white."},
         "opacity": {"$ref": "#/$defs/scalar", "default": 1},
@@ -470,6 +470,14 @@
           "properties": {
             "kind": {"const": "decal"}, "material": {"$ref": "#/$defs/id", "x-ref": "material", "description": "Not solid and not masked: a decal lies on what is already there."},
             "depth": {"type": "number", "exclusiveMinimum": 0, "description": "Centimetres that the projection reaches down."}
+          }
+        },
+        {
+          "title": "volume", "type": "object", "additionalProperties": false, "required": ["kind", "material", "height"],
+          "properties": {
+            "kind": {"const": "volume", "description": "A box that is looked into, for fog and clouds. It stands on the particle, as large on the ground as `size` and turned by `rotation`. Its material needs a layer that goes through it, as `mist` does."},
+            "material": {"$ref": "#/$defs/id", "x-ref": "material", "description": "Not solid and not masked."},
+            "height": {"type": "number", "exclusiveMinimum": 0, "description": "Centimetres."}
           }
         },
         {

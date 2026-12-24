@@ -1,5 +1,5 @@
 // Last part of the shader of a material: where the particles are, and what the host does before and after the
-// layers. The generated part before it gives kBlend, kLit, kSmoke, kTwoSided, kDecal, kRibbon and `RunLayers`.
+// layers. The generated part before it gives kBlend, kLit, kSmoke, kTwoSided, kDecal, kVolume, kRibbon and `RunLayers`.
 
 static const uint kSolid = 0, kMasked = 1, kAlpha = 2, kAdditive = 3, kCover = 4, kDistort = 5;
 
@@ -101,7 +101,7 @@ Varying RibbonVS(uint v : SV_VertexID, uint instance : SV_InstanceID) {
     return o;
 }
 
-// The whole picture; the pixel shader keeps what lies in the box of the decal.
+// The whole picture; the pixel shader keeps what lies in the box of the decal or of the volume.
 Varying DecalVS(uint v : SV_VertexID, uint instance : SV_InstanceID) {
     Frame frame = CurrentFrame();
     float2 at = float2(v == 1 ? 3 : -1, v == 2 ? 3 : -1);
@@ -115,10 +115,42 @@ Varying DecalVS(uint v : SV_VertexID, uint instance : SV_InstanceID) {
     return o;
 }
 
+// Of a volume, as in the contract of the layers.
+struct Passage { float3 enter, leave, extent, across, along; };
+
+// Moves the pixel of a volume to where the line of sight goes into its box. Discards what goes past it, and what the scene
+// hides.
+void PlaceInVolume(inout Varying i, Frame frame, inout Passage passage, out float view, float scene) {
+    Particle p = ReadParticle(i.pair.x);
+    float3 up = float3(1, 0, 0), right = float3(0, 1, 0), way = normalize(i.position - frame.eye), from = frame.eye - p.position;
+    Rotate(right, up, p.rotation);
+    passage.extent = float3(p.size, Binding(0).w);
+    passage.across = right;
+    passage.along = -up;
+    float3 start = float3(dot(from, right), -dot(from, up), from.z) / passage.extent + float3(0.5, 0.5, 0);
+    float3 stride = float3(dot(way, right), -dot(way, up), way.z) / passage.extent;
+    stride = select(abs(stride) < 1e-9, 1e-9, stride);
+    float3 a = -start / stride, b = (1 - start) / stride, first = min(a, b), last = max(a, b);
+    float forward = dot(way, frame.forward), near = max(max(first.x, first.y), max(first.z, 0));
+    float far = min(min(last.x, last.y), min(last.z, scene / forward));
+    if (frame.flags & kMirrored) near = max(near, -frame.eye.z / way.z);
+    if (far <= near) discard;
+    passage.enter = start + stride * near;
+    passage.leave = start + stride * far;
+    i.position = frame.eye + way * near;
+    i.uv = passage.enter.xy;
+    view = near * forward;
+}
+
 // Discards what the scene hides. Moves a decal pixel to the surface it lies on.
-void Place(inout Varying i, Frame frame, out float view, out float scene) {
+void Place(inout Varying i, Frame frame, out Passage passage, out float view, out float scene) {
     bool writes = kBlend == kSolid || kBlend == kMasked;
     scene = writes ? 1e9 : SceneDepth(i.clip.xy);
+    passage = (Passage)0;
+    if (kVolume) {
+        PlaceInVolume(i, frame, passage, view, scene);
+        return;
+    }
     view = dot(i.position - frame.eye, frame.forward);
     if (!kDecal) {
         if (view >= scene || (frame.flags & kMirrored && i.position.z < 0)) discard;
@@ -137,7 +169,8 @@ void Place(inout Varying i, Frame frame, out float view, out float scene) {
 float4 MaterialPS(Varying i) : SV_Target {
     Frame frame = CurrentFrame();
     float view, scene;
-    Place(i, frame, view, scene);
+    Passage passage;
+    Place(i, frame, passage, view, scene);
     Particle a = ReadParticle(i.pair.x), b = ReadParticle(i.pair.y);
     float strength = lerp(a.opacity, b.opacity, i.share);
     float3 tint = lerp(a.color, b.color, i.share);
@@ -161,6 +194,11 @@ float4 MaterialPS(Varying i) : SV_Target {
     l.position = i.position - frame.eye;
     l.view = -normalize(l.position);
     l.normal = normalize(i.normal);
+    l.enter = passage.enter;
+    l.leave = passage.leave;
+    l.extent = passage.extent;
+    l.across = passage.across;
+    l.along = passage.along;
     if (kTwoSided && dot(l.normal, l.view) < 0) l.normal = -l.normal;
     RunLayers(l, i.pair, i.share);
 
@@ -188,6 +226,7 @@ float4 MaterialPS(Varying i) : SV_Target {
 // One for every time a pixel is painted.
 float4 CountPS(Varying i) : SV_Target {
     float view, scene;
-    Place(i, CurrentFrame(), view, scene);
+    Passage passage;
+    Place(i, CurrentFrame(), passage, view, scene);
     return float4(1, 0, 0, 0);
 }

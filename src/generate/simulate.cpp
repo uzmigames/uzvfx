@@ -20,7 +20,6 @@ namespace {
 constexpr char kFluid[] = {
 #embed "../../shaders/generate/fluid.hlsl"
 };
-constexpr double kLongestStep = 1.0 / 90;  ///< Seconds.
 constexpr int kPressureRounds = 34;
 constexpr uint32_t kRays = 2;
 
@@ -132,7 +131,7 @@ std::vector<Source> SourcesOf(const Object& from) {
 /// The grid: everything that changes from one step to the next.
 class Fluid {
 public:
-    Fluid(Device& device, Shaders& shaders, const Object& from) : m_device(device), m_settings(SettingsOf(from)), m_sources(SourcesOf(from)) {
+    Fluid(Device& device, Shaders& shaders, const Object& from) : m_device(device), m_settings(SettingsOf(from)), m_sources(SourcesOf(from)), m_stepsPerSecond(Whole(from, "steps", 90)) {
         m_settings.sources = static_cast<uint32_t>(m_sources.size());
         m_sourceBuffer = &device.CreateBuffer("sources", std::as_bytes(std::span(m_sources)), sizeof(Source), BufferUsage::StructuredBuffer);
         const uint64_t cells = uint64_t{m_settings.size[0]} * m_settings.size[1] * m_settings.size[2];
@@ -160,7 +159,7 @@ public:
     }
 
     void GoTo(double time) {
-        const int steps = std::max(0, static_cast<int>(std::ceil((time - m_time) / kLongestStep - 1e-6)));
+        const int steps = std::max(0, static_cast<int>(std::ceil((time - m_time) * m_stepsPerSecond - 1e-6)));
         const double step = steps ? (time - m_time) / steps : 0;
         for (int i = 0; i < steps; ++i) Step(step);
     }
@@ -243,7 +242,7 @@ private:
     Device& m_device;
     Settings m_settings;
     std::vector<Source> m_sources;
-    double m_time = 0;
+    double m_stepsPerSecond, m_time = 0;
     Buffer *m_sourceBuffer = nullptr, *m_middle[4] = {}, *m_flow[4] = {};
     Buffer *m_curl = nullptr, *m_light = nullptr, *m_swell = nullptr, *m_excess = nullptr, *m_pressure = nullptr;
     uz::RHIPipelineHandle m_move, m_sharpen, m_moveFlow, m_sharpenFlow, m_burn, m_turn, m_push, m_measure, m_solve, m_project, m_shade, m_draw;

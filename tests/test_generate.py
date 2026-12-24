@@ -173,6 +173,8 @@ def test_a_simulation_can_loop_be_seen_from_above_and_stand_on_a_floor(tmp_path:
     assert 0.4 < height(body[-1][1]) < 0.6
     _, body, _ = simulated(tmp_path, floor=0.25, lift=-4)
     assert not any(body[-1][1][32 * 25 :]), "nothing under the floor"
+    _, finer, _ = simulated(tmp_path, floor=0.25, lift=-4, steps=180)
+    assert 0 < apart(finer[4][1], body[4][1]) < 0.4 * sum(body[4][1]), "nearly the same with twice the steps"
 
 
 @pytest.mark.parametrize(

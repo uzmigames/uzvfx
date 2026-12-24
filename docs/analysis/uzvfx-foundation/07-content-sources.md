@@ -47,9 +47,10 @@ is seen twice between two frames.
 | Many small rough jets, little expansion | one round source makes a smooth balloon |
 | A hot source gives little smoke | its smoke hides its fire |
 | Speeds of a few cells per step at the most | a strong `spin` or `swirl` breaks up into noise |
+| Raise `steps` for what falls fast, and let jets push it all the way down | a heavy gas alone opens like a mushroom, and long steps break it into grains |
 | 4 × 4 frames of 512 for what is big and slow, 8 × 8 of 256 for a burst | sharpness against time |
 
-- **Evidence:** `tests/test_generate.py`; the seven sources with a `simulation` in `library/textures/`. A sheet of 2048 takes seconds on an RTX 4090.
+- **Evidence:** `tests/test_generate.py`; the sources with a `simulation` in `library/textures/`. A sheet of 2048 takes seconds on an RTX 4090.
 - **Against:** the bytes are the same on one card only; another card may round differently. So the hash of a sheet is not checked across machines.
 - **Confidence:** high for what the tests check; the look was judged by eye.
 

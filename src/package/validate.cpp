@@ -428,9 +428,10 @@ private:
             CheckShape(path + "/init", Section(emitter, "init"));
             for (size_t r = 0; r < AsArray(emitter.at("render")).size(); ++r) {
                 const Object& renderer = AsObject(AsArray(emitter.at("render"))[r]);
-                if (AsText(renderer.at("kind")) != "decal") continue;
+                const std::string& kind = AsText(renderer.at("kind"));
+                if (kind != "decal" && kind != "volume") continue;
                 const std::string& blend = AsText(AsObject(Section(*m_effect, "materials").at(AsText(renderer.at("material")))).at("blend"));
-                if (blend == "solid" || blend == "masked") Error(kEffect, Step(path + "/render", r) + "/material", "a decal cannot be " + blend + "; use alpha, additive or cover");
+                if (blend == "solid" || blend == "masked") Error(kEffect, Step(path + "/render", r) + "/material", "a " + kind + " cannot be " + blend + "; use alpha, additive or cover");
             }
             if (const Value* modules = Find(emitter, "simulate")) {
                 for (size_t m = 0; m < AsArray(*modules).size(); ++m) {

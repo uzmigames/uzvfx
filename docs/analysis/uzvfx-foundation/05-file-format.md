@@ -67,7 +67,8 @@ the whole file identifies a version. After an asset is changed on purpose, `uzvf
 - An effect may bring a layer of its own, written for it alone.
 - An input is a number (`float` to `float4`), a whole `texture`, one `channel` of a texture, a `flipbook`: one channel, and the grid, the number of frames and the speed of its sheet, or a `book`: the
   same with all channels, for the sheet of a simulation. A flipbook with `loop` plays at its `fps`; without it, once over the life of the particle.
-- Beside colour and opacity a layer may give `glow`, light of its own that neither a lamp nor the colour of the particle changes; `bump`, where lit smoke faces; `normal`, the relief of a lit mesh; and `gloss`, how it shines.
+- Beside colour and opacity a layer may give `glow`, light of its own that neither a lamp nor the colour of the particle changes; `bump`, where lit smoke faces; `normal`, the relief of a lit surface; and `gloss`, how it shines.
+  A lit sprite or ribbon that is seen through is smoke, unless a layer gives a `normal`: then it is a surface, as a drop of water is.
 - Godot does not read HLSL as it is. The names and values of the layers in `effect.json` stay the neutral part, and each target translates or replaces the source.
 
 ```json
@@ -103,8 +104,9 @@ the whole file identifies a version. After an asset is changed on purpose, `uzvf
 attachment, where each makes sense. A curve runs from 0 to 1: over the phase in `spawn`, `life` and `init`, because a particle that is being born has no age yet, and over the life of the particle
 everywhere else. This keeps the format small while covering "value over life", present in 81.0% of the PoE2 passes (F-004).
 
-**Eleven simulation modules** in version 1: `acceleration`, `drag`, `curl_noise`, `vortex`, `attract`, `limit_speed`, `spin`, `scale_size`, `scale_color`, `scale_opacity` and `collide`, which is the floor of the effect. **Five renderers:** `sprite`,
-`mesh`, `ribbon`, `decal` and `light`. Both lists are closed and grow with the pilots.
+**Eleven simulation modules** in version 1: `acceleration`, `drag`, `curl_noise`, `vortex`, `attract`, `limit_speed`, `spin`, `scale_size`, `scale_color`, `scale_opacity` and `collide`, which is the floor of the effect. **Six renderers:** `sprite`,
+`mesh`, `ribbon`, `decal`, `light` and `volume`. Both lists are closed and grow with the pilots.
+A volume is a box that stands on its particle and is looked into, for fog and mist: `size` is its ground and `height` its height, and its material needs a layer that goes through it, as `mist` does.
 A light has `on_smoke`: with `false` it leaves lit smoke alone, because a light inside a cloud shines through it as a ball.
 
 **Nine shapes** in which particles are born: `point`, `disc`, `sphere`, `box`, `line`, `cylinder`, `cone`, `torus` and `grid`. A round one may be only an `arc` of so many degrees around forward, as for a slash or a

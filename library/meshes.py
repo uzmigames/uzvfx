@@ -148,6 +148,44 @@ def crescent(degrees: float, width: float) -> bytes:
     return glb("crescent", corners, triangles)
 
 
+def sheet(name: str, columns: int, rows: int, at: Callable[[float, float], Point]) -> bytes:
+    """A sheet through the places that `at` gives for u and v, both from 0 to 1."""
+    corners: list[Corner] = []
+    for row in range(rows + 1):
+        for column in range(columns + 1):
+            u, v = column / columns, row / rows
+            a, b = at(max(u - 0.01, 0), v), at(min(u + 0.01, 1), v)
+            c, d = at(u, max(v - 0.01, 0)), at(u, min(v + 0.01, 1))
+            x, y = [b[i] - a[i] for i in range(3)], [d[i] - c[i] for i in range(3)]
+            normal = unit((y[1] * x[2] - y[2] * x[1], y[2] * x[0] - y[0] * x[2], y[0] * x[1] - y[1] * x[0]))
+            corners.append((at(u, v), normal, (u, v)))
+    triangles = []
+    for row in range(rows):
+        for column in range(columns):
+            a0 = row * (columns + 1) + column
+            b0 = a0 + columns + 1
+            triangles += [(a0, b0, b0 + 1), (a0, b0 + 1, a0 + 1)]
+    return glb(name, corners, triangles)
+
+
+FALL, JET = 5.2, 7.0  # metres that the water falls, and metres a second at which the jet leaves
+
+
+def curtain(u: float, v: float) -> Point:
+    """Water that runs over an edge and falls. v is the time: a picture that moves along it at one speed falls faster
+    and faster, and is drawn out, as water is."""
+    seconds = v * math.sqrt(FALL / 4.905)
+    side = u * 2 - 1
+    out = 1.15 * seconds * (1 - 0.35 * side * side) + 0.05 * math.sin(u * 19) * v
+    return side * (1.25 + 0.12 * v), FALL - 4.905 * seconds * seconds, out
+
+
+def jet(v: float) -> tuple[float, float]:
+    """A jet that goes up and falls back all around, with v as the time."""
+    seconds = v * JET / 4.905
+    return 0.03 + 0.8 * seconds, JET * seconds - 4.905 * seconds * seconds
+
+
 MESHES: dict[str, Callable[[], bytes]] = {
     "rock": rock,
     "crystal": crystal,
@@ -161,6 +199,12 @@ MESHES: dict[str, Callable[[], bytes]] = {
     # A ball 1 m across.
     "ball": lambda: turned("ball", 24, 12, lambda v: (0.5 * math.sin(v * math.pi), -0.5 * math.cos(v * math.pi))),
     "crescent": lambda: crescent(230, 0.6),
+    # Flat on the ground, 1 m wide: u runs along +Y and v along -X, as on a sprite that lies there.
+    "plane": lambda: sheet("plane", 1, 1, lambda u, v: (0.5 - v, 0.0, u - 0.5)),
+    # Water in a hollow, 1 m of radius and 10 cm deep: flat, and lower at its shore, where v is 0.
+    "pool": lambda: turned("pool", 48, 12, lambda v: (1.0 - v, 0.1 - 0.13 * (1 - v) ** 8)),
+    "curtain": lambda: sheet("curtain", 24, 24, curtain),
+    "jet": lambda: turned("jet", 32, 32, jet),
     # A funnel that opens upwards, 1 m high.
     "funnel": lambda: turned("funnel", 48, 16, lambda v: (0.05 + 0.27 * v**1.7, v)),
 }

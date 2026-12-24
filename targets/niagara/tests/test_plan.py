@@ -107,6 +107,15 @@ def test_what_is_lit_says_how(checks: dict[str, tuple[Json, Json]]) -> None:
     assert masters["MI_Lit_Glass_Mesh"]["normal"] is None and masters["MI_Lit_Stone"]["normal"] is None
 
 
+def test_a_volume_is_a_box_that_is_looked_into(checks: dict[str, tuple[Json, Json]]) -> None:
+    plan = checks["variety"][1]
+    name = next(m["master"] for m in plan["materials"] if m["name"] == "MI_Variety_Haze_Volume")
+    master = next(m for m in plan["masters"] if m["name"] == name)
+    assert master["volume"] and not master["decal"] and not master["smoke"]
+    assert {"box_across", "box_along", "box_up"} <= {entry["is"] for entry in master["inputs"]}
+    assert not any(m["volume"] for m in plan["masters"] if m is not master)
+
+
 def test_a_light_reaches_what_is_seen_through_only_where_something_is_lit(tmp_path: Path) -> None:
     """Such a light costs more in Unreal."""
 

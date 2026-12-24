@@ -45,7 +45,7 @@ public:
     void Write(json::Object& plan) const;
 
 private:
-    enum class Host { Surface, Smoke, Ribbon, Decal };
+    enum class Host { Surface, Smoke, Ribbon, Decal, Volume };
     MaterialUse Make(const render::Material& material, Host host);
 
     const render::Effect& m_effect;

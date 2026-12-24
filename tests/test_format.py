@@ -77,6 +77,11 @@ def flipbook(draft: Draft, **changes: Json) -> None:
     asset |= {"kind": "flipbook", "columns": 4, "rows": 4, "frames": 16, "fps": 24, "loop": True} | changes
 
 
+def solid_volume(draft: Draft) -> None:
+    draft.emitter("smoke")["render"].append({"kind": "volume", "material": "coals", "height": 9})
+    draft.effect["materials"]["coals"]["blend"] = "solid"
+
+
 def masked_decal(draft: Draft) -> None:
     draft.emitter("smoke")["render"].append({"kind": "decal", "material": "coals", "depth": 9})
     draft.effect["materials"]["coals"]["blend"] = "masked"
@@ -400,6 +405,12 @@ MEANING: dict[str, Case] = {
         E,
         "/emitters/1/render/1/material",
         "a decal cannot be masked",
+    ),
+    "volume that hides": Case(
+        solid_volume,
+        E,
+        "/emitters/1/render/1/material",
+        "a volume cannot be solid",
     ),
     "texture where a flipbook is needed": Case(
         lambda d: put(d.asset(d.layers("smoke")[1]["layer"])["inputs"][0], "type", "flipbook"),
