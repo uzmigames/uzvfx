@@ -122,6 +122,7 @@ Outcome Inspect(const Arguments& arguments) {
 
     const Object& manifest = std::get<Object>(checked.validation.manifest.data);
     for (const char* field : {"id", "name", "category", "tags", "importance"}) report[field] = manifest.at(field);
+    if (const Value* group = Find(manifest, "group")) report["group"] = *group;
     const Object& effect = std::get<Object>(checked.validation.effect.data);
     Array emitters;
     int64_t passes = 0;
@@ -260,7 +261,7 @@ Outcome Publish(const Arguments& arguments) {
 
     const Object& manifest = std::get<Object>(checked.validation.manifest.data);
     const std::string id = std::get<std::string>(manifest.at("id").data), name = id.substr(id.find('/') + 1);
-    const fs::path folder = to / std::get<std::string>(manifest.at("category").data) / Words(name);
+    const fs::path folder = to / package::Shelf(manifest) / Words(name);
     MakeFolder(folder);
     // The package last: the catalogue lists what has one.
     WriteFile(folder / "preview.png", pictures.at("poster.png"));
@@ -411,7 +412,7 @@ const std::vector<Operation>& Operations() {
           {"engine", Kind::Path, "the folder of Unreal 5.9; else the environment variable UZVFX_UNREAL"}},
          Review},
         {"publish",
-         "Draws an effect and puts it into a catalogue: <category>/<name>/ with the .uzvc, preview.png and sheet.png.",
+         "Draws an effect and puts it into a catalogue: <category>/<name>/, or Spells/<element>/<name>/, with the .uzvc, preview.png and sheet.png.",
          {kInput, {"to", Kind::Path, "the folder of the catalogue, which must exist; what the effect has there is replaced", true}},
          Publish},
         {"check",

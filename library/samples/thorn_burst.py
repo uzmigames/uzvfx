@@ -175,4 +175,5 @@ SAMPLE = Sample(
         "tiers": {"low": {"spawn_scale": 0.5, "disable": ["spores"]}, "medium": {"spawn_scale": 0.8}},
     },
     importance="gameplay",
+    group="Poison",
 )

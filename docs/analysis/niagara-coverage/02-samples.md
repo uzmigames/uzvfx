@@ -45,7 +45,14 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 | Sample | Category | What it proves | What it cannot do yet |
 |---|---|---|---|
 | `cinder-lance` | Spells | three flames that orbit a heart, a lance of simulated fire that flies, a ball of fire that tears into smoke, a crater with coals and small fires | a flight to a target that moves: `phase2c` |
-| `storm-judgement` | Spells | lightning from a sheet of drawn bolts, dust that is drawn in, the great bolt, slabs, rubble, coals | a bolt that finds its way to a target: `phase2d` |
+| `storm-judgement` | Spells, lightning | lightning from a sheet of drawn bolts, dust that is drawn in, the great bolt, slabs, rubble, coals | a bolt that finds its way to a target: `phase2d` |
+| `storm-lance` | Spells, lightning | a stroke that keeps its way (`strike` with rate 0), lights that fly, places on a grid one after the other | a lance that follows a target: `phase2d` |
+| `chain-lightning` | Spells, lightning | strokes between given places, late starts within a phase, one figure as sprite, ember and decal of the same particle | targets that the game gives: `phase2d` |
+| `ball-lightning` | Spells, lightning | a mesh whose bands carry a row of bolts, particles, lights and decals born along a path | |
+| `thunder-ring` | Spells, lightning | a ring out of twelve bolts, strokes and decals born where runners die | |
+| `storm-furrow` | Spells, lightning | seven emitters that walk along the same grid, slabs that stay and sink | a furrow that follows the ground: `phase2d` |
+| `storm-grasp` | Spells, lightning | a channelled loop, short lights that flicker by chance | |
+| `electrocuted` | Spells, lightning | a state on a body, as a loop | a skeleton to crawl on: `phase2d` |
 | `blood-hit` | Attacks | a spurt of simulated drops, drops that fall and leave spots, a wet patch | spots on what is not a floor: `phase3d` |
 | `grave-chains` | Spells | six chains that tear out of the ground, a ring that gets hot, the pull downwards, coals in the holes | a ring that holds a moving target: `phase2d` |
 | `tide-cleave` | Attacks | a sheet of clear water behind a blade, a white crown and a wave of simulated drops, a puddle with foam that dries | a trail that follows a real sword: `phase2d` |

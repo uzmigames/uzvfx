@@ -420,4 +420,5 @@ SAMPLE = Sample(
         },
     },
     importance="gameplay",
+    group="Fire",
 )

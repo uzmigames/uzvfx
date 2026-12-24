@@ -24,6 +24,11 @@ What we learned while making them:
 - The game camera decides, not the poster: sparks under 1.5 cm and halos under 5 cm are lost at 15 m.
 - Several additive layers on the same place turn white. Take the brightness from one of them.
 
+## A new spell of lightning
+
+Its words are in [`lightning.py`](lightning.py): `jump` from one place to another, `burst`, `crawl`, `burn` for the figure in the floor, `sparks`, `puffs`, `chips`, and `spell`, which adds the curves and materials that are used. Every
+element is to get such a file, so that its spells belong together: [what lightning looks like](../docs/art-direction.md#lightning).
+
 ## A new mesh
 
 A form that a line of code can say goes into [`meshes.py`](meshes.py). Rock, ice, roots and bones start from a picture:

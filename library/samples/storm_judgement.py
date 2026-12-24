@@ -31,7 +31,7 @@ SLANT = [cone([0.34, -0.14, 1], 0, 1)]  # a sprite that faces its velocity stand
 GRAVITY = do("acceleration", [0, 0, -980])
 SPEAR, HIT = 0.25, 1.75  # seconds until the spear and until the great bolt
 PALE, AMBER = [0.56, 0.72, 1], [30, 10, 2]
-CORE, HALO = [15, 17, 22], [0.35, 0.62, 1.5]
+CORE, HALO = [15, 17, 22], [0.75, 0.98, 1.5]
 SMOKE, DUST = [0.17, 0.16, 0.155], [0.33, 0.29, 0.25]
 
 
@@ -352,7 +352,7 @@ SAMPLE = Sample(
         "materials": {
             "bolt": bolt_material(CORE, HALO, curve("flicker"), rate=30),
             "spear": bolt_material(CORE, HALO, curve("held"), rate=20),
-            "arc": bolt_material([4.6, 5.4, 7.4], [0.09, 0.17, 0.42], curve("whole"), rate=26),
+            "arc": bolt_material([4.6, 5.4, 7.4], [0.21, 0.28, 0.42], curve("whole"), rate=26),
             "tip": glow(3.4, 30),
             "drawn": drawn_material(curve("drawn_in")),
             "push": {
@@ -380,4 +380,5 @@ SAMPLE = Sample(
         },
     },
     importance="gameplay",
+    group="Lightning",
 )

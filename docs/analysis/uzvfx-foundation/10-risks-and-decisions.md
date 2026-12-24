@@ -21,7 +21,7 @@
 | # | Decision | By |
 |---|---|---|
 | D1 | The file is `.uzvc`, "c" for compressed: a ZIP with models, shaders, textures and everything else that makes up the effect | owner, 2026-12-23 |
-| D2 | Effects live in `Assets3D\VFX\<Category>\<Name>\`; categories Biomes, Spells, Bosses, Attacks | owner, 2026-12-23 |
+| D2 | Effects live in `Assets3D\VFX\<Category>\<Name>\`; categories Biomes, Spells, Bosses, Attacks. Spells are grouped by element: `Spells\Lightning\<Name>\`, field `group` of the manifest | owner, 2026-12-23 and 2026-12-24 |
 | D5 | UzVFX becomes a git repository, created by the owner | owner, 2026-12-23 |
 | D7 | The render base is UzEngine's core as vendored by UzPainter: C++23, Zig 0.15.2, DX12. UzEngine's VFX part is not followed. Each piece is taken only if useful | owner, 2026-12-23 |
 

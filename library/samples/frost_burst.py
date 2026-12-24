@@ -182,4 +182,5 @@ SAMPLE = Sample(
         "tiers": {"low": {"spawn_scale": 0.6, "disable": ["mist"]}, "medium": {"spawn_scale": 0.8}},
     },
     importance="important",
+    group="Ice",
 )

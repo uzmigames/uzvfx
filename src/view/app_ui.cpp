@@ -271,7 +271,7 @@ void App::Stage(ImVec2 at, ImVec2 size) {
         if (m_scene && panels) {
             const Opened& opened = *m_scene->opened;
             list.AddText(nullptr, ImGui::GetFontSize() * 1.5f, {at.x + edge, at.y + Px(12)}, kText, opened.Text("name").c_str());
-            list.AddText({at.x + edge, at.y + Px(38)}, kDim, opened.Text("category").c_str());
+            list.AddText({at.x + edge, at.y + Px(38)}, kDim, opened.checked.manifest.IsObject() ? package::Shelf(json::AsObject(opened.checked.manifest)).c_str() : "");
         }
         const char* hint = m_scene ? (panels ? "Drag: turn    Right button: move    Wheel: nearer    Space: play    H: hide panels    F11: whole display" : "") : m_opening.valid() || m_listing.valid() ? "Reading" : "Drop a .uzvc file or a folder here";
         const ImVec2 wide = ImGui::CalcTextSize(hint);

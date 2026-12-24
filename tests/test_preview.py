@@ -138,7 +138,7 @@ def test_simulated_sheets_and_reliefs_draw(tmp_path: Path) -> None:
     assert light["smoke_book no burn"] < light["material smoke_book"]
     assert light["fire_book no fire_book"] != light["material fire_book"] > 0
     assert light["tail no tail"] > light["material tail"] and light["tear no tear"] > light["material tear"]
-    for layer in ("polar no polar", "strike no strike", "strike no filament"):
+    for layer in ("polar no polar", "strike no strike", "strike no filament", "brand no brand"):
         drawn = light["material " + layer.split()[0]]
         assert abs(light[layer] - drawn) > 0.02 * drawn, layer
 

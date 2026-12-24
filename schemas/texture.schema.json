@@ -180,10 +180,15 @@
         {
           "title": "bolt", "type": "object", "additionalProperties": false, "required": ["kind"],
           "properties": {
-            "kind": {"const": "bolt", "description": "Lightning from the middle of the upper edge to that of the lower one. The same numbers with another `width` give the light around the same lines."},
+            "kind": {"const": "bolt", "description": "Lightning from the middle of the upper edge to that of the lower one, or out of the middle to all sides. The same numbers with `glow` give the light around the same lines."},
             "width": {"type": "number", "minimum": 0.001, "maximum": 1, "default": 0.03, "description": "From the line to nothing, as a share of half the width of the picture."},
             "branches": {"$ref": "#/$defs/share", "default": 0.35, "description": "How often it splits."},
             "bend": {"$ref": "#/$defs/share", "default": 0.5, "description": "How far it strays from its way."},
+            "strands": {"type": "integer", "minimum": 1, "maximum": 6, "default": 1, "description": "The first is the strong one; the others are thin and go another way between the same ends."},
+            "arms": {"type": "integer", "minimum": 0, "maximum": 24, "default": 0, "description": "So many run out of the middle to all sides, as over a floor. 0: from the upper edge to the lower one."},
+            "uneven": {"$ref": "#/$defs/share", "default": 0.4, "description": "How much of its light and width it loses in its weak parts."},
+            "taper": {"type": "number", "minimum": 0, "maximum": 0.5, "default": 0, "description": "The share of its length over which each end goes out."},
+            "glow": {"$ref": "#/$defs/share", "default": 0, "description": "Above 0, only the light that the lines throw around them: how far, as a share of half the width of the picture. Written as the square root of the light."},
             "seed": {"$ref": "#/$defs/seed"}
           }
         },

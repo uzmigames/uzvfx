@@ -172,15 +172,16 @@ def sheet(name: str, columns: int, rows: int, at: Callable[[float, float], Point
     return glb(name, corners, triangles)
 
 
-def strips(name: str, ways: list[tuple[Callable[[float, float], Point], Point]], steps: int) -> bytes:
-    """Bands along u, from 0 to 1, with v from one border to the other, each with the side that it faces."""
+def strips(name: str, ways: list[tuple[Callable[[float, float], Point], Point]], steps: int, bolts: int = 0) -> bytes:
+    """Bands along u, from 0 to 1, with v from one border to the other, each with the side that it faces. With `bolts`
+    the picture is turned: v runs along the band, to that number, and u across, as the layer `strike` wants it."""
     corners: list[Corner] = []
     triangles = []
     for at, side in ways:
         first = len(corners)
         for step in range(steps + 1):
             u = step / steps
-            corners += [(at(u, v), side, (u, v)) for v in (0.0, 0.5, 1.0)]
+            corners += [(at(u, v), side, (v, u * bolts) if bolts else (u, v)) for v in (0.0, 0.5, 1.0)]
         for step in range(steps):
             for row in range(2):
                 a = first + step * 3 + row
@@ -340,6 +341,43 @@ def chains() -> bytes:
     return hoops("chains", [*ways, (ring, 28, 8, 0.045, lambda t: 1 + 3 / 14 * t)])
 
 
+def cage() -> bytes:
+    """A ball of 1 m of radius out of nine arcs that lie over it at different heights, each two bolts long."""
+    ways: list[tuple[Callable[[float, float], Point], Point]] = []
+    for i in range(9):
+        turn, tilt = i * 2.4, 0.5 + i * 0.29
+        pole = (math.sin(turn) * math.sin(tilt), math.cos(tilt), math.cos(turn) * math.sin(tilt))
+        side = unit(cross(pole, (0.31, 0.2, 0.93)))
+        third, off = cross(pole, side), 0.55 * math.sin(i * 1.7)
+
+        def band(u: float, v: float, a: Point = side, b: Point = third, c: Point = pole, off: float = off) -> Point:
+            angle, lift = 2 * math.pi * 0.62 * u, off + (v - 0.5) * 0.55
+            far = 0.8 + 0.24 * math.sin(angle * 1.7 + off * 9)
+            flat = far * math.sqrt(max(1 - lift * lift, 0.05))
+            x, y, lift = math.cos(angle) * flat, math.sin(angle) * flat, lift * far
+            return (
+                a[0] * x + b[0] * y + c[0] * lift,
+                a[1] * x + b[1] * y + c[1] * lift,
+                a[2] * x + b[2] * y + c[2] * lift,
+            )
+
+        ways.append((band, pole))
+    return strips("cage", ways, 20, 2)
+
+
+def lash() -> bytes:
+    """A ring of 1 m of radius, twelve bolts long, of a band that lies and one that stands."""
+
+    def lying(u: float, v: float) -> Point:
+        far = 1 + (v - 0.5) * 0.4
+        return math.cos(2 * math.pi * u) * far, 0.0, math.sin(2 * math.pi * u) * far
+
+    def standing(u: float, v: float) -> Point:
+        return math.cos(2 * math.pi * u), (v - 0.5) * 0.3, math.sin(2 * math.pi * u)
+
+    return strips("lash", [(lying, (0, 1, 0)), (standing, (1, 0, 0))], 72, 12)
+
+
 MESHES: dict[str, Callable[[], bytes]] = {
     "rock": rock,
     "crystal": crystal,
@@ -364,6 +402,8 @@ MESHES: dict[str, Callable[[], bytes]] = {
     "curtain": lambda: sheet("curtain", 24, 24, curtain),
     "jet": lambda: turned("jet", 32, 32, jet),
     "chains": chains,
+    "cage": cage,
+    "lash": lash,
     # A funnel that opens upwards, 1 m high.
     "funnel": lambda: turned("funnel", 48, 16, lambda v: (0.05 + 0.27 * v**1.7, v)),
 }

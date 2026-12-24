@@ -15,6 +15,7 @@
     },
     "name": {"type": "string", "minLength": 1, "maxLength": 80, "description": "Shown to people."},
     "category": {"enum": ["Biomes", "Spells", "Bosses", "Attacks"]},
+    "group": {"enum": ["Lightning", "Fire", "Ice", "Chaos", "Light", "Poison"], "description": "The element of a spell. Only Spells have one."},
     "tags": {
       "type": "array", "maxItems": 24, "uniqueItems": true,
       "items": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 32}

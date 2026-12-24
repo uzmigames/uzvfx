@@ -210,4 +210,5 @@ SAMPLE = Sample(
         },
     },
     importance="gameplay",
+    group="Poison",
 )

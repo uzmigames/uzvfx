@@ -1,6 +1,6 @@
 {
  "size": [
-  1024,
+  2048,
   2048
  ],
  "sheet": {
@@ -11,17 +11,22 @@
  "channels": {
   "r": {
    "kind": "bolt",
-   "width": 0.026,
-   "branches": 0.24,
-   "bend": 0.5,
+   "width": 0.02,
+   "branches": 0.45,
+   "bend": 0.6,
+   "strands": 2,
+   "uneven": 0.45,
    "seed": 12
   },
   "g": {
    "kind": "bolt",
-   "width": 0.17,
-   "branches": 0.24,
-   "bend": 0.5,
-   "seed": 12
+   "width": 0.02,
+   "branches": 0.45,
+   "bend": 0.6,
+   "strands": 2,
+   "uneven": 0.45,
+   "seed": 12,
+   "glow": 0.34
   }
  }
 }

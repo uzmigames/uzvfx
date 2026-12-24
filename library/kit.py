@@ -16,6 +16,7 @@ class Sample:
     tags: list[str]
     effect: Json
     importance: str = "cosmetic"
+    group: str = ""  # of Spells: Lightning, Fire, Ice, Chaos, Light or Poison
 
 
 # The stage of each layer of shaders/layers. Its function and inputs are read from the file.
@@ -37,6 +38,7 @@ STAGES = {
     "mask": "shape",
     "sweep": "shape",
     "tear": "shape",
+    "brand": "shape",
     "tail": "shape",
     "mist": "shape",
     "erosion": "shape",
@@ -66,6 +68,8 @@ CHANNELS = {
     "tongue": {"r": "mask"},
     "flow": {"r": "distort_x", "g": "distort_y"},
     "bolt": {"r": "edge", "g": "mask"},
+    "arc": {"r": "edge", "g": "mask"},
+    "web": {"r": "edge", "g": "mask"},
 }
 TILING = {"smoke", "flame", "flow", "foam"}
 # The relief of a piece of library/models: "boulder" is its mesh, and "boulder_relief" the picture that goes on it.
@@ -181,9 +185,12 @@ def glow(power: float = 2.0, soft: float = 12) -> Json:
     }
 
 
-def bolt_material(core: Sequence[float], halo: Sequence[float], opacity: Any, *, rate: float = 24) -> Json:
-    """Lightning, on a sprite about twice as high as it is wide."""
-    layers = [use("strike", book={"texture": "bolt"}, rate=rate), use("filament", core=list(core), halo=list(halo))]
+def bolt_material(
+    core: Sequence[float], halo: Sequence[float], opacity: Any, *, rate: float = 24, book: str = "bolt"
+) -> Json:
+    """Lightning: "bolt" from end to end of a sprite twice as high as it is wide, "arc" with free ends, and "web" out of
+    the middle, both square. With `rate` 0 it stays in its way."""
+    layers = [use("strike", book={"texture": book}, rate=rate), use("filament", core=list(core), halo=list(halo))]
     return {"blend": "additive", "layers": [*layers, use("opacity", value=opacity), use("soft_depth", distance=6)]}
 
 

@@ -248,6 +248,9 @@ MEANING: dict[str, Case] = {
         "/assets/13/file",
         "is listed twice",
     ),
+    "an element of what is no spell": Case(
+        lambda d: put(d.manifest, "group", "Fire"), M, "/group", "only Spells have an element"
+    ),
     "category and id apart": Case(
         lambda d: put(d.manifest, "category", "Spells"), M, "/id", "must begin with 'spells/'"
     ),

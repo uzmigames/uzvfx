@@ -49,7 +49,7 @@ def colours(node: Any, key: str = "") -> Iterator[list[float]]:
     elif isinstance(node, list):
         if key == "stops":
             yield from (stop[1:4] for stop in node)
-        elif key == "color" and len(node) == 3 and not any(isinstance(part, list) for part in node):
+        elif key in ("color", "core", "halo") and len(node) == 3 and not any(isinstance(part, list) for part in node):
             yield node
         else:
             for value in node:
@@ -70,6 +70,12 @@ def test_only_fire_has_a_strong_colour() -> None:
     }
     found = {name: [one for one in colours(node) if neon(*one)] for name, node in {**sources, **ramps}.items()}
     assert {name: bad for name, bad in found.items() if bad} == {}
+
+
+def test_every_spell_belongs_to_an_element() -> None:
+    samples = [build.load(name) for name in build.names()]
+    assert {sample.name for sample in samples if (sample.category == "Spells") != bool(sample.group)} == set()
+    assert len([sample for sample in samples if sample.group == "Lightning"]) >= 8
 
 
 def test_the_same_source_gives_the_same_bytes() -> None:

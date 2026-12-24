@@ -954,7 +954,7 @@ public:
             for (const render::Phase& other : m_effect.phases) longest = std::max(longest, other.event == phase.event ? other.duration : 0);
             systems.emplace_back(System("NS_" + m_name + "_" + UnrealName(phase.event), phase.event, longest));
         }
-        m_out.document = {{"format", kFormat}, {"engine", "5.9"}, {"id", m_id}, {"folder", AsText(m_manifest.at("category")) + "/" + m_name}, {"systems", std::move(systems)}};
+        m_out.document = {{"format", kFormat}, {"engine", "5.9"}, {"id", m_id}, {"folder", package::Shelf(m_manifest) + "/" + m_name}, {"systems", std::move(systems)}};
         m_materials.Write(m_out.document);
         Array meshes;
         for (const auto& [place, mesh] : m_meshes) meshes.emplace_back(mesh);

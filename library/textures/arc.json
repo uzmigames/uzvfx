@@ -1,0 +1,34 @@
+{
+ "size": [
+  2048,
+  2048
+ ],
+ "sheet": {
+  "columns": 4,
+  "rows": 4,
+  "fps": 24
+ },
+ "channels": {
+  "r": {
+   "kind": "bolt",
+   "width": 0.022,
+   "branches": 0.5,
+   "bend": 0.8,
+   "strands": 2,
+   "uneven": 0.5,
+   "taper": 0.3,
+   "seed": 31
+  },
+  "g": {
+   "kind": "bolt",
+   "width": 0.022,
+   "branches": 0.5,
+   "bend": 0.8,
+   "strands": 2,
+   "uneven": 0.5,
+   "taper": 0.3,
+   "seed": 31,
+   "glow": 0.34
+  }
+ }
+}

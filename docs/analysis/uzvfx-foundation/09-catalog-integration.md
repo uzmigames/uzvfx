@@ -12,6 +12,7 @@
 
 ```text
 E:\UzmiGames\Assets3D\VFX\<Category>\<Name>\
+E:\UzmiGames\Assets3D\VFX\Spells\<Element>\<Name>\      Lightning, Fire, Ice, Chaos, Light, Poison (owner, 2026-12-24)
 ├─ <name>.uzvc       the single file
 ├─ preview.png       the poster, for the list
 └─ sheet.png         frames of the movement

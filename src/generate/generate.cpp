@@ -220,12 +220,52 @@ protected:
         }
     }
 
+    /// Leaves only the light that the lines throw into the air around them: near them strong and narrow, and weak up to
+    /// `far`, a share of half the width. It is the square root of the light: the weak end needs more steps than a byte has.
+    /// `through`: the lines go on above and below the picture.
+    void Spread(float far, bool through) {
+        const Field lines = std::move(m_field);
+        m_field.assign(lines.size(), 0);
+        float share = 1;
+        for (int scale = 8; scale >= 1; scale /= 2, share *= 0.62f) {
+            const auto reach = std::max<int64_t>(1, std::llround(far * m_half.x / static_cast<float>(scale) / 2));
+            Field blurred = lines;
+            for (int pass = 0; pass < 3; ++pass) {
+                for (uint32_t y = 0; y < m_height; ++y) Average(&blurred[size_t{y} * m_width], m_width, 1, reach, false);
+                for (uint32_t x = 0; x < m_width; ++x) Average(&blurred[x], m_height, m_width, reach, through);
+            }
+            const float most = std::max(*std::max_element(blurred.begin(), blurred.end()), 1e-6f);
+            for (size_t i = 0; i < blurred.size(); ++i) m_field[i] += blurred[i] / most * share;
+        }
+        const float most = std::max(*std::max_element(m_field.begin(), m_field.end()), 1e-6f);
+        for (size_t i = 0; i < m_field.size(); ++i) {
+            // Out before the border, or it would show.
+            const float x = std::fabs((static_cast<float>(i % m_width) + 0.5f) / m_half.x - 1), y = std::fabs((static_cast<float>(i / m_width) + 0.5f) / static_cast<float>(m_height) * 2 - 1);
+            m_field[i] = std::sqrt(m_field[i] / most * (1 - Step(0.7f, 1, x)) * (1 - Step(through ? 0.88f : 0.7f, 1, y)));
+        }
+    }
+
     uint32_t m_width, m_height;
     Place m_half;
     float m_tall;
     Field m_field;
 
 private:
+    /// Each of `count` numbers, `step` apart, becomes the mean of those up to `reach` away. Beyond the ends there is nothing or,
+    /// with `on`, the last one goes on.
+    static void Average(float* first, int64_t count, int64_t step, int64_t reach, bool on) {
+        thread_local std::vector<float> before;
+        before.resize(static_cast<size_t>(count));
+        for (int64_t i = 0; i < count; ++i) before[static_cast<size_t>(i)] = first[i * step];
+        const auto at = [&](int64_t i) { return i >= 0 && i < count ? before[static_cast<size_t>(i)] : on ? before[i < 0 ? 0 : static_cast<size_t>(count - 1)] : 0.0f; };
+        double sum = 0;
+        for (int64_t i = -reach; i <= reach; ++i) sum += at(i);
+        for (int64_t i = 0; i < count; ++i) {
+            first[i * step] = static_cast<float>(sum / static_cast<double>(2 * reach + 1));
+            sum += at(i + reach + 1) - at(i - reach);
+        }
+    }
+
     uint32_t m_state;
 };
 
@@ -262,18 +302,31 @@ private:
     float m_branches, m_bend;
 };
 
-/// Lightning from the middle of the upper edge to that of the lower one. The brightness falls with the square.
+/// Lightning from the middle of the upper edge to that of the lower one or, with `arms`, out of the middle to all sides.
 class Bolt : public Pen {
 public:
-    Bolt(const Object& source, uint32_t width, uint32_t height) : Pen(source, width, height, true), m_branches(Number(source, "branches", 0.35)), m_bend(Number(source, "bend", 0.5)) {
+    Bolt(const Object& source, uint32_t width, uint32_t height)
+        : Pen(source, width, height, true), m_branches(Number(source, "branches", 0.35)), m_bend(Number(source, "bend", 0.5)), m_uneven(Number(source, "uneven", 0.4)), m_taper(Number(source, "taper", 0)) {
         const float wide = Number(source, "width", 0.03);
-        Strike({0, -Tall()}, {0, Tall()}, wide, wide * 0.8f, 1, 0);
+        const int64_t arms = Whole(source, "arms", 0), strands = Whole(source, "strands", 1);
+        m_out = arms > 0;
+        for (int64_t arm = 0; arm < arms; ++arm) {
+            const Place way = Toward((static_cast<float>(arm) + 0.8f * (Chance() - 0.5f)) / static_cast<float>(arms));
+            const float far = 0.6f + 0.36f * Chance(), thick = wide * (0.5f + 0.5f * Chance());
+            Strike({0, 0}, {way.x * far, way.y * far}, thick, 0, 0.6f + 0.4f * Chance(), 0);
+        }
+        // Beside the first strand the others are thin.
+        for (int64_t strand = 0; !m_out && strand < strands; ++strand) {
+            const float share = strand == 0 ? 1.0f : 0.3f + 0.25f * Chance();
+            Strike({0, -Tall()}, {0, Tall()}, wide * share, wide * share * 0.8f, strand == 0 ? 1.0f : 0.55f + 0.25f * Chance(), 0);
+        }
         for (float& value : m_field) value *= value;
+        if (const float glow = Number(source, "glow", 0); glow > 0) Spread(glow, !m_out && m_taper <= 0);
     }
 
 private:
-    static constexpr int kHalves = 6;
-    static constexpr float kInside = 0.6f;
+    static constexpr int kHalves = 8;
+    static constexpr float kInside = 0.5f;
 
     /// Between two halves of a line, the middle strays from it, and so on in each half.
     void Strike(Place from, Place to, float wide, float end, float strength, int depth) {
@@ -282,30 +335,48 @@ private:
             std::vector<Place> finer{from};
             for (size_t i = 1; i < path.size(); ++i) {
                 const Place a = path[i - 1], b = path[i];
-                const float side = (Chance() - 0.5f) * 0.7f * m_bend;
+                const float side = (Chance() - 0.5f) * (half == 0 ? 0.4f : 0.7f) * m_bend;
                 finer.push_back({(a.x + b.x) / 2 - (b.y - a.y) * side, (a.y + b.y) / 2 + (b.x - a.x) * side});
                 finer.push_back(b);
             }
             path = std::move(finer);
         }
         // The main one stays clear of the border, and a branch goes out before it.
-        float most = kInside;
-        for (const Place& place : path) most = std::max(most, std::fabs(place.x));
-        if (depth == 0) {
+        if (depth == 0 && !m_out) {
+            float most = kInside;
+            for (const Place& place : path) most = std::max(most, std::fabs(place.x));
             for (Place& place : path) place.x *= kInside / most;
         }
-        const float steps = static_cast<float>(path.size() - 1);
-        for (size_t i = 1; i < path.size(); ++i) {
-            const float before = static_cast<float>(i - 1) / steps, after = static_cast<float>(i) / steps;
-            Draw(path[i - 1], path[i], std::lerp(wide, end, before), std::lerp(wide, end, after), 1, strength * std::clamp((0.97f - std::fabs(path[i].x)) * 4, 0.0f, 1.0f));
-            if (depth > 1 || i + 4 >= path.size() || Chance() >= m_branches * 0.3f) continue;
-            const Place way = Toward((Chance() < 0.5f ? -1.0f : 1.0f) * (0.05f + 0.09f * Chance()));
-            const float far = (1 - after) * (0.25f + 0.45f * Chance()), dx = (to.x - from.x) * far, dy = (to.y - from.y) * far;
-            Strike(path[i], {path[i].x + dx * way.x - dy * way.y, path[i].y + dx * way.y + dy * way.x}, std::lerp(wide, end, after) * 0.6f, 0, strength * 0.8f, depth + 1);
+        // Along it some parts are bright and wide, and others nearly gone.
+        constexpr size_t kPart = 8;
+        const size_t steps = path.size() - 1;
+        std::vector<float> bright(steps / kPart + 2);
+        for (float& value : bright) value = 1 - m_uneven * Chance();
+        const auto strong = [&](size_t i) {
+            const float along = static_cast<float>(i) / static_cast<float>(steps), near = std::max(std::fabs(path[i].x), m_out ? std::fabs(path[i].y) : 0.0f);
+            const float part = std::lerp(bright[i / kPart], bright[i / kPart + 1], static_cast<float>(i % kPart) / kPart);
+            const float ends = depth > 0 || m_taper <= 0 ? 1.0f : std::clamp(std::min(along, 1 - along) / m_taper, 0.0f, 1.0f);
+            return part * ends * std::clamp((0.97f - near) * 4, 0.0f, 1.0f);
+        };
+        const auto thick = [&](size_t i) { return std::lerp(wide, end, static_cast<float>(i) / static_cast<float>(steps)); };
+        for (size_t i = 1; i <= steps; ++i) {
+            const float before = strong(i - 1), after = strong(i);
+            Draw(path[i - 1], path[i], thick(i - 1) * (0.4f + 0.6f * before), thick(i) * (0.4f + 0.6f * after), 1, strength * (before + after) / 2);
+        }
+        if (depth > 2) return;
+        const float often = m_branches * (depth == 0 ? 22.0f : 7.0f) / static_cast<float>(steps);
+        for (size_t i = 2; i + 4 < steps; ++i) {
+            if (Chance() >= often) continue;
+            // Many are short, and the long ones keep more of the direction.
+            const float along = static_cast<float>(i) / static_cast<float>(steps), chance = Chance(), far = (1 - along * 0.8f) * (0.05f + 0.55f * chance * chance);
+            const Place way = Toward((Chance() < 0.5f ? -1.0f : 1.0f) * (0.16f - 0.08f * chance + 0.04f * Chance()));
+            const float dx = (to.x - from.x) * far, dy = (to.y - from.y) * far;
+            Strike(path[i], {path[i].x + dx * way.x - dy * way.y, path[i].y + dx * way.y + dy * way.x}, thick(i) * (0.35f + 0.3f * Chance()), 0, strength * (0.5f + 0.35f * Chance()), depth + 1);
         }
     }
 
-    float m_branches, m_bend;
+    float m_branches, m_bend, m_uneven, m_taper;
+    bool m_out = false;
 };
 
 Field MakeChannel(const Object& source, uint32_t width, uint32_t height) {

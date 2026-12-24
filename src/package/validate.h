@@ -33,4 +33,7 @@ struct Validation {
 
 Validation Validate(const Files& files);
 
+/// Where an effect belongs: its category and, for a spell, its element: "Spells/Lightning".
+std::string Shelf(const json::Object& manifest);
+
 }  // namespace uzvfx::package

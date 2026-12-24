@@ -34,7 +34,7 @@ Entry Describe(const fs::path& path, FileTime time) {
         const package::Package package = package::Read(path);
         const json::Value manifest = json::Parse(package.files.at("manifest.json")), effect = json::Parse(package.files.at("effect.json"));
         entry.name = json::AsText(json::AsObject(manifest).at("name"));
-        entry.category = json::AsText(json::AsObject(manifest).at("category"));
+        entry.category = package::Shelf(json::AsObject(manifest));
         entry.seconds = json::AsNumber(json::AsObject(effect).at("duration"));
         entry.loop = std::get<bool>(json::AsObject(effect).at("loop").data);
     } catch (const std::exception&) {

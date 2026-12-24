@@ -193,6 +193,17 @@ def cells() -> dict[str, tuple[Json, Json]]:
             },
             {},
         ),
+        "brand": (
+            {
+                "blend": "alpha",
+                "layers": [
+                    use("strike", book={"texture": "sheet"}, rate=0),
+                    use("brand", line_part=0.8, around=0.5),
+                    use("filament", core=[0.4, 0.2, 0.1], halo=[0.1, 0.1, 0.1]),
+                ],
+            },
+            {},
+        ),
         "pull": ({"blend": "distort", "layers": [disc, use("pull", strength=25, hole=0.2)]}, {}),
         "tail": ({"blend": "additive", "layers": [sample, use("tail", cooled=0.7), ramp]}, {"rotation": 90}),
         "tear": (
@@ -310,6 +321,7 @@ def write(folder: Path, alone: bool = False) -> Path:
         variety.layer("polar", "Polar", "coordinates", {"tile": "float2", "speed": "float2", "twist": "float"}),
         variety.layer("strike", "Strike", "source", {"book": "book", "rate": "float"}),
         variety.layer("filament", "Filament", "color", {"core": "float3", "halo": "float3"}),
+        variety.layer("brand", "Brand", "shape", {"line_part": "float", "around": "float"}),
         variety.layer("pull", "Pull", "output", {"strength": "float", "hole": "float"}),
         variety.layer("tail", "Tail", "shape", {"cooled": "float"}),
         variety.layer("tear", "Tear", "shape", {"from": "float", "to": "float", "soft": "float"}),

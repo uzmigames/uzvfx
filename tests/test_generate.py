@@ -116,6 +116,19 @@ def test_lightning_runs_down_and_each_frame_is_another(tmp_path: Path) -> None:
         assert sum(sum(row[1::3]) for row in frame) > 2 * sum(sum(row[0::3]) for row in frame)
 
 
+def test_lightning_runs_out_of_the_middle_and_glows(tmp_path: Path) -> None:
+    line = {"kind": "bolt", "width": 0.04, "arms": 9, "seed": 3}
+    glow = line | {"glow": 0.3}
+    _, out = make(tmp_path, {"size": [128, 128], "channels": {"r": line, "g": glow}})
+    rows = Picture(out).rows
+    lit = [[(x - 63.5, y - 63.5) for y in range(128) for x in range(128) if rows[y][3 * x + c] > 20] for c in (0, 1)]
+    for side in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        assert any(x * side[0] + y * side[1] > 20 for x, y in lit[0])
+    assert len(lit[1]) > 3 * len(lit[0]) and set(lit[0]) - set(lit[1]) == set(), "the light is around the line"
+    border = [*rows[0], *rows[127], *(value for row in rows for value in (*row[:3], *row[-3:]))]
+    assert max(border) < 3
+
+
 def test_a_ramp_is_saved_as_srgb(tmp_path: Path) -> None:
     stops = [[0, 0, 0, 0], [0.5, 0.5, 0.2, 0], [1, 1, 1, 1]]
     result, out = make(tmp_path, {"size": [257, 4], "ramp": {"stops": stops}})

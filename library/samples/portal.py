@@ -188,4 +188,5 @@ SAMPLE = Sample(
         },
     },
     importance="important",
+    group="Chaos",
 )

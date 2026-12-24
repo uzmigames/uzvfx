@@ -86,6 +86,13 @@ words ─► picture ─► high (16 to 97 million triangles) ─► light mesh 
 | **The relief is told against the frame that the shader finds by itself** | no tangents in the mesh, and the same result in our renderer and in Unreal |
 | **GLB and relief are kept in git** | the high is not the same on another card, and takes minutes |
 
+### Lightning is drawn, not simulated
+
+`uzvfx generate` draws it (`bolt` in [`texture.schema.json`](../../../schemas/texture.schema.json)): the middle of a line strays, then the middle of each half, eight times over, and branches do the same. With `arms` it runs out of
+the middle to all sides, as on a floor. `glow` makes the light around the same lines, out of four blurs of them. A sheet of 2048 takes about a second.
+
+The light is written as its square root and squared in `filament.hlsl`: a byte has too few steps for the weak end, and its edge showed as a line in the dark.
+
 ### The colour of a piece
 
 Until 2026-12-24 a piece had only its relief, in the one colour of its particle. The owner called the meshes dry, and they were: under a light, plaster with good cracks is still plaster.

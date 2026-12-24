@@ -36,12 +36,37 @@ Found by looking at realistic effects frame by frame, and used in the spells bel
 | Sample | Matter | Accent |
 |---|---|---|
 | `cinder-lance` | fire that tears into smoke, stones, coals | orange |
-| `storm-judgement` | thin strands of lightning, drawn dust, slabs, rubble | pale blue, then amber in the crater |
+| `storm-judgement` and the other [spells of lightning](#lightning) | thin strands of lightning, drawn dust, slabs, rubble | pale blue, then amber in what it burnt |
 | `meteor-strike` | burning rock, crater, smoke | dark orange |
 | `tide-cleave` | clear water, white crown, puddle | none: white and grey |
 | `grave-chains` | iron chains, thrown earth, dust, coals in the holes | iron that gets hot, dark orange |
 | `blood-hit` | thick strands that part into drops, spots, a wet patch | a red that is nearly black |
 | `void-collapse` | dust that spirals in, bent light, a wave of dust | grey-violet |
+
+## Lightning
+
+The first element that got a whole family (2026-12-24). All of it is written with [`library/lightning.py`](../library/lightning.py), so the eight spells look like one school of magic.
+
+| What | How | Instead of |
+|---|---|---|
+| **The line** | broken at every size, thin, uneven, with a second and weaker way beside it, and hair that goes out | a smooth zigzag of one width |
+| **Its light** | the line itself, blurred at four widths: strong and narrow near it, weak and wide far away | a coloured tube around it |
+| **A stroke keeps its way** | a faint leader, one moment of white, two weaker strokes through the same way, a dull glow that dies | a new zigzag in every frame |
+| **What is held may jump** | in the hand, on a body, on the ball it takes another way 20 to 30 times a second | |
+| **It burns its figure into the floor** | light, then branches of ember, then black: one particle, three renderers, so all three lie on each other | a round scorch mark |
+| **It lights the place** | lamps follow the strokes, between 0 and 400 within two frames | bloom |
+| **The metal sparks are orange** | the only warm thing, and the one that lasts | blue sparks |
+
+| Spell | Phases | What makes it its own |
+|---|---|---|
+| `storm-lance` | gather, throw, hit, rest | the way it took stays in the air, and the stroke of the hit runs through it |
+| `chain-lightning` | gather, three leaps, all at once, rest | after the third leap the whole chain burns once more; the bodies twitch |
+| `ball-lightning` | drift, break, rest | it strikes the floor under it and leaves a row of figures; it shakes before it breaks |
+| `thunder-ring` | gather, silence, ring, answer, rest | where its runners end, the sky strikes |
+| `storm-furrow` | raise, blow, run, rest | slabs break out in a row while strokes walk along |
+| `storm-grasp` | loop | channelled: thick forks, hair, figures where it touches |
+| `electrocuted` | loop | the state of a body after a hit |
+| `storm-judgement` | pierce, hold, strike, rest | a spear that stays, then the great bolt and its crater |
 
 ## The set
 

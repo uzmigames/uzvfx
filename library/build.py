@@ -37,6 +37,7 @@ from library.meshes import MESHES
 LIBRARY = Path(__file__).resolve().parent
 REPOSITORY = LIBRARY.parent
 SIMULATOR = ("shaders/generate/fluid.hlsl", "src/generate/simulate.cpp")
+PAINTER = ("src/generate/generate.cpp",)
 PROGRAM = REPOSITORY / "zig-out" / "bin" / "uzvfx.exe"
 CONVENTIONS = {"length": "cm", "time": "s", "angle": "deg", "up": "+Z", "forward": "+X", "handedness": "left"}
 
@@ -114,8 +115,8 @@ def texture(name: str, out: Path) -> tuple[Json, bytes]:
     source = source.with_stem(name.removesuffix(beside))
     text = source.read_bytes().replace(b"\r\n", b"\n")
     made = json.loads(text)
-    # Another simulator makes other pictures. The two sheets of one simulation come from the same run.
-    maker = b"".join((REPOSITORY / file).read_bytes() for file in SIMULATOR) if "simulation" in made else b""
+    # Another program makes other pictures. The two sheets of one simulation come from the same run.
+    maker = b"".join((REPOSITORY / file).read_bytes() for file in (SIMULATOR if "simulation" in made else PAINTER))
     picture = out / "textures" / f"{source.stem}-{hashlib.sha256(text + maker).hexdigest()[:12]}.png"
     if not picture.exists():
         picture.parent.mkdir(parents=True, exist_ok=True)
@@ -185,6 +186,7 @@ def build(name: str, out: Path) -> Path:
         "id": f"{sample.category.lower()}/{name}",
         "name": sample.name,
         "category": sample.category,
+        **({"group": sample.group} if sample.group else {}),
         "tags": sample.tags,
         "importance": sample.importance,
         "conventions": {**CONVENTIONS, "color": "linear-rec709"},

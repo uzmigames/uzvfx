@@ -216,4 +216,5 @@ SAMPLE = Sample(
         "tiers": {"low": {"spawn_scale": 0.5, "disable": ["wake", "splinters"]}, "medium": {"spawn_scale": 0.8}},
     },
     importance="gameplay",
+    group="Chaos",
 )

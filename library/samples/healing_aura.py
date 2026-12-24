@@ -111,4 +111,5 @@ SAMPLE = Sample(
         },
         "tiers": {"low": {"spawn_scale": 0.6, "disable": ["haze"]}, "medium": {"spawn_scale": 0.8}},
     },
+    group="Light",
 )

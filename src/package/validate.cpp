@@ -128,6 +128,7 @@ private:
         std::string prefix = AsText(manifest.at("category")) + "/";
         std::transform(prefix.begin(), prefix.end(), prefix.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         if (!AsText(manifest.at("id")).starts_with(prefix)) Error(kManifest, "/id", "must begin with '" + prefix + "', its category");
+        if (Find(manifest, "group") && AsText(manifest.at("category")) != "Spells") Error(kManifest, "/group", "only Spells have an element");
 
         std::set<std::string> listed;
         const Array& assets = AsArray(manifest.at("assets"));
@@ -558,5 +559,10 @@ private:
 }  // namespace
 
 Validation Validate(const Files& files) { return Validator(files).Run(); }
+
+std::string Shelf(const json::Object& manifest) {
+    const Value* group = Find(manifest, "group");
+    return AsText(manifest.at("category")) + (group ? "/" + AsText(*group) : "");
+}
 
 }  // namespace uzvfx::package

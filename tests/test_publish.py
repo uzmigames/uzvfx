@@ -58,6 +58,13 @@ def test_the_package_and_its_pictures_are_what_the_steps_by_hand_give(
     assert contents(catalogue) == published
 
 
+def test_a_spell_is_kept_with_its_element(effect: Path, catalogue: Path) -> None:
+    spell = {"id": "spells/spark", "name": "Spark", "category": "Spells", "group": "Lightning"}
+    change(effect, "manifest.json", lambda content: content.update(spell))
+    assert Path(report("publish", effect, "--to", catalogue)["folder"]) == catalogue / "Spells" / "Lightning" / "Spark"
+    assert report("inspect", effect)["group"] == "Lightning"
+
+
 def test_a_broken_effect_leaves_what_is_published(effect: Path, catalogue: Path) -> None:
     report("publish", effect, "--to", catalogue)
     published = contents(catalogue)
