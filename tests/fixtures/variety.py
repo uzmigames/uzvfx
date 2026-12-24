@@ -67,7 +67,7 @@ def effect() -> dict[str, Any]:
         "duration": 1.2,
         "loop": False,
         "seed": 7,
-        "bounds": {"min": [-200, -200, -110], "max": [200, 200, 260]},
+        "bounds": {"min": [-200, -200, -190], "max": [200, 200, 260]},
         "curves": {
             "sweep": {"interpolation": "linear", "keys": arc(12, 130, 90)},
             "leave": {"interpolation": "smooth", "keys": [[0, 1], [0.5, 1], [1, 0]]},
@@ -214,6 +214,7 @@ def write(folder: Path) -> Path:
         },
         layer("fresnel", "Fresnel", "shape", {"power": "float", "least": "float"}),
         layer("flipbook", "Flipbook", "source", {"map": "flipbook"}),
+        layer("mask", "Mask", "shape", {"map": "channel", "bend": "float"}),
     ]
     for asset in added:
         name = Path(str(asset["file"])).name

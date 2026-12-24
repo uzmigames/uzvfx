@@ -21,7 +21,7 @@ from tests.fixtures.brazier_assets import dome_mesh
 
 PLATE = 400  # centimetres above the floor
 ACROSS, ALONG = 160, 185  # between two cells, to the right and up in the picture
-COLUMNS = 5
+COLUMNS = 6
 SOFT = 30
 # What floats is seen higher in the picture, by a camera that looks down 60 degrees. So it stands nearer to the camera.
 NEARER = math.tan(math.radians(30))
@@ -59,6 +59,13 @@ def cells() -> dict[str, tuple[Json, Json]]:
         "radial_mask": (
             {"blend": "alpha", "layers": [use("radial_mask", stretch=[1.3, 0.9], power=0.6)]},
             {"color": [0.1, 0.4, 0.9], "opacity": 0.8, "rotation": 25, "size": {"width": 80, "height": 120}},
+        ),
+        "mask": (
+            {
+                "blend": "alpha",
+                "layers": [sample, use("mask", map={"texture": "noise", "channel": "height"}, bend=0.3), ramp],
+            },
+            {},
         ),
         "erosion": (
             {
@@ -107,9 +114,9 @@ def cells() -> dict[str, tuple[Json, Json]]:
     }
 
 
-def place(index: int) -> tuple[int, int]:
+def place(index: int) -> tuple[int, float]:
     """The middle of a cell on the plate: X is up in the picture, and Y to the right."""
-    return (1 - index // COLUMNS) * ALONG, (index % COLUMNS - COLUMNS // 2) * ACROSS
+    return (1 - index // COLUMNS) * ALONG, (index % COLUMNS - (COLUMNS - 1) / 2) * ACROSS
 
 
 def effect(alone: bool = False) -> Json:

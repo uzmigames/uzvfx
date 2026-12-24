@@ -100,7 +100,7 @@ def test_every_renderer_draws_without_debug_messages(tmp_path: Path) -> None:
     folder = variety.write(tmp_path / "variety")
     result = report("preview", folder, "--out", tmp_path / "out", "--breakdown", "--validate")
     assert [w["message"] for w in result["warnings"]] == [
-        f"nothing uses 'layer.{x}'" for x in ("refraction", "soft_depth", "wobble")
+        f"nothing uses 'layer.{x}'" for x in ("mask", "refraction", "soft_depth", "wobble")
     ]
     frames = result["frames"]
     # The swing starts at 0.1 s; the event comes when the timed part of 1.2 s is over; then all of it ends.

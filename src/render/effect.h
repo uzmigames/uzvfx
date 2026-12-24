@@ -29,9 +29,15 @@ struct Curve {
     Numbers At(float time) const;
 };
 
-/// Repeatable chance: a number from 0 to 1 that depends only on who asks and for what.
+/// Repeatable chance: a number from 0 to 1 that depends only on who asks and for what. src/niagara/plan.cpp writes the
+/// same sums for Niagara, so there the same particles are born.
 float Chance(uint32_t identity, uint32_t slot);
 uint32_t Mix(uint32_t a, uint32_t b);
+inline constexpr uint32_t kMix[] = {0x9e3779b1u, 0x7feb352du, 0x846ca68bu};
+
+/// Random numbers of a particle that belong to no value of the file. A shape takes 3, a part of the velocity 2.
+inline constexpr uint32_t kShapeSlot = 1, kAnywhereSlot = 13, kVelocitySlot = 15, kCountSlot = 21;
+inline constexpr uint32_t kRandomSlot = 1000;  ///< Of `random` in shaders/layers/layer.hlsl.
 
 /// No parameter begins with a capital letter, so this never meets the name of one.
 inline constexpr char kAttachmentPrefix[] = "Attachment_";
@@ -71,13 +77,16 @@ struct Velocity {
 };
 
 struct Module {
-    enum class Kind : uint8_t { Acceleration, Drag, CurlNoise, Vortex, Attract, LimitSpeed, Spin, ScaleSize, ScaleColor, ScaleOpacity };
+    enum class Kind : uint8_t { Acceleration, Drag, CurlNoise, Vortex, Attract, LimitSpeed, Spin, ScaleSize, ScaleColor, ScaleOpacity, Collide };
     Kind kind = Kind::Acceleration;
     Setting value;  ///< `strength` where the format calls it so.
     Setting point;  ///< `center` or `target`.
     Vec3 axis;
     Vec3 scroll;
     float scale = 0;
+    // Of the floor.
+    float height = 0, radius = 0, bounce = 0, friction = 0;
+    bool die = false;
 };
 
 struct Renderer {
@@ -105,7 +114,7 @@ struct Phase {
 
 struct Emitter {
     std::string id;
-    uint32_t seed = 0;
+    uint32_t seed = 0;  ///< 31 bits: Unreal keeps it with a sign.
     size_t phase = 0;
     bool local = false;  ///< Moves with the effect; otherwise particles stay where they were born.
     bool continuous = false;  ///< `amount` is a rate per second, not a count.
@@ -160,6 +169,7 @@ struct Material {
 struct Effect {
     double duration = 0;
     bool loop = false;
+    uint32_t seed = 0;
     Vec3 boundsMin, boundsMax;
     std::vector<Phase> phases;
     std::vector<Emitter> emitters;

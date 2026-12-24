@@ -2,7 +2,7 @@
   "duration": 4.0,
   "loop": true,
   "seed": 41,
-  "bounds": {"min": [-180, -180, -10], "max": [180, 180, 400]},
+  "bounds": {"min": [-200, -200, -10], "max": [200, 200, 460]},
   "parameters": {
     "intensity": {"type": "float", "default": 1.0, "min": 0.0, "max": 3.0, "description": "Light and brightness of the fire."},
     "tint": {"type": "color", "default": [1, 1, 1], "description": "Multiplies the colour of the flames."}

@@ -1,0 +1,28 @@
+{
+ "size": [
+  256,
+  256
+ ],
+ "channels": {
+  "r": {
+   "kind": "flow",
+   "axis": "x",
+   "cells": [
+    4,
+    4
+   ],
+   "octaves": 3,
+   "seed": 5
+  },
+  "g": {
+   "kind": "flow",
+   "axis": "y",
+   "cells": [
+    4,
+    4
+   ],
+   "octaves": 3,
+   "seed": 5
+  }
+ }
+}

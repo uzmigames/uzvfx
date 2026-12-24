@@ -1,9 +1,8 @@
 {
- "about": "Niagara beside our simulator: by emitter of tests/fixtures/conformance.py the worst of all frames. Numbers are shares of the size of the value, and seconds for Age. Emitters with _many have chance in them: there it is the distance of the spreads, as a share of what chance alone passes once in a thousand times. \"uneven\" is with steps of 1/60 to 4/60 s, \"relay\" the particles too many or missing where there must always be one.",
+ "about": "Niagara beside our simulator: by emitter of tests/fixtures/conformance.py the worst of all frames. Numbers are shares of the size of the value, and seconds for Age. Of the two in the noise it is how far the mean speed and the size of the swirls are apart, as a share. \"uneven\" is with steps of 1/60 to 4/60 s, \"relay\" the particles too many or missing where there must always be one.",
  "engine": "Unreal 5.9",
  "limits": {
   "one": 0.01,
-  "_many": 1.0,
   "speed": 0.15,
   "reach": 0.3,
   "uneven window": 1
@@ -12,35 +11,71 @@
   "attract": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 0.00013,
    "Velocity": 0.00436,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
+  },
+  "bounce": {
+   "count": 0.0,
+   "Age": 5e-05,
+   "Lifetime": 0.0,
+   "MeshOrientation": 0.00017,
+   "Position": 0.00021,
+   "Scale": 0.00048,
+   "Velocity": 0.00636,
+   "uneven count": 0.0,
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "early": {
    "count": 0.0,
    "Age": 2e-05,
+   "Lifetime": 0.0,
    "Position": 0.0,
    "Velocity": 0.0,
-   "uneven window": 1
+   "uneven window": 0.0
   },
   "forces": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 0.00016,
    "Velocity": 0.00011,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "late": {
    "count": 0.0,
    "Age": 2e-05,
+   "Lifetime": 0.0,
    "Position": 0.00025,
    "Velocity": 0.0
+  },
+  "slide": {
+   "count": 0.0,
+   "Age": 5e-05,
+   "Lifetime": 0.0,
+   "Position": 0.00107,
+   "Velocity": 0.00509,
+   "uneven count": 0.0,
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
+  },
+  "splat": {
+   "count": 0.0,
+   "Age": 5e-05,
+   "Lifetime": 0.0,
+   "Position": 0.00027,
+   "Velocity": 0.0052
   },
   "stream": {
    "count": 0.0,
    "Age": 2e-05,
+   "Lifetime": 0.0,
    "Position": 0.00011,
    "Velocity": 0.0,
    "uneven window": 0.0
@@ -48,73 +83,88 @@
   "tardy": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 3e-05,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "vortex": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 0.00012,
    "Velocity": 0.00057,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "dart": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "MeshOrientation": 0.0,
    "Position": 0.00401,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "decal": {
    "count": 0.0,
    "Age": 5e-05,
    "Color": 0.0,
+   "Lifetime": 0.0,
    "MeshOrientation": 0.0,
    "Position": 1e-05,
    "Scale": 0.0,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "ground": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 3e-05,
    "SpriteAlignment": 0.0,
    "SpriteFacing": 0.0,
    "SpriteRotation": 0.0,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "light": {
    "count": 0.0,
    "Age": 5e-05,
    "Color": 0.00065,
+   "Lifetime": 0.0,
    "LightRadius": 0.0,
    "Position": 0.0,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "mesh": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "MeshOrientation": 0.0001,
    "Position": 3e-05,
    "Scale": 0.00048,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "ribbon": {
    "count": 0.0,
    "Age": 2e-05,
+   "Lifetime": 0.0,
    "Position": 0.00406,
    "RibbonLinkOrder": 2e-05,
    "RibbonWidth": 0.00109,
@@ -125,94 +175,150 @@
    "count": 0.0,
    "Age": 5e-05,
    "Color": 0.00017,
+   "Lifetime": 0.0,
    "Position": 3e-05,
    "SpriteRotation": 3e-05,
    "SpriteSize": 0.00057,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "streak": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 0.005,
    "SpriteSize": 0.0,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "ball_many": {
-   "count": 0.01,
-   "Lifetime": 0.3618,
-   "Position": 0.45327,
-   "SpriteSize": 0.38075,
-   "Velocity": 0.45327
+   "count": 0.0,
+   "Age": 5e-05,
+   "Lifetime": 0.0,
+   "Position": 0.00029,
+   "SpriteSize": 0.0,
+   "Velocity": 0.0
   },
   "box_many": {
-   "count": 0.045,
-   "Position": 0.72524,
+   "count": 0.0,
+   "Age": 5e-05,
+   "Lifetime": 0.0,
+   "Position": 0.0,
    "Velocity": 0.0
   },
   "disc_many": {
-   "count": 0.0125,
-   "Position": 0.56206,
-   "Velocity": 0.4714
+   "count": 0.0,
+   "Age": 5e-05,
+   "Lifetime": 0.0,
+   "Position": 0.00091,
+   "Velocity": 0.0
+  },
+  "few": {
+   "count": 0.0,
+   "Age": 5e-05,
+   "Color": 0.0,
+   "Lifetime": 0.0,
+   "MeshOrientation": 0.0,
+   "Position": 0.00045,
+   "Scale": 0.0,
+   "Velocity": 0.00023,
+   "uneven count": 0.0,
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "line_many": {
-   "count": 0.005,
-   "Color": 0.8282,
-   "Position": 0.5258,
+   "count": 0.0,
+   "Age": 5e-05,
+   "Color": 0.0,
+   "Lifetime": 0.0,
+   "Position": 0.0,
    "Velocity": 0.0
   },
   "point_many": {
-   "count": 0.04,
-   "Position": 0.59832,
-   "Velocity": 0.59832
+   "count": 0.0,
+   "Age": 5e-05,
+   "Lifetime": 0.0,
+   "Position": 0.00401,
+   "Velocity": 0.0
+  },
+  "drift_many": {
+   "speed": 0.07856,
+   "reach": 0.29524
   },
   "noise_many": {
-   "speed": 0.04657,
-   "reach": 0.14047
+   "speed": 0.06439,
+   "reach": 0.16651
   },
   "beat": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 3e-05,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "brink": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 0.0,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 5e-05
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
   },
   "flow": {
    "count": 0.0,
    "Age": 2e-05,
+   "Lifetime": 0.0,
    "Position": 0.00109,
    "Velocity": 0.0,
    "uneven count": 0.0,
-   "uneven Age": 2e-05
+   "uneven Age": 2e-05,
+   "uneven Lifetime": 0.0
   },
   "gust": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 0.0,
    "Velocity": 0.0,
    "uneven window": 1
   },
+  "herd": {
+   "count": 0.0,
+   "Age": 5e-05,
+   "Lifetime": 0.0,
+   "Position": 3e-05,
+   "Velocity": 0.0,
+   "uneven count": 0.0,
+   "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0
+  },
   "pulse": {
    "count": 0.0,
    "Age": 5e-05,
+   "Lifetime": 0.0,
    "Position": 3e-05,
    "Velocity": 0.0,
    "relay": 0.0,
    "uneven count": 0.0,
    "uneven Age": 5e-05,
+   "uneven Lifetime": 0.0,
    "uneven relay": 0.0
+  },
+  "spray": {
+   "count": 0.0,
+   "Age": 2e-05,
+   "Lifetime": 0.0,
+   "Position": 3e-05,
+   "Velocity": 0.0
   }
  }
 }

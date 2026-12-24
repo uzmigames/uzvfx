@@ -403,7 +403,7 @@ MEANING: dict[str, Case] = {
         "no curve",
     ),
     "box inside out": Case(
-        lambda d: put(d.effect["bounds"], "min", [0, 190, 0]), E, "/bounds", "min must be below max"
+        lambda d: put(d.effect["bounds"], "min", [0, 210, 0]), E, "/bounds", "min must be below max"
     ),
     "default out of range": Case(
         lambda d: put(d.effect["parameters"]["intensity"], "default", 9),

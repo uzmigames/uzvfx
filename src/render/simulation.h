@@ -10,6 +10,7 @@
 namespace uzvfx::render {
 
 struct Particle {
+    uint32_t number = 0;    ///< In its emitter, from 0 in the order of birth.
     uint32_t identity = 0;  ///< Of its random numbers.
     double age = 0;         ///< Seconds.
     float life = 0;
@@ -22,6 +23,7 @@ struct Particle {
     float path = 0;  ///< Length of the ribbon from its first particle to this one, measured when it was born.
     // As it is now.
     float spun = 0;  ///< Degrees that `spin` has turned it.
+    float turning = 1;  ///< What the hits have left of its spin.
     float sizeFactor = 1, opacityFactor = 1;
     Vec3 colorFactor{1, 1, 1};
 

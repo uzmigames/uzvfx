@@ -296,6 +296,47 @@ void TestModules() {
     CHECK(Length(Moved(Pushing(Kind::CurlNoise, Fixed(100))).velocity) > 5);
 }
 
+/// Thrown from 100 cm along +X, it falls on the floor and turns: after `steps`.
+render::Particle Thrown(Module floor, int steps) {
+    floor.kind = Module::Kind::Collide;
+    render::Effect effect = OneParticle({floor, Pushing(Module::Kind::Acceleration, Fixed(0, 0, -980)), Pushing(Module::Kind::Spin, Fixed(60))});
+    effect.emitters[0].life = Fixed(4);
+    effect.emitters[0].scale = Fixed(2);
+    effect.emitters[0].position = Fixed(0, 0, 100);
+    effect.emitters[0].velocity = {{false, {1, 0, 0}, 0, Fixed(300)}};
+    render::Simulation simulation(effect);
+    for (int i = 0; i < steps; ++i) simulation.Step();
+    const auto& alive = simulation.Emitters()[0].particles;
+    return alive.empty() ? render::Particle{} : alive[0];
+}
+
+void TestFloor() {
+    // It falls for 0.41 s with a radius of 2 * 5 cm, and reaches 420 cm/s.
+    Module floor;
+    floor.radius = 5;
+    floor.bounce = 0.5f;
+    const render::Particle up = Thrown(floor, 30);
+    CHECK(up.velocity.x == 300 && up.velocity.z > 100 && up.velocity.z < 220 && up.position.z > 10);
+    CHECK(up.turning == 0.5f && up.spun > 25 && up.spun < 29);
+    // Without a bounce it lies at once. Then 0.6 of gravity stops it: 300 - 0.6 * 420 are left, and gone after 5 more steps.
+    floor.bounce = 0;
+    floor.friction = 0.6f;
+    const render::Particle slides = Thrown(floor, 27), rests = Thrown(floor, 60), later = Thrown(floor, 120);
+    CHECK(slides.velocity.x > 10 && slides.velocity.x < 60 && slides.velocity.z == 0);
+    CHECK(rests.position.z == 10 && Length(rests.velocity) == 0 && later.position.x == rests.position.x && later.spun == rests.spun);
+    // What moves up is not held, whatever side of the floor it is on.
+    floor.height = 1000;
+    render::Effect below = OneParticle({floor});
+    below.emitters[0].modules[0].kind = Module::Kind::Collide;
+    below.emitters[0].velocity = {{false, {0, 0, 1}, 0, Fixed(60)}};
+    render::Simulation rising(below);
+    for (int i = 0; i < 30; ++i) rising.Step();
+    CHECK(Near(rising.Emitters()[0].particles.at(0).position, {100, 0, 30}, 1.1f));
+    floor.height = 0;
+    floor.die = true;
+    CHECK(Thrown(floor, 24).age > 0 && Thrown(floor, 30).age == 0);
+}
+
 void TestCurlNoise() {
     double strength = 0, sources = 0;
     constexpr int kPlaces = 20000;
@@ -610,7 +651,8 @@ int Simulate(const fs::path& input, int steps, const fs::path& out) {
         for (size_t e = 0; e < effect.emitters.size(); ++e) {
             json::Array particles;
             for (const render::Particle& p : simulation.Emitters()[e].particles) {
-                particles.emplace_back(json::Object{{"age", p.age},
+                particles.emplace_back(json::Object{{"number", int64_t{p.number}},
+                                                    {"age", p.age},
                                                     {"life", double{p.life}},
                                                     {"position", list(p.position)},
                                                     {"velocity", list(p.velocity)},
@@ -648,6 +690,7 @@ int main(int count, char** arguments) {
     TestPng();
     TestHalf();
     TestModules();
+    TestFloor();
     TestCurlNoise();
     TestBirths();
     TestSnapshot();

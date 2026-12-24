@@ -7,11 +7,11 @@ Asked by the owner on 2026-12-24: map everything, so that our effects have as ma
 
 | Of the 265 modules of Niagara | Number | Share |
 |---|---|---|
-| **Have:** the format gives the same | 71 | 27% |
-| **Planned:** in a task, below | 90 | 34% |
+| **Have:** the format gives the same | 74 | 28% |
+| **Planned:** in a task, below | 87 | 33% |
 | **Left out:** with a reason | 104 | 39% |
 
-Of the 161 that matter for an effect, **71 are there (44%)**. When the tasks below are done, all 161 are. The list, module by module, is
+Of the 161 that matter for an effect, **74 are there (46%)**. When the tasks below are done, all 161 are. The list, module by module, is
 [`evidence/modules.json`](evidence/modules.json); [`tests/test_coverage.py`](../../../tests/test_coverage.py) fails if a module of the engine has no decision.
 
 - **How it was judged:** by what a module does for an effect, read from its name, inputs and description. An old version of a module counts as the new one. It is a judgement, not a measurement: what is

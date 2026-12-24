@@ -102,7 +102,7 @@ the whole file identifies a version. After an asset is changed on purpose, `uzvf
 attachment, where each makes sense. A curve runs from 0 to 1: over the phase in `spawn`, `life` and `init`, because a particle that is being born has no age yet, and over the life of the particle
 everywhere else. This keeps the format small while covering "value over life", present in 81.0% of the PoE2 passes (F-004).
 
-**Ten simulation modules** in version 1: `acceleration`, `drag`, `curl_noise`, `vortex`, `attract`, `limit_speed`, `spin`, `scale_size`, `scale_color` and `scale_opacity`. **Five renderers:** `sprite`,
+**Eleven simulation modules** in version 1: `acceleration`, `drag`, `curl_noise`, `vortex`, `attract`, `limit_speed`, `spin`, `scale_size`, `scale_color`, `scale_opacity` and `collide`, which is the floor of the effect. **Five renderers:** `sprite`,
 `mesh`, `ribbon`, `decal` and `light`. Both lists are closed and grow with the pilots.
 
 **Three ways to count.** `spawn` accepts a fixed number, a random range or a rate per second. PoE2 uses the three (F-001), so none of them is an extra.

@@ -31,7 +31,9 @@ constexpr float kCandela = 10000;   ///< Niagara wants light over cm², the form
 constexpr char kEmitterBirth[] = "EmitterSpawnScript", kEmitterUpdate[] = "EmitterUpdateScript", kBirth[] = "ParticleSpawnScript", kLife[] = "ParticleUpdateScript";
 constexpr char kClock[] = "Emitter.LoopedAge", kFirstStep[] = "Emitter.UZV.FirstStep", kStepStart[] = "Emitter.UZV.StepStart";
 constexpr char kPhase[] = "Emitter.UZV.Phase", kPhaseAtBirth[] = "Particles.UZV.Phase", kOffset[] = "Particles.UZV.Offset", kOwner[] = "Particles.UZV.Owner";
-constexpr char kOrientation[] = "Particles.UZV.Orientation", kSpun[] = "Particles.UZV.Spun";
+constexpr char kOrientation[] = "Particles.UZV.Orientation", kSpun[] = "Particles.UZV.Spun", kTurning[] = "Particles.UZV.Turning";
+// Who asks for chance, times the first number of `kMix`: this turn of the emitter, a particle, and the emitter itself.
+constexpr char kTurn[] = "Emitter.UZV.Turn", kIdentity[] = "Particles.UZV.Identity", kSeed[] = "Emitter.UZV.Seed";
 constexpr char kStep[] = "Engine.DeltaTime", kVelocity[] = "Particles.Velocity";
 
 // Values of the plan ----------------------------------------------------------------------------
@@ -105,11 +107,31 @@ std::string Half(const std::string& degrees) { return degrees + " * " + Hlsl(ren
 /// Length 1 in the direction of `v`; nothing when it has no direction.
 std::string Direction(const std::string& v) { return v + " / max(length(" + v + "), 0.000001)"; }
 
-/// A direction inside a cone, evenly spread over its cap; `chance` is a vector of random numbers from 0 to 1.
-std::string InCone(Vec3 axis, float angle, const std::string& chance) {
+std::string Whole(uint32_t number) {
+    const std::string text = std::to_string(static_cast<int32_t>(number));
+    return text[0] == '-' ? "(" + text + ")" : text;
+}
+
+/// `Mix` of our simulation in whole numbers of HLSL. `first` is multiplied already. A shift there may fill up with the
+/// sign, so what comes in is cut off.
+std::string Mixed(const std::string& first, const std::string& second) {
+    const auto fold = [](const std::string& x, int bits) { return "(" + x + " ^ ((" + x + " >> " + std::to_string(bits) + ") & " + std::to_string((1u << (32 - bits)) - 1) + "))"; };
+    std::string x = fold("(" + first + " ^ " + second + ")", 16);
+    x = fold("(" + x + " * " + Whole(render::kMix[1]) + ")", 15);
+    return fold("(" + x + " * " + Whole(render::kMix[2]) + ")", 16);
+}
+
+/// `Chance` of our simulation: of one slot or of three in a row.
+std::string ChanceOf(const std::string& identity, uint32_t slot, int components) {
+    const std::string slots = components == 1 ? Whole(slot) : "int3(" + Whole(slot) + ", " + Whole(slot + 1) + ", " + Whole(slot + 2) + ")";
+    return std::string(components == 1 ? "(float" : "(float3") + "((" + Mixed(identity, slots) + " >> 8) & 16777215) / 16777216.0)";
+}
+
+/// A direction inside a cone, evenly spread over its cap; `up` and `around` are random numbers from 0 to 1.
+std::string InCone(Vec3 axis, float angle, const std::string& up, const std::string& around) {
     Vec3 first, second;
     render::Sides(axis, first, second);
-    const std::string height = "(1.0 - " + Hlsl(1 - std::cos(angle)) + " * " + chance + ".x)", turn = "(" + chance + ".y * " + Hlsl(2 * render::kPi) + ")";
+    const std::string height = "(1.0 - " + Hlsl(1 - std::cos(angle)) + " * " + up + ")", turn = "(" + around + " * " + Hlsl(2 * render::kPi) + ")";
     return "(" + Hlsl(axis) + " * " + height + " + (" + Hlsl(first) + " * cos(" + turn + ") + " + Hlsl(second) + " * sin(" + turn + ")) * sqrt(max(0.0, 1.0 - " + height +
            " * " + height + ")))";
 }
@@ -198,11 +220,14 @@ public:
         Outputs();
 
         Array all = Spawn();
+        Array before;
         if (m_birthPhase) {
             // Age is that of the moment of the birth, between two steps. The clock would mix the two ends of a loop there.
             const std::string now = "Emitter.Age";
-            all.emplace_back(Set(kBirth, {Give(kPhaseAtBirth, Expression("float", PhaseAt(m_clock.loop ? "fmod(" + now + ", " + Hlsl(static_cast<float>(m_clock.period)) + ")" : now)))}));
+            before.emplace_back(Give(kPhaseAtBirth, Expression("float", PhaseAt(m_clock.loop ? "fmod(" + now + ", " + Hlsl(static_cast<float>(m_clock.period)) + ")" : now))));
         }
+        if (m_birthChance) before.emplace_back(Give(kIdentity, Expression("int", Multiplied(Mixed(Multiplied("Emitter.RandomSeed"), "(-1 - Particles.UniqueID)")))));
+        if (!before.empty()) all.emplace_back(Set(kBirth, std::move(before)));
         if (!m_atBirth.empty()) all.emplace_back(Set(kBirth, std::move(m_atBirth)));
         for (Value& module : m_birthModules) all.push_back(std::move(module));
         if (!m_first.empty()) all.emplace_back(Set(kBirth, std::move(m_first)));
@@ -223,9 +248,10 @@ private:
     /// `Ribbon` is as `Life`, but what is random is the same from one end of the ribbon to the other: it is one thing.
     enum class When { Emitter, Birth, Life, Ribbon };
 
-    bool Spins() const {
-        return std::any_of(m_emitter.modules.begin(), m_emitter.modules.end(), [](const Module& module) { return module.kind == Module::Kind::Spin; });
+    bool Does(Module::Kind kind) const {
+        return std::any_of(m_emitter.modules.begin(), m_emitter.modules.end(), [&](const Module& module) { return module.kind == kind; });
     }
+    bool Spins() const { return Does(Module::Kind::Spin); }
     bool Has(Renderer::Kind kind) const { return m_has[static_cast<size_t>(kind)]; }
     /// Of a group that is alone.
     const Renderer& OnlyOne() const { return m_emitter.renderers[m_group.draws[0].renderer]; }
@@ -235,9 +261,19 @@ private:
         const int count = ++m_names[name];
         return count == 1 ? name : name + std::to_string(count);
     }
-    std::string Chance(const char* name) {
+    static std::string Multiplied(const std::string& seed) { return "(" + seed + " * " + Whole(render::kMix[0]) + ")"; }
+    /// The scripts of an emitter read 0 from its own seed. That of the system differs from it by a fixed number, because the
+    /// game may only move both.
+    std::string OwnSeed() const { return Multiplied("(Engine.System.RandomSeed + " + Whole(m_emitter.seed - m_effect.seed) + ")"); }
+    std::string Chance(uint32_t slot, int components, When when) {
+        const bool emitter = when == When::Emitter, whole = when == When::Ribbon;
+        (emitter ? m_turnChance : whole ? m_wholeChance : m_birthChance) = true;
+        return ChanceOf(emitter ? kTurn : whole ? kSeed : kIdentity, slot, components);
+    }
+    /// Three random numbers of a birth, in a parameter.
+    std::string Chances(const char* name, uint32_t slot) {
         std::string parameter = "Particles.UZV." + Unique(name);
-        m_atBirth.emplace_back(Give(parameter, Dynamic("vector", "RandomRangeVector", {Give("Minimum", Vector({0, 0, 0})), Give("Maximum", Vector({1, 1, 1}))})));
+        m_atBirth.emplace_back(Give(parameter, Expression("vector", Chance(slot, 3, When::Birth))));
         return parameter;
     }
 
@@ -252,8 +288,8 @@ private:
         // A random value belongs to the particle, so it is drawn when the particle is born.
         Array& place = whole ? m_atEmitterBirth : when == When::Emitter ? m_inEmitter : when == When::Birth || random ? m_atBirth : m_inLife;
         if (random) {
-            const auto end = [&](Vec3 v) { return components == 1 ? Float(v.x) : Vector(v); };
-            place.emplace_back(Give(parameter, Dynamic(type, components == 1 ? "RandomRangeFloat" : "RandomRangeVector", {Give("Minimum", end(from)), Give("Maximum", end(to))})));
+            const auto number = [&](Vec3 v) { return components == 1 ? Hlsl(v.x) : Hlsl(v); };
+            place.emplace_back(Give(parameter, Expression(type, number(from) + " + " + number(to - from) + " * " + Chance(setting.slot, components, when))));
         } else {
             m_ratePhase |= when == When::Emitter;
             m_birthPhase |= when == When::Birth;
@@ -281,17 +317,24 @@ private:
         // An emitter that runs once is over in the step that reaches its end, and would not emit any more in that step.
         const auto period = static_cast<float>(m_clock.period), lasts = m_clock.loop ? period : period + 0.25f;
         Array birth{Give(kFirstStep, Link("float", kStep)), Give(kClock, Expression("float", std::string(kStep) + " - 0.00015"))};
-        for (Value& given : m_atEmitterBirth) birth.push_back(std::move(given));
-        Array modules{Set(kEmitterBirth, std::move(birth)),
-                      EpicModule(kEmitterUpdate, "EmitterState",
-                                 {Give("Life Cycle Mode", Option("Self")), Give("Loop Behavior", Option(m_clock.loop ? "Infinite" : "Once")), Give("Loop Duration", Float(lasts))})};
+        if (m_wholeChance) birth.emplace_back(Give(kSeed, Expression("int", OwnSeed())));
+        Array modules{Set(kEmitterBirth, std::move(birth))};
+        if (!m_atEmitterBirth.empty()) modules.emplace_back(Set(kEmitterBirth, std::move(m_atEmitterBirth)));
+        modules.emplace_back(EpicModule(kEmitterUpdate, "EmitterState",
+                                 {Give("Life Cycle Mode", Option("Self")), Give("Loop Behavior", Option(m_clock.loop ? "Infinite" : "Once")), Give("Loop Duration", Float(lasts))}));
         const Setting& amount = m_emitter.amount;
         const auto start = static_cast<float>(m_clock.start + m_emitter.delay), stop = static_cast<float>(m_clock.start + m_emitter.delay + m_emitter.window);
         const std::string rate = m_emitter.continuous ? Term(amount, 1, "Rate", When::Emitter) : "";
+        const bool many = !m_emitter.continuous && amount.form == Setting::Form::Random;
+        const std::string most = many ? Whole(static_cast<uint32_t>(amount.from[0])) + " + int(" + Chance(render::kCountSlot, 1, When::Emitter) + " * " + Hlsl(amount.to[0] - amount.from[0] + 1) + ")" : "";
         const std::string clock = kClock, step = kStep, stepStart = kStepStart, inFirstStep = std::string(kFirstStep) + " - 0.0001", before = clock + " - " + step;
         constexpr float kAhead = 0.00007f;  // From the clock to the true time, and a little more.
         if (m_emitter.continuous) modules.emplace_back(Set(kEmitterUpdate, {Give(kStepStart, Expression("float", "Emitter.LoopCount == 0 && " + before + " < " + inFirstStep + " ? 0.0 : " + before + " + " + Hlsl(kAhead)))}));
         if (m_ratePhase) modules.emplace_back(Set(kEmitterUpdate, {Give(kPhase, Expression("float", PhaseAt("max(" + stepStart + ", " + Hlsl(start) + ")")))}));
+        // The step that closes a loop begins before 0. What belongs there would be passed over.
+        const std::string late = before + " <= " + Hlsl(start - period);
+        const bool closes = !m_emitter.continuous && m_clock.loop && start > 0;
+        if (m_turnChance) modules.emplace_back(Set(kEmitterUpdate, {Give(kTurn, Expression("int", Multiplied(Mixed(OwnSeed(), closes ? "(" + late + " ? Emitter.LoopCount - 1 : Emitter.LoopCount)" : "Emitter.LoopCount"))))}));
         if (!m_inEmitter.empty()) modules.emplace_back(Set(kEmitterUpdate, std::move(m_inEmitter)));
         if (m_emitter.continuous) {
             Use("spawn.rate");
@@ -304,13 +347,9 @@ private:
             return modules;
         }
         Use("spawn.count");
-        const auto whole = [](float number) { return Int(static_cast<int64_t>(number)); };
-        Object count = amount.form == Setting::Form::Random
-                           ? Dynamic("int", "RandomRangeInt", {Give("Minimum", whole(amount.from[0])), Give("Maximum", whole(amount.to[0]))})
-                           : whole(amount.from[0]);
+        Object count = many ? Expression("int", most) : Int(static_cast<int64_t>(amount.from[0]));
         std::string when = "Emitter.LoopCount == 0 ? max(" + Hlsl(start) + ", " + inFirstStep + ") : " + Hlsl(start);
-        // The step that closes a loop begins before 0. What belongs there would be passed over.
-        if (m_clock.loop && start > 0) when = before + " <= " + Hlsl(start - period) + " ? " + Hlsl(start - period) + " : (" + when + ")";
+        if (closes) when = late + " ? " + Hlsl(start - period) + " : (" + when + ")";
         modules.emplace_back(EpicModule(kEmitterUpdate, "SpawnBurst_Instantaneous", {Give("Spawn Count", std::move(count)), Give("Spawn Time", Expression("float", std::move(when)))}));
         return modules;
     }
@@ -323,7 +362,7 @@ private:
         static constexpr const char* kFeatures[] = {"shape.point", "shape.disc", "shape.sphere", "shape.box", "shape.line"};
         Use(kFeatures[static_cast<size_t>(shape.kind)]);
         if (shape.kind == Shape::Kind::Point) return "";
-        const std::string chance = Chance("Shape");
+        const std::string chance = Chances("Shape", render::kShapeSlot);
         const float inner = shape.innerRadius, outer = shape.radius;
         if (shape.kind == Shape::Kind::Disc) {
             const std::string turn = "(" + chance + ".y * " + Hlsl(2 * render::kPi) + ")";
@@ -331,7 +370,7 @@ private:
         }
         if (shape.kind == Shape::Kind::Sphere) {
             const float share = inner / outer, hole = share * share * share;
-            return InCone({0, 0, 1}, render::kPi, chance) + " * (" + Hlsl(outer) + " * pow(" + Hlsl(hole) + " + " + Hlsl(1 - hole) + " * " + chance + ".z, " + Hlsl(1.0f / 3) + "))";
+            return InCone({0, 0, 1}, render::kPi, chance + ".y", chance + ".z") + " * (" + Hlsl(outer) + " * pow(" + Hlsl(hole) + " + " + Hlsl(1 - hole) + " * " + chance + ".x, " + Hlsl(1.0f / 3) + "))";
         }
         if (shape.kind == Shape::Kind::Box) return "(" + chance + " - " + Hlsl(Vec3{0.5f, 0.5f, 0.5f}) + ") * " + Hlsl(shape.size);
         const std::string from = Term(shape.from, 3, "LineFrom", When::Birth), to = Term(shape.to, 3, "LineTo", When::Birth);
@@ -339,20 +378,25 @@ private:
     }
 
     void AddVelocities() {
-        for (const render::Velocity& part : m_emitter.velocity) {
+        const auto within = [&](Vec3 axis, float angle, const char* name, uint32_t slot) {
+            const std::string chance = Chances(name, slot);
+            return InCone(axis, angle, chance + ".x", chance + ".y");
+        };
+        for (uint32_t i = 0; i < m_emitter.velocity.size(); ++i) {
+            const render::Velocity& part = m_emitter.velocity[i];
             const std::string speed = Term(part.speed, 1, "Speed", When::Birth);
             std::string direction;
             if (part.outward) {
                 Use("velocity.outward");
                 // From the middle of a point every direction is outward.
-                direction = m_emitter.shape.kind == Shape::Kind::Point ? InCone({0, 0, 1}, render::kPi, Chance("Anywhere")) : Direction(kOffset);
+                direction = m_emitter.shape.kind == Shape::Kind::Point ? within({0, 0, 1}, render::kPi, "Anywhere", render::kAnywhereSlot) : Direction(kOffset);
             } else {
                 Use("velocity.cone");
                 if (part.angle <= 0 && IsFixed(part.speed)) {
                     m_birthModules.emplace_back(EpicModule(kBirth, "AddVelocity", {Give("Velocity", Vector(part.direction * part.speed.from[0]))}));
                     continue;
                 }
-                direction = part.angle <= 0 ? Hlsl(part.direction) : InCone(part.direction, part.angle, Chance("Cone"));
+                direction = part.angle <= 0 ? Hlsl(part.direction) : within(part.direction, part.angle, "Cone", render::kVelocitySlot + 2 * i);
             }
             m_birthModules.emplace_back(EpicModule(kBirth, "AddVelocity", {Give("Velocity", Expression("vector", direction + " * " + speed))}));
         }
@@ -360,6 +404,9 @@ private:
 
     /// As it is, or as an expression.
     static Object Number(const Setting& setting, const std::string& term) { return IsFixed(setting) ? Float(setting.from[0]) : Expression("float", term); }
+
+    /// The box of a decal has its place in its middle, and goes from 1 cm above that of the format to `depth` below.
+    float Down() const { return Has(Renderer::Kind::Decal) ? (1 - OnlyOne().depth) / 2 : 0; }
 
     void BirthOfParticle() {
         const std::string offset = InShape();
@@ -378,8 +425,7 @@ private:
             first.emplace_back(Give("Color", Expression("color", "float4(" + color + ", max(0.0, " + opacity + "))")));
         }
 
-        // The box of a decal has its place in its middle, and goes from 1 cm above that of the format to `depth` below.
-        const float down = Has(Renderer::Kind::Decal) ? (1 - OnlyOne().depth) / 2 : 0;
+        const float down = Down();
         std::string place = Term(m_emitter.position, 3, "Position", When::Birth);
         Vec3 fixed{m_emitter.position.from[0], m_emitter.position.from[1], m_emitter.position.from[2] + down};
         if (offset.empty() && IsFixed(m_emitter.position)) {
@@ -392,6 +438,7 @@ private:
 
         const std::string width = Term(m_emitter.width, 1, "Width", When::Birth), height = m_emitter.square ? width : Term(m_emitter.height, 1, "Height", When::Birth);
         const std::string rotation = Term(m_emitter.rotation, 1, "Rotation", When::Birth), scale = Term(m_emitter.scale, 1, "Scale", When::Birth);
+        m_scale = scale;
         if (Has(Renderer::Kind::Sprite) || Has(Renderer::Kind::Decal)) {
             first.emplace_back(Give("Sprite Size Mode", Option("Non-Uniform")));
             first.emplace_back(Give("Sprite Size", Expression("vector2", "float2(" + width + ", " + height + ")")));
@@ -406,11 +453,8 @@ private:
         if (Has(Renderer::Kind::Ribbon)) {
             first.emplace_back(Give("Ribbon Width Mode", Option("Direct Set")));
             first.emplace_back(Give("Ribbon Width", Number(m_emitter.width, width)));
-            Setting chance;
-            chance.form = Setting::Form::Random;
-            chance.to = {1};
-            first.emplace_back(Give("Material Random", Link("float", Term(chance, 1, "MaterialRandom", When::Ribbon))));
         }
+        if (!Has(Renderer::Kind::Light)) first.emplace_back(Give("Material Random", Expression("float", Chance(render::kRandomSlot, 1, Has(Renderer::Kind::Ribbon) ? When::Ribbon : When::Birth))));
         m_birthModules.emplace_back(EpicModule(kBirth, "InitializeParticle", std::move(first)));
         AddVelocities();
 
@@ -460,6 +504,8 @@ private:
 
     void LifeOfParticle() {
         const std::string push = std::string(kVelocity) + " + ";
+        const bool slows = Spins() && Does(Module::Kind::Collide);
+        if (slows) m_atBirth.emplace_back(Give(kTurning, Float(1)));
         for (const Module& module : m_emitter.modules) {
             const auto value = [&](const char* name, int components = 1) { return Term(module.value, components, name, When::Life); };
             switch (module.kind) {
@@ -492,7 +538,7 @@ private:
                     break;
                 case Module::Kind::Spin: {
                     Use("module.spin");
-                    const std::string turn = value("Spin") + " * " + kStep;
+                    const std::string turn = value("Spin") + " * " + (slows ? std::string(kTurning) + " * " : "") + kStep;
                     if (Has(Renderer::Kind::Sprite) || Has(Renderer::Kind::Decal)) SetInLife("Particles.SpriteRotation", "float", "Particles.SpriteRotation - " + turn);
                     if (Has(Renderer::Kind::Mesh)) SetInLife(kSpun, "float", std::string(kSpun) + " + " + turn);
                     break;
@@ -500,9 +546,37 @@ private:
                 case Module::Kind::ScaleSize: Use("module.scale_size"); Factor(m_size, module.value, 1, "SizeFactor"); break;
                 case Module::Kind::ScaleColor: Use("module.scale_color"); Factor(m_color, module.value, 3, "ColorFactor"); break;
                 case Module::Kind::ScaleOpacity: Use("module.scale_opacity"); Factor(m_opacity, module.value, 1, "OpacityFactor"); break;
+                case Module::Kind::Collide: break;  // after the movement
             }
         }
         m_lifeModules.emplace_back(EpicModule(kLife, "SolveForcesAndVelocity", {}));
+        for (const Module& module : m_emitter.modules) {
+            if (module.kind == Module::Kind::Collide) Collide(module);
+        }
+    }
+
+    /// As `Collide` of our simulation, with the floor of the effect where and how the effect stands in the world.
+    void Collide(const Module& floor) {
+        Use("module.collide");
+        Setting ground;
+        ground.from = {0, 0, floor.height + Down()};
+        const std::string place = Place(ground, "Floor"), own = "Particles.UZV.", up = own + Unique("FloorUp"), above = own + Unique("AboveFloor"), rising = own + Unique("Rising");
+        m_atBirth.emplace_back(Give(up, Dynamic("vector", "TransformVector", {Give("Vector", Vector({0, 0, 1})), Give("Source Space", Option("Local")), Give("Destination Space", Option("Simulation"))})));
+        const std::string radius = floor.radius == 0 ? "" : " - " + Hlsl(floor.radius) + " * " + m_scale + (m_size.empty() ? "" : " * max(0.0, " + m_size + ")");
+        m_lifeModules.emplace_back(Set(kLife, {Give(above, Expression("float", "dot(Particles.Position - " + place + ", " + up + ")" + radius)),
+                                               Give(rising, Expression("float", "dot(" + std::string(kVelocity) + ", " + up + ")"))}));
+        const std::string hit = "(" + above + " < 0.0 && " + rising + " < 0.0)";
+        if (floor.die) {
+            m_lifeModules.emplace_back(EpicModule(kLife, "KillParticles", {Give("Kill Particles", Expression("bool", hit))}));
+            return;
+        }
+        const std::string along = "(" + std::string(kVelocity) + " - " + up + " * " + rising + ")", lost = Hlsl(floor.friction * (1 + floor.bounce)) + " * " + rising;
+        const std::string left = "max(0.0, 1.0 + " + lost + " / max(length" + along + ", 0.000001))";
+        const std::string back = up + " * (" + rising + " * " + Hlsl(floor.bounce) + ")";
+        Array after{Give("Particles.Position", Dynamic("position", "ConvertVectorToPosition", {Give("Input Position", Expression("vector", "Particles.Position - " + up + " * (" + hit + " ? " + above + " : 0.0)"))})),
+                    Give(kVelocity, Expression("vector", hit + " ? " + along + " * " + left + " - " + back + " : " + kVelocity))};
+        if (Spins()) after.emplace_back(Give(kTurning, Expression("float", std::string(kTurning) + " * (" + hit + " ? " + Hlsl(floor.bounce) + " : 1.0)")));
+        m_lifeModules.emplace_back(Set(kLife, std::move(after)));
     }
 
     void AddNoise(const Module& module, const std::string& strength) {
@@ -515,7 +589,8 @@ private:
                      Give("Coordinate Space", Option("Simulation"))};
         if (module.scroll.x != 0 || module.scroll.y != 0 || module.scroll.z != 0) {
             inputs.emplace_back(Give("Pan Noise", Bool(true)));
-            inputs.emplace_back(Give("Pan Noise Field", Vector(module.scroll)));
+            // Counted in sizes of the noise and not in centimetres: a place is multiplied by a thousandth of the frequency.
+            inputs.emplace_back(Give("Pan Noise Field", Vector(module.scroll * (module.scale * kFrequency * 0.001f))));
         }
         m_lifeModules.emplace_back(EpicModule(kLife, "CurlNoiseForce", std::move(inputs)));
     }
@@ -592,6 +667,7 @@ private:
     }
 
     static Setting FourthOf(Setting setting) {
+        setting.slot += 3;
         setting.from[0] = setting.from[3];
         setting.to[0] = setting.to[3];
         for (render::Curve::Key& key : setting.curve.keys) key.value[0] = key.value[3];
@@ -618,10 +694,12 @@ private:
     std::array<bool, 5> m_has{};
     std::map<std::string, int> m_names;
     bool m_ratePhase = false, m_birthPhase = false;  ///< Which of the two a curve reads.
+    bool m_turnChance = false, m_birthChance = false, m_wholeChance = false;  ///< Who asks for chance.
     Array m_atEmitterBirth, m_inEmitter, m_atBirth, m_inLife;  ///< Parameters set before everything else of their stack.
     Array m_birthModules, m_lifeModules;
     Array m_first;  ///< What the life of a particle starts from.
     std::string m_size, m_color, m_opacity;  ///< Products of the scales; empty for none.
+    std::string m_scale;
 };
 
 }  // namespace
@@ -713,7 +791,7 @@ private:
         const bool ribbon = std::any_of(group.draws.begin(), group.draws.end(), [&](const Draw& draw) { return emitter.renderers[draw.renderer].kind == Renderer::Kind::Ribbon; });
         // Only the CPU can feed lights, and decals are few.
         const bool gpu = !group.alone && !ribbon && writer.Alive() > kMostOnCpu;
-        Object properties{{"bLocalSpace", emitter.local}, {"bDeterminism", true}, {"randomSeed", static_cast<int64_t>(emitter.seed >> 1)}, {"simTarget", gpu ? "GPUComputeSim" : "CPUSim"}};
+        Object properties{{"bLocalSpace", emitter.local}, {"bDeterminism", true}, {"randomSeed", static_cast<int64_t>(emitter.seed)}, {"simTarget", gpu ? "GPUComputeSim" : "CPUSim"}};
         if (gpu) {
             properties["calculateBoundsMode"] = "Fixed";
             properties["fixedBounds"] = BoundsOfEffect();
@@ -864,6 +942,7 @@ const std::map<std::string, Capability>& Capabilities() {
         {"module.scale_size", {Support::Full, ""}},
         {"module.scale_color", {Support::Full, ""}},
         {"module.scale_opacity", {Support::Full, ""}},
+        {"module.collide", {Support::Full, ""}},
         {"renderer.sprite", {Support::Full, ""}},
         {"renderer.mesh", {Support::Full, ""}},
         {"renderer.ribbon", {Support::Full, ""}},

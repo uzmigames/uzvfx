@@ -11,6 +11,7 @@ from job import Json, call, main_over_frames, ref
 
 READERS: dict[str, Callable[[Any, str, str], list[Any]]] = {
     "float": lambda cache, name, emitter: list(cache.read_float_attribute(name, emitter)),
+    "int": lambda cache, name, emitter: list(cache.read_int_attribute(name, emitter)),
     "vector2": lambda cache, name, emitter: [[v.x, v.y] for v in cache.read_vector2_attribute(name, emitter)],
     "vector": lambda cache, name, emitter: [[v.x, v.y, v.z] for v in cache.read_vector_attribute(name, emitter)],
     "position": lambda cache, name, emitter: [

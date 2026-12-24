@@ -12,7 +12,6 @@ namespace {
 constexpr float kPitch = 45, kFieldOfView = 40;     // degrees; the second is vertical
 constexpr float kGameDistance = 1500;               // centimetres
 constexpr float kFill = 0.92f;                      // share of the picture that the bounds may take
-constexpr uint32_t kRandomSlot = 1000;              // of `random` in shaders/layers/layer.hlsl
 constexpr int kPiecesPerStep = 4;                   // of a ribbon, between two particles
 constexpr size_t kMostBytes = size_t{1} << 30;      // of all moments together
 

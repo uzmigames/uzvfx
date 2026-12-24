@@ -13,9 +13,6 @@ constexpr float kFarthest = 1e7f;
 /// Seconds. Two moments closer than this are the same, whatever the rounding of the numbers says.
 constexpr double kSameMoment = 1e-6;
 
-// Random numbers of a birth that belong to no value of the file.
-enum BirthSlot : uint32_t { kShape = 1, kDirection = 11, kCount = 21 };
-
 /// Gradient noise that repeats every 4096 units: its three slopes at `at`.
 Vec3 NoiseSlope(Vec3 at, uint32_t seed) {
     const float floorX = std::floor(at.x), floorY = std::floor(at.y), floorZ = std::floor(at.z);
@@ -57,7 +54,7 @@ Vec3 InCone(Vec3 axis, float angle, uint32_t identity, uint32_t slot) {
 
 /// Where in the shape, from its centre, a particle is born.
 Vec3 InShape(const Shape& shape, float phase, uint32_t identity) {
-    const float a = Chance(identity, kShape), b = Chance(identity, kShape + 1), c = Chance(identity, kShape + 2);
+    const float a = Chance(identity, kShapeSlot), b = Chance(identity, kShapeSlot + 1), c = Chance(identity, kShapeSlot + 2);
     switch (shape.kind) {
         case Shape::Kind::Point: return {};
         case Shape::Kind::Disc: {
@@ -67,7 +64,7 @@ Vec3 InShape(const Shape& shape, float phase, uint32_t identity) {
         }
         case Shape::Kind::Sphere: {
             const float share = shape.innerRadius / shape.radius, inner = share * share * share;
-            return InCone({0, 0, 1}, kPi, identity, kShape + 1) * (shape.radius * std::cbrt(inner + (1 - inner) * a));
+            return InCone({0, 0, 1}, kPi, identity, kShapeSlot + 1) * (shape.radius * std::cbrt(inner + (1 - inner) * a));
         }
         case Shape::Kind::Box: return shape.size * Vec3{a - 0.5f, b - 0.5f, c - 0.5f};
         case Shape::Kind::Line: {
@@ -76,6 +73,23 @@ Vec3 InShape(const Shape& shape, float phase, uint32_t identity) {
         }
     }
     return {};
+}
+
+/// Puts on the floor what the movement of the step took through it.
+void Collide(const Module& floor, Particle& particle) {
+    const float height = floor.height + floor.radius * particle.scale * std::max(0.0f, particle.sizeFactor);
+    Vec3& velocity = particle.velocity;
+    if (particle.position.z >= height || velocity.z >= 0) return;
+    particle.position.z = height;
+    if (floor.die) {
+        particle.age = particle.life;
+        return;
+    }
+    // The friction is a share of the push of the floor. So what lies there slows down the same with any length of the step.
+    const float along = std::hypot(velocity.x, velocity.y), lost = floor.friction * (1 + floor.bounce) * -velocity.z;
+    const float left = along > lost ? 1 - lost / along : 0;
+    velocity = {velocity.x * left, velocity.y * left, -velocity.z * floor.bounce};
+    particle.turning *= floor.bounce;
 }
 
 }  // namespace
@@ -145,10 +159,10 @@ void Simulation::Emit(const Emitter& emitter, EmitterState& state, double phaseS
         // dies in the same step.
         const bool first = from == 0 && start == 0;
         if (!first && (start <= from + kSameMoment || start > to + kSameMoment)) return;
-        const Numbers most = emitter.amount.At(0, Mix(identity, kCount));
+        const Numbers most = emitter.amount.At(0, Mix(identity, kCountSlot));
         // A range of whole numbers: both ends are as likely as the others.
         const float low = emitter.amount.from[0], span = emitter.amount.to[0] - low + 1;
-        const float count = emitter.amount.form == Setting::Form::Random ? low + std::floor(Chance(identity, kCount) * span) : most[0];
+        const float count = emitter.amount.form == Setting::Form::Random ? low + std::floor(Chance(identity, kCountSlot) * span) : most[0];
         for (int i = 0; i < static_cast<int>(count); ++i) Birth(emitter, state, phaseStart, std::min(start, to), to);
         return;
     }
@@ -163,17 +177,18 @@ void Simulation::Emit(const Emitter& emitter, EmitterState& state, double phaseS
 }
 
 void Simulation::Birth(const Emitter& emitter, EmitterState& state, double phaseStart, double when, double now) {
-    const uint32_t id = Mix(emitter.seed, 0x80000000u + state.born++);
+    const uint32_t number = state.born++, id = Mix(emitter.seed, ~number);
     const auto phase = static_cast<float>((when - phaseStart) / m_effect.phases[emitter.phase].duration);
     Particle particle;
+    particle.number = number;
     particle.identity = id;
     particle.life = std::max(emitter.life.Number(phase, id), static_cast<float>(kShortestLife));
     const Vec3 offset = InShape(emitter.shape, phase, id);
     particle.position = emitter.position.Vector(phase, id) + offset;
     for (uint32_t i = 0; i < emitter.velocity.size(); ++i) {
         const Velocity& part = emitter.velocity[i];
-        const Vec3 anywhere = InCone({0, 0, 1}, kPi, id, kDirection + 2);
-        const Vec3 direction = part.outward ? Normalize(offset, anywhere) : InCone(part.direction, part.angle, id, kDirection + 4 + 2 * i);
+        const Vec3 anywhere = InCone({0, 0, 1}, kPi, id, kAnywhereSlot);
+        const Vec3 direction = part.outward ? Normalize(offset, anywhere) : InCone(part.direction, part.angle, id, kVelocitySlot + 2 * i);
         particle.velocity += direction * part.speed.Number(phase, id);
     }
     particle.width = emitter.width.Number(phase, id);
@@ -212,13 +227,17 @@ void Simulation::Advance(const Emitter& emitter, Particle& particle, double seco
                 if (speed > most) particle.velocity = particle.velocity * (most / speed);
                 break;
             }
-            case Module::Kind::Spin: particle.spun += value() * dt; break;
+            case Module::Kind::Spin: particle.spun += value() * particle.turning * dt; break;
             case Module::Kind::ScaleSize: particle.sizeFactor *= value(); break;
             case Module::Kind::ScaleColor: particle.colorFactor = particle.colorFactor * module.value.Vector(age, id); break;
             case Module::Kind::ScaleOpacity: particle.opacityFactor *= value(); break;
+            case Module::Kind::Collide: break;  // after the movement
         }
     }
     particle.position += particle.velocity * dt;
+    for (const Module& module : emitter.modules) {
+        if (module.kind == Module::Kind::Collide) Collide(module, particle);
+    }
 }
 
 }  // namespace uzvfx::render

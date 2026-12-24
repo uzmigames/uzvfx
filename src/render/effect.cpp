@@ -12,9 +12,9 @@ namespace uzvfx::render {
 using namespace json;
 
 uint32_t Mix(uint32_t a, uint32_t b) {
-    uint32_t x = a * 0x9e3779b1u ^ b;
-    x = (x ^ x >> 16) * 0x7feb352du;
-    x = (x ^ x >> 15) * 0x846ca68bu;
+    uint32_t x = a * kMix[0] ^ b;
+    x = (x ^ x >> 16) * kMix[1];
+    x = (x ^ x >> 15) * kMix[2];
     return x ^ x >> 16;
 }
 
@@ -97,7 +97,7 @@ public:
     Effect Load() {
         m_out.duration = AsNumber(m_effect.at("duration"));
         m_out.loop = std::get<bool>(m_effect.at("loop").data);
-        m_seed = static_cast<uint32_t>(std::get<int64_t>(m_effect.at("seed").data));
+        m_out.seed = static_cast<uint32_t>(std::get<int64_t>(m_effect.at("seed").data));
         m_out.boundsMin = Vector(AsObject(m_effect.at("bounds")).at("min"));
         m_out.boundsMax = Vector(AsObject(m_effect.at("bounds")).at("max"));
         for (const json::Value& item : AsArray(m_effect.at("phases"))) {
@@ -209,7 +209,7 @@ private:
     Emitter LoadEmitter(const Object& source) const {
         Emitter emitter;
         emitter.id = AsText(source.at("id"));
-        emitter.seed = Mix(m_seed, HashOf(emitter.id));
+        emitter.seed = Mix(m_out.seed, HashOf(emitter.id)) >> 1;
         emitter.phase = IndexOf(m_out.phases, AsText(source.at("phase")));
         emitter.local = AsText(source.at("space")) == "local";
         const Object& spawn = AsObject(source.at("spawn"));
@@ -266,7 +266,15 @@ private:
     Module LoadModule(const Object& source, const std::string& place) const {
         Module module;
         module.kind = Among<Module::Kind>(AsText(source.at("module")),
-                                          {"acceleration", "drag", "curl_noise", "vortex", "attract", "limit_speed", "spin", "scale_size", "scale_color", "scale_opacity"});
+                                          {"acceleration", "drag", "curl_noise", "vortex", "attract", "limit_speed", "spin", "scale_size", "scale_color", "scale_opacity", "collide"});
+        if (module.kind == Module::Kind::Collide) {
+            module.height = Number(source, "height", 0);
+            module.radius = Number(source, "radius", 0);
+            module.bounce = Number(source, "bounce", 0);
+            module.friction = Number(source, "friction", 0);
+            if (const json::Value* die = Find(source, "die")) module.die = std::get<bool>(die->data);
+            return module;
+        }
         module.value = Read(source.at(source.contains("strength") ? "strength" : "value"), place);
         module.point = Read(source, "center", Read(source, "target", {}, place), place);
         if (const json::Value* axis = Find(source, "axis")) module.axis = Normalize(Vector(*axis));
@@ -300,7 +308,6 @@ private:
 
     const Object& m_effect;
     const Object& m_manifest;
-    uint32_t m_seed = 0;
     std::map<std::string, const Object*> m_layers, m_channels;
     Effect m_out;
 };

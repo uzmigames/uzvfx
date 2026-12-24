@@ -22,8 +22,10 @@
   {"state": "have", "by": "render: light, decal", "note": "position, colour, size and direction of both",
    "modules": ["Light/Light_Attributes", "Decal/Decal_Attributes", "Spawn/Decal/InitialDecalOrientation", "Update/Decal/UpdateDecalOrientation"]},
 
-  {"state": "planned", "task": "phase2c_emission-and-collision", "by": "collide", "note": "bounce, slide, rest or die on the floor and on the scene",
-   "modules": ["Collision/Collision", "Collision/CollisionQuery", "Collision/AnalyticalCollisionQuery", "Collision/CollisionRest", "Collision/CollisionLinearImpulse", "Collision/RayTrace", "Collision/AlignParticlesWithCollisionPlane", "Collision/CalculateLinePlaneInt", "Update/Utility/AsyncGPUTrace"]},
+  {"state": "have", "by": "simulate: collide", "note": "bounce, slide, rest or die on the floor of the effect",
+   "modules": ["Collision/AnalyticalCollisionQuery", "Collision/CollisionRest", "Collision/CollisionLinearImpulse"]},
+  {"state": "planned", "task": "phase2c_emission-and-collision", "by": "collide with the scene", "note": "the same on the walls and stairs of the level",
+   "modules": ["Collision/Collision", "Collision/CollisionQuery", "Collision/RayTrace", "Collision/AlignParticlesWithCollisionPlane", "Collision/CalculateLinePlaneInt", "Update/Utility/AsyncGPUTrace"]},
   {"state": "planned", "task": "phase2c_emission-and-collision", "by": "spawn by distance", "note": "particles by centimetre of movement: trail of a projectile, dust of a dash",
    "modules": ["Emitter/SpawnPerUnit", "Math/TrackDistanceTraveled"]},
   {"state": "planned", "task": "phase2c_emission-and-collision", "by": "spawn from another emitter", "note": "at the death, at the hit or along the way of its particles: splash of a drop, smoke behind a rock, second burst",

@@ -95,9 +95,9 @@ The first plan had five masters with a switch for each layer. Why it changed, an
 **Why separate systems for the phases:** a projectile leaves the hand and hits somewhere else, possibly never. Three small systems
 match how PoE2 splits a skill (F-005) and do not need events between emitters, which were not tested.
 
-**What "equal" means between our renderer and Niagara:** the same layers give the same picture for the same particle (parity sheet). The path of each random particle does not have to
-match; coverage, brightness and bounds over time do, within a tolerance measured in task 6. Particles without chance are compared one by one
-([evidence](evidence/niagara-conformance.json)): place, speed, size, colour and age.
+**What "equal" means between our renderer and Niagara:** the same layers give the same picture for the same particle (parity sheet). Particles are the
+same one by one, also where chance made them: the exporter writes the sums of our random numbers into Niagara ([evidence](evidence/niagara-conformance.json): place, speed, size, colour and age). Only `curl_noise`
+has other swirls there, of the same strength and size, so what floats in it takes another way.
 
 ## Operations
 

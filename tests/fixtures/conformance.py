@@ -3,8 +3,7 @@
     python -m tests.fixtures.conformance <folder>
 
 They are made from the files of the variety. In the first one the timed phases and each event become a system of their
-own; the second one is a loop. Emitters whose name ends in _many have chance in them: only their statistics can be
-compared.
+own; the second one is a loop. Emitters whose name ends in _many have so many particles that the GPU simulates them.
 """
 
 from __future__ import annotations
@@ -17,6 +16,7 @@ from typing import Any
 from tests.fixtures import variety
 
 MANY = 400
+DRIFT = 200
 
 
 def emitter(name: str, phase: str, renderer: dict[str, Any] | None = None, **values: Any) -> dict[str, Any]:
@@ -65,6 +65,35 @@ def moving() -> list[dict[str, Any]]:
             "main",
             init=aside,
             simulate=[{"module": "attract", "target": [0, 50, 160], "strength": 250}],
+        ),
+        emitter(
+            "bounce",
+            "main",
+            {"kind": "mesh", "mesh": "coal_bed", "material": "rock"},
+            init={
+                "scale": 2,
+                "position": [0, 0, 60],
+                "velocity": [{"kind": "cone", "direction": [1, 1, 0], "speed": 200}],
+            },
+            simulate=[
+                {"module": "collide", "height": 5, "radius": 4, "bounce": 0.6, "friction": 0.2},
+                {"module": "acceleration", "value": [0, 0, -980]},
+                {"module": "spin", "value": 200},
+                {"module": "scale_size", "value": {"curve": "grow"}},
+            ],
+        ),
+        emitter(
+            "slide",
+            "main",
+            space="local",
+            init={"position": [0, 0, 20], "velocity": [{"kind": "cone", "direction": [0, 1, 0], "speed": 250}]},
+            simulate=[{"module": "acceleration", "value": [0, 0, -980]}, {"module": "collide", "friction": 0.3}],
+        ),
+        emitter(
+            "splat",
+            "main",
+            init={"position": [0, 0, 50]},
+            simulate=[{"module": "acceleration", "value": [0, 0, -980]}, {"module": "collide", "die": True}],
         ),
         emitter(
             "stream",
@@ -177,19 +206,38 @@ def chances() -> list[dict[str, Any]]:
             },
         ),
         emitter("point_many", "chances", **many, init={"velocity": [outward]}),
+        emitter(
+            "few",
+            "chances",
+            {"kind": "mesh", "mesh": "coal_bed", "material": "rock"},
+            spawn={"count": 30},
+            life={"random": [0.4, 0.8]},
+            init={
+                "shape": {"kind": "sphere", "radius": 50},
+                "velocity": [cone, outward],
+                "scale": {"random": [1, 3]},
+                "orientation": {"random": [[-180, -90, -180], [180, 90, 180]]},
+                "color": {"random": [[0, 0, 0], [1, 2, 3]]},
+            },
+            simulate=[{"module": "drag", "value": {"random": [0, 4]}}],
+        ),
     ]
 
 
 def swirls() -> list[dict[str, Any]]:
-    """The noise: particles at rest on a line much longer than its swirls."""
+    """The noise: particles at rest on a line much longer than its swirls, and others that move with it. Those stay in
+    their swirl and are pushed the same way all the time; if the noise went another way, they would hardly be moved."""
+    line = {"shape": {"kind": "line", "from": [-900, -600, -300], "to": [900, 600, 300]}}
+    noise = {"module": "curl_noise", "strength": 100, "scale": 0.02}
     return [
+        emitter("noise_many", "swirls", spawn={"count": MANY * 2}, init=line, simulate=[noise]),
         emitter(
-            "noise_many",
+            "drift_many",
             "swirls",
             spawn={"count": MANY * 2},
-            init={"shape": {"kind": "line", "from": [-900, -600, -300], "to": [900, 600, 300]}},
-            simulate=[{"module": "curl_noise", "strength": 100, "scale": 0.02}],
-        )
+            init={**line, "velocity": [upward(DRIFT)]},
+            simulate=[{**noise, "scroll": [0, 0, DRIFT]}],
+        ),
     ]
 
 
@@ -233,6 +281,8 @@ def loop() -> dict[str, Any]:
             emitter("gust", "main", spawn={"rate": 40, "delay": 0.2, "duration": 0.3}, life=0.1),
             emitter("beat", "main", spawn={"count": 1, "delay": 0.1}, life=0.2),
             emitter("brink", "main", spawn={"count": 1, "delay": 0.49}, life=0.2),
+            emitter("herd", "main", spawn={"count": {"random": [2, 9]}, "delay": 0.1}, life={"random": [0.2, 0.3]}),
+            emitter("spray", "main", spawn={"rate": {"random": [20, 60]}}, life={"random": [0.2, 0.4]}),
         ],
     }
 

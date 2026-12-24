@@ -30,8 +30,8 @@ from tests.fixtures.brazier_assets import png  # noqa: E402
 
 WORK = ROOT / "zig-out" / "parity"
 STEPS = 45
-SIZE, DETAIL = (640, 384), 2  # of the picture, and pixels drawn for each of its own on both sides, as our renderer does
-PITCH, DISTANCE, ACROSS = -60.0, 2000.0, 400.0
+SIZE, DETAIL = (768, 384), 2  # of the picture, and pixels drawn for each of its own on both sides, as our renderer does
+PITCH, DISTANCE, ACROSS = -60.0, 2000.0, 480.0
 # The most that a cell may differ, and the least that it must show: without that, two empty pictures would agree.
 MEAN, MOST, SEEN = 0.015, 0.1, 0.02
 Json = dict[str, Any]

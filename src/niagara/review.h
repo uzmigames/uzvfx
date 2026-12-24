@@ -24,6 +24,7 @@ public:
 
     std::vector<render::Vec3> scene;         ///< Without the effect and its light.
     std::vector<std::vector<Seen>> frames;   ///< For each chance, the frames of the sheet.
+    std::vector<std::vector<render::Vec3>> drawn;  ///< Those of the first chance, which is the one that Unreal plays.
 };
 
 /// What is wrong with the frames of Unreal. Each engine throws its own dice, so a frame may show what ours show with any

@@ -86,6 +86,20 @@ double Apart(const Light& a, const Light& b) {
     return apart / whole;
 }
 
+/// How much of what the effect changes is not the same in both: 0 is the same picture, and 1 nowhere the same.
+double Elsewhere(const Light& ourScene, const Light& ours, const Light& theirScene, const Light& theirs) {
+    double apart = 0, whole = 0;
+    const auto screen = [](float v) { return v / (1 + v); };
+    for (size_t i = 0; i < ours.size(); ++i) {
+        for (float Vec3::*c : {&Vec3::x, &Vec3::y, &Vec3::z}) {
+            const float a = screen(ours[i].*c) - screen(ourScene[i].*c), b = screen(theirs[i].*c) - screen(theirScene[i].*c);
+            apart += std::fabs(a - b);
+            whole += std::fabs(a) + std::fabs(b);
+        }
+    }
+    return whole > 0 ? apart / whole : 0;
+}
+
 double Round(double value) { return std::round(value * 1e4) / 1e4; }
 
 /// Unreal's picture has four pixels for each one here.
@@ -145,7 +159,9 @@ void Ours::Take(uint32_t chance, size_t frame, const std::vector<std::byte>& lig
         return;
     }
     frames.resize(chance + 1);
-    frames[chance].push_back(Measure(scene, Shrink(light)));
+    Light shrunk = Shrink(light);
+    frames[chance].push_back(Measure(scene, shrunk));
+    if (chance == 0) drawn.push_back(std::move(shrunk));
 }
 
 std::vector<std::string> Differences(const std::vector<std::vector<Seen>>& ours, const std::vector<Seen>& unreal, const std::vector<double>& times) {
@@ -200,9 +216,10 @@ void Review(const render::Effect& effect, const Plan& plan, const package::Files
     for (size_t i = 0; i < frames; ++i) {
         const std::string name = "frame_" + std::to_string(i);
         const Seen& mine = ours.frames[0][i];
-        const Seen& seen = unreal.emplace_back(Measure(scene, Theirs(folder / (name + ".bin"))));
+        const Light theirs = Theirs(folder / (name + ".bin"));
+        const Seen& seen = unreal.emplace_back(Measure(scene, theirs));
         times.push_back(json::AsNumber(json::AsObject(moments[i]).at("time")));
-        measured.emplace_back(Object{{"coverage", Array{Round(mine.coverage), Round(seen.coverage)}}, {"light", Array{Round(mine.light), Round(seen.light)}}});
+        measured.emplace_back(Object{{"coverage", Array{Round(mine.coverage), Round(seen.coverage)}}, {"light", Array{Round(mine.light), Round(seen.light)}}, {"elsewhere", Round(Elsewhere(ours.scene, ours.drawn[i], scene, theirs))}});
         Place(folder / (name + ".png"), kSheetCell, kSheetCell, sheet, kSheetColumns * kSheetCell, static_cast<uint32_t>(i % kSheetColumns) * kSheetCell, static_cast<uint32_t>(i / kSheetColumns) * kSheetCell);
     }
     for (const std::string& difference : Differences(ours.frames, unreal, times)) add(errors, difference);

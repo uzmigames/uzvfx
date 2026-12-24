@@ -171,7 +171,7 @@ pub fn build(b: *std.Build) void {
     b.step("test", "Run the native tests").dependOn(&run_tests.step);
 
     const gate = b.step("gate", "Full quality gate");
-    const lint = b.addSystemCommand(&.{ "python", "-m", "ruff", "check", "--no-cache", "tools", "tests", "targets" });
+    const lint = b.addSystemCommand(&.{ "python", "-m", "ruff", "check", "--no-cache", "tools", "tests", "targets", "library" });
     const types = b.addSystemCommand(&.{ "python", "-m", "mypy" });
     const vendored = b.addSystemCommand(&.{ "python", "tools/vendoring/vendor.py", "check" });
     for ([_]*std.Build.Step.Run{ lint, types, vendored }) |command| {

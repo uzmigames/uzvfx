@@ -1,0 +1,76 @@
+{
+ "size": [
+  512,
+  512
+ ],
+ "channels": {
+  "r": {
+   "kind": "noise",
+   "pattern": "clouds",
+   "cells": [
+    3,
+    3
+   ],
+   "octaves": 7,
+   "roughness": 0.52,
+   "warp": 0.7,
+   "seed": 1,
+   "levels": [
+    0.12,
+    0.9
+   ],
+   "invert": false
+  },
+  "g": {
+   "kind": "noise",
+   "pattern": "clouds",
+   "cells": [
+    9,
+    9
+   ],
+   "octaves": 5,
+   "roughness": 0.55,
+   "warp": 0.4,
+   "seed": 11,
+   "levels": [
+    0.1,
+    0.92
+   ],
+   "invert": false
+  },
+  "b": {
+   "kind": "noise",
+   "pattern": "ridges",
+   "cells": [
+    5,
+    5
+   ],
+   "octaves": 5,
+   "roughness": 0.5,
+   "warp": 0.6,
+   "seed": 21,
+   "levels": [
+    0,
+    1
+   ],
+   "invert": false
+  },
+  "a": {
+   "kind": "noise",
+   "pattern": "bubbles",
+   "cells": [
+    5,
+    5
+   ],
+   "octaves": 4,
+   "roughness": 0.5,
+   "warp": 0.5,
+   "seed": 31,
+   "levels": [
+    0,
+    1
+   ],
+   "invert": true
+  }
+ }
+}

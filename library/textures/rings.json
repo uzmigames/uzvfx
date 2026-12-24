@@ -1,0 +1,24 @@
+{
+ "size": [
+  256,
+  256
+ ],
+ "channels": {
+  "r": {
+   "kind": "ring",
+   "radius": 0.82,
+   "width": 0.5,
+   "outer_width": 0.1
+  },
+  "g": {
+   "kind": "ring",
+   "radius": 0.86,
+   "width": 0.1
+  },
+  "b": {
+   "kind": "disc",
+   "radius": 0.95,
+   "softness": 0.9
+  }
+ }
+}

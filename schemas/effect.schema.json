@@ -359,6 +359,18 @@
         {
           "title": "scale_opacity", "type": "object", "additionalProperties": false, "required": ["module", "value"],
           "properties": {"module": {"const": "scale_opacity"}, "value": {"$ref": "#/$defs/scalar", "description": "Factor on the opacity of the start."}}
+        },
+        {
+          "title": "collide", "type": "object", "additionalProperties": false, "required": ["module"],
+          "description": "The floor of the effect. It works after the movement of all other modules, on what moves down.",
+          "properties": {
+            "module": {"const": "collide"},
+            "height": {"type": "number", "default": 0, "description": "Of the floor, cm above the origin of the effect."},
+            "radius": {"type": "number", "minimum": 0, "default": 0, "description": "From the middle of the particle to the floor when it touches, cm. It grows with `scale` and `scale_size`."},
+            "bounce": {"type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "Share of the speed that it goes up again with. A spin keeps this share too."},
+            "friction": {"type": "number", "minimum": 0, "default": 0, "description": "Speed lost along the floor, as a share of the push of the floor. About 0.6 for stone."},
+            "die": {"type": "boolean", "default": false, "description": "It ends when it touches the floor."}
+          }
         }
       ]
     },

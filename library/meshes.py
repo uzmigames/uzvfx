@@ -1,0 +1,141 @@
+"""Meshes made by code, as GLB: metres, +Y up. No clock and no chance from outside: the same bytes every time."""
+
+from __future__ import annotations
+
+import json
+import math
+import struct
+from collections.abc import Callable
+
+Point = tuple[float, float, float]
+Corner = tuple[Point, Point, tuple[float, float]]  # position, normal, coordinates
+
+
+def glb(name: str, corners: list[Corner], triangles: list[tuple[int, int, int]]) -> bytes:
+    def column(part: int, form: str) -> bytes:
+        return b"".join(struct.pack(form, *(value + 0.0 for value in corner[part])) for corner in corners)
+
+    index = b"".join(struct.pack("<3H", *triangle) for triangle in triangles)
+    parts = [(column(0, "<3f"), 34962), (column(1, "<3f"), 34962), (column(2, "<2f"), 34962), (index, 34963)]
+    views, offset = [], 0
+    for data, target in parts:
+        views.append({"buffer": 0, "byteOffset": offset, "byteLength": len(data), "target": target})
+        offset += len(data) + -len(data) % 4
+    axes = [[corner[0][axis] for corner in corners] for axis in range(3)]
+    vectors = [{"componentType": 5126, "count": len(corners), "type": kind} for kind in ("VEC3", "VEC3", "VEC2")]
+    document = {
+        "asset": {"version": "2.0", "generator": "UzVFX library/meshes.py"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"mesh": 0, "name": name}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3}]}],
+        "accessors": [
+            {"bufferView": 0, **vectors[0], "min": [min(axis) for axis in axes], "max": [max(axis) for axis in axes]},
+            {"bufferView": 1, **vectors[1]},
+            {"bufferView": 2, **vectors[2]},
+            {"bufferView": 3, "componentType": 5123, "count": len(triangles) * 3, "type": "SCALAR"},
+        ],
+        "bufferViews": views,
+        "buffers": [{"byteLength": offset}],
+    }
+    text = json.dumps(document, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    binary = b"".join(data + b"\0" * (-len(data) % 4) for data, _ in parts)
+    body = struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(binary), b"BIN\0") + binary
+    return struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body
+
+
+def unit(p: Point) -> Point:
+    size = math.sqrt(p[0] ** 2 + p[1] ** 2 + p[2] ** 2) or 1
+    return p[0] / size, p[1] / size, p[2] / size
+
+
+def flat(name: str, faces: list[tuple[Point, Point, Point]]) -> bytes:
+    """Every triangle with a normal of its own: stone and ice. Seen from outside the corners go counter-clockwise."""
+    corners: list[Corner] = []
+    for a, b, c in faces:
+        u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+        normal = unit((u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]))
+        corners += [(a, normal, (0, 0)), (b, normal, (1, 0)), (c, normal, (0.5, 1))]
+    return glb(name, corners, [(i, i + 1, i + 2) for i in range(0, len(corners), 3)])
+
+
+def rough(p: Point, seed: int) -> float:
+    """A number from 0 to 1 that belongs to a place."""
+    value = math.sin(p[0] * 127.1 + p[1] * 311.7 + p[2] * 74.7 + seed * 19.19) * 43758.5453
+    return value - math.floor(value)
+
+
+def rock() -> bytes:
+    """About 1 m across, with 80 hard faces."""
+    t = (1 + math.sqrt(5)) / 2
+    p: list[Point] = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t)]
+    p += [(0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+    ball = "0 11 5 0 5 1 0 1 7 0 7 10 0 10 11 1 5 9 5 11 4 11 10 2 10 7 6 7 1 8 "
+    ball += "3 9 4 3 4 2 3 2 6 3 6 8 3 8 9 4 9 5 2 4 11 6 2 10 8 6 7 9 8 1"
+    order = [int(i) for i in ball.split()]
+
+    def shaped(q: Point) -> Point:
+        q = unit(q)
+        far = 0.34 + 0.2 * rough((round(q[0], 3), round(q[1], 3), round(q[2], 3)), 3)
+        return q[0] * far * 1.25, q[1] * far * 0.8, q[2] * far
+
+    def middle(a: Point, b: Point) -> Point:
+        return unit((a[0] + b[0], a[1] + b[1], a[2] + b[2]))
+
+    faces = []
+    for i in range(0, 60, 3):
+        a, b, c = (unit(p[j]) for j in order[i : i + 3])
+        ab, bc, ca = middle(a, b), middle(b, c), middle(c, a)
+        for face in ((a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)):
+            faces.append((shaped(face[0]), shaped(face[1]), shaped(face[2])))
+    return flat("rock", faces)
+
+
+def crystal() -> bytes:
+    """A spike 1 m high that stands on the ground, with six uneven sides."""
+    low = [(0.17 * math.cos(i * math.pi / 3 + 0.2), 0.0, 0.17 * math.sin(i * math.pi / 3 + 0.2)) for i in range(6)]
+    high = [(p[0] * 0.8 + 0.03, 0.55 + 0.2 * rough(p, 1), p[2] * 0.8) for p in low]
+    faces: list[tuple[Point, Point, Point]] = []
+    for i in range(6):
+        j = (i + 1) % 6
+        faces += [(low[i], high[j], low[j]), (low[i], high[i], high[j]), (high[i], (0.05, 1.0, 0.02), high[j])]
+    return flat("crystal", faces)
+
+
+def turned(name: str, sides: int, rows: int, at: Callable[[float], tuple[float, float]], low: float = 0) -> bytes:
+    """A line turned around the up axis: `at` gives radius and height from 0 to 1.
+
+    u goes around, and v along the line, from `low` to 1.
+    """
+    corners: list[Corner] = []
+    for row in range(rows + 1):
+        v = row / rows
+        (r, h), (r0, h0), (r1, h1) = at(v), at(max(v - 0.01, 0)), at(min(v + 0.01, 1))
+        out, up = h1 - h0, r0 - r1
+        for side in range(sides + 1):
+            angle = 2 * math.pi * side / sides
+            x, z = math.cos(angle), math.sin(angle)
+            corners.append(((x * r, h, z * r), unit((x * out, up, z * out)), (side / sides, low + (1 - low) * v)))
+    triangles = []
+    for row in range(rows):
+        for side in range(sides):
+            a = row * (sides + 1) + side
+            b = a + sides + 1
+            triangles += [(a, b, b + 1), (a, b + 1, a + 1)]
+    return glb(name, corners, triangles)
+
+
+MESHES: dict[str, Callable[[], bytes]] = {
+    "rock": rock,
+    "crystal": crystal,
+    # Flat on the ground, 1 m of radius: v goes from the inner border to the outer one.
+    "ring": lambda: turned("ring", 64, 4, lambda v: (0.55 + 0.45 * v, 0.0)),
+    # A wall without floor, 1 m of radius and 1 m high. v goes up from 0.5, so a mask that is strong in the middle of a
+    # picture is strong at the foot of the wall.
+    "wall": lambda: turned("wall", 64, 8, lambda v: (1.0 - 0.12 * v * v, v), 0.5),
+    # Half a ball of 1 m.
+    "dome": lambda: turned("dome", 48, 16, lambda v: (math.cos(v * math.pi / 2), math.sin(v * math.pi / 2))),
+    # A funnel that opens upwards, 1 m high.
+    "funnel": lambda: turned("funnel", 48, 16, lambda v: (0.05 + 0.27 * v**1.7, v)),
+}

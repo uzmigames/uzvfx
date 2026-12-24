@@ -1,0 +1,59 @@
+{
+ "size": [
+  512,
+  512
+ ],
+ "channels": {
+  "r": {
+   "kind": "noise",
+   "pattern": "clouds",
+   "cells": [
+    5,
+    2
+   ],
+   "octaves": 6,
+   "roughness": 0.5,
+   "warp": 1.1,
+   "seed": 41,
+   "levels": [
+    0.15,
+    0.88
+   ],
+   "invert": false
+  },
+  "g": {
+   "kind": "noise",
+   "pattern": "ridges",
+   "cells": [
+    6,
+    3
+   ],
+   "octaves": 5,
+   "roughness": 0.52,
+   "warp": 1.2,
+   "seed": 51,
+   "levels": [
+    0.05,
+    0.95
+   ],
+   "invert": false
+  },
+  "b": {
+   "kind": "noise",
+   "pattern": "bubbles",
+   "cells": [
+    7,
+    3
+   ],
+   "octaves": 4,
+   "roughness": 0.5,
+   "warp": 0.8,
+   "seed": 61,
+   "levels": [
+    0,
+    1
+   ],
+   "invert": true
+  }
+ }
+}

@@ -19,7 +19,7 @@ phase1g  samples with what is there ─┬─► phase2c  birth and collision �
 
 | Feature | What it gives | Part of Niagara | Task |
 |---|---|---|---|
-| `collide` | things that hit the floor: bounce, slide, rest, die | Collision, analytical plane and ray traces | `phase2c` |
+| `collide` | things that hit the floor: bounce, slide, rest, die. The floor of the effect is there; the walls and stairs of the level are not | Collision, analytical plane and ray traces | `phase2c` |
 | spawn from another emitter | splash of a drop, smoke behind a rock, second burst | attribute reader and events | `phase2c` |
 | spawn by distance, `inherit`, moving root | trail of a projectile, dust of a dash | SpawnPerUnit, InheritVelocity | `phase2c` |
 | repeated bursts | lightning again and again, bubbles, sparks of a cable | SpawnBurst in a loop of the emitter | `phase2c` |

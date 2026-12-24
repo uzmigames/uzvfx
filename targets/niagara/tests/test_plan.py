@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import struct
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -19,7 +20,7 @@ sys.path[:0] = [str(HERE), str(HERE.parents[1])]
 from plan import DYNAMIC, TYPES, PlanError, differences, recipe  # noqa: E402
 
 from tests.fixtures import conformance, lit, variety  # noqa: E402
-from tests.program import BRAZIER, change, report, run  # noqa: E402
+from tests.program import BRAZIER, PROGRAM, change, report, run  # noqa: E402
 
 Json = dict[str, Any]
 SCHEMA = json.loads((HERE.parents[1] / "schemas/effect.schema.json").read_text("utf8"))
@@ -120,8 +121,48 @@ def test_what_is_random_in_a_ribbon_is_the_same_all_along(checks: dict[str, tupl
     ]
     assert len(ribbons) == 1
     born, first = ribbons[0]
-    assert first["Material Random"] == {"type": "float", "link": "Emitter.UZV.MaterialRandom"}
-    assert born["Emitter.UZV.MaterialRandom"]["dynamic"] == "RandomRangeFloat"
+    chance = first["Material Random"]["expression"]
+    assert "Emitter.UZV.Seed" in chance and "Particles." not in chance
+    assert born["Emitter.UZV.Seed"]["expression"].startswith("((Engine.System.RandomSeed + ")
+
+
+def worked_out(expression: str, **names: int) -> Any:
+    """The numbers of Python have no end, but no shift in these expressions lets the bits above 32 in."""
+    for name, value in names.items():
+        expression = expression.replace(name.replace("_", "."), f"({value})")
+    return eval(expression, {"__builtins__": {}}, {"float": float})
+
+
+def test_chance_makes_the_same_particles_as_our_simulator(checks: dict[str, tuple[Json, Json]], tmp_path: Path) -> None:
+    system = checks["conformance-loop"][1]["systems"][0]
+    emitter = next(e for e in system["emitters"] if e["name"] == "spray")
+    sets = {
+        name: value["expression"]
+        for m in emitter["modules"]
+        for name, value in m.get("set", [])
+        if "expression" in value
+    }
+    effect = conformance.write(tmp_path / "effect", "conformance-loop")
+    program = PROGRAM.with_name("uzvfx-tests.exe")
+    subprocess.run([program, "simulate", effect, "40", tmp_path / "steps.json"], check=True, capture_output=True)
+    steps = json.loads((tmp_path / "steps.json").read_text("utf8"))
+    seed = emitter["properties"]["randomSeed"]
+    for turn, step in ((0, 10), (1, 40)):
+        who = worked_out(
+            sets["Emitter.UZV.Turn"],
+            Engine_System_RandomSeed=system["properties"]["randomSeed"],
+            Emitter_LoopCount=turn,
+        )
+        rate = worked_out(sets["Emitter.UZV.Rate"], Emitter_UZV_Turn=who)
+        born = [particle for particle in steps[step - 1]["spray"] if particle["age"] < 10 / 60]
+        assert 20 <= rate <= 60 and abs(len(born) - rate * 10 / 60) <= 1
+    lives = []
+    for number in range(len(steps[9]["spray"])):
+        who = worked_out(sets["Particles.UZV.Identity"], Emitter_RandomSeed=seed, Particles_UniqueID=number)
+        lives.append(worked_out(sets["Particles.UZV.Life"], Particles_UZV_Identity=who))
+    assert len(set(lives)) > 2 and lives == pytest.approx(
+        [particle["life"] for particle in steps[9]["spray"]], abs=1e-6
+    )
 
 
 def test_the_clock_of_every_emitter_counts_the_first_step(checks: dict[str, tuple[Json, Json]]) -> None:

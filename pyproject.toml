@@ -21,7 +21,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["tools/vendoring", "tests", "targets/niagara"]
+files = ["tools/vendoring", "tests", "targets/niagara", "library"]
 mypy_path = "targets/niagara"
 explicit_package_bases = true
 cache_dir = ".zig-cache/mypy"
