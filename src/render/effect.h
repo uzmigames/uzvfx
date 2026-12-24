@@ -109,6 +109,7 @@ struct Renderer {
     float tileLength = 0;  ///< 0: one texture covers the ribbon.
     float depth = 0;
     Setting color, intensity, radius;
+    bool onSmoke = true;  ///< Of a light.
 };
 
 struct Phase {

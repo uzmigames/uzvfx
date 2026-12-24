@@ -24,7 +24,8 @@ struct Frame {
     float3 horizon; float unused_b;
     uint4 mirror;                     // what the floor shows, each picture half as large as the one before
 };
-struct PointLight { float3 position; float radius; float3 color; uint emitter; };
+struct PointLight { float3 position; float radius; float3 color; uint emitter; };  // `emitter` and kNotOnSmoke
+static const uint kNotOnSmoke = 0x100;
 
 struct Particle {
     float3 position; float age;       // 0 to 1
@@ -63,15 +64,52 @@ float Reflected(float3 normal, float3 to, float3 view, float smoke) {
     return lerp(around / 2, 3.14159, through);
 }
 
+// Light that a glossy surface throws towards `view`, for one unit of light (GGX, with the visibility of Hammon).
+float Gloss(float3 normal, float3 to, float3 view, float rough) {
+    float nl = saturate(dot(normal, to)), nv = saturate(abs(dot(normal, view)) + 1e-4);
+    float3 middle = normalize(to + view);
+    float nh = saturate(dot(normal, middle)), a = rough * rough, a2 = a * a;
+    float spread = a2 / (3.14159 * pow(nh * nh * (a2 - 1) + 1, 2));
+    float seen = 0.5 / max(lerp(2 * nl * nv, nl + nv, a), 1e-4);
+    float fresnel = 0.04 + 0.96 * pow(1 - saturate(dot(to, middle)), 5);
+    return spread * seen * fresnel * nl;
+}
+
+// How much a surface shows of what is around it (Karis, "Physically based shading on mobile"), as Unreal has it for
+// lights that are not in the scene.
+float ShownAround(float rough, float facing) {
+    float4 r = rough * float4(-1, -0.0275, -0.572, 0.022) + float4(1, 0.0425, 1.04, -0.04);
+    float a = min(r.x * r.x, exp2(-9.28 * facing)) * r.x + r.y;
+    return saturate(0.04 * (-1.04 * a + r.z) + 1.04 * a + r.w);
+}
+
+// Light that shines on a surface, whatever its colour.
+float3 SceneShine(Frame frame, float3 position, float3 normal, float rough, bool solid) {
+    float3 view = normalize(frame.eye - position);
+    rough = max(rough, 0.05);
+    float3 light = lerp(frame.ground, frame.sky, reflect(-view, normal).z * 0.5 + 0.5) * ShownAround(rough, saturate(dot(normal, view)));
+    light += frame.key * (3.14159 * Gloss(normal, frame.to_key, view, rough));
+    StructuredBuffer<PointLight> lights = ResourceDescriptorHeap[c.lights];
+    for (uint i = 0; i < frame.light_count; ++i) {
+        PointLight p = lights[frame.first_light + i];
+        if (!(frame.emitters >> (p.emitter & 31) & 1) || (!solid && p.emitter & kNotOnSmoke)) continue;
+        float3 to = p.position - position;
+        float metres = max(dot(to, to) * 1e-4, 1e-3), reach = dot(to, to) / (p.radius * p.radius);
+        float window = saturate(1 - reach * reach);
+        light += p.color * (Gloss(normal, normalize(to), view, rough) * window * window / metres);
+    }
+    return light;
+}
+
 // Light that a white surface, or white smoke, gives back.
-float3 SceneLight(Frame frame, float3 position, float3 normal, float smoke) {
+float3 SceneLight(Frame frame, float3 position, float3 normal, float smoke, bool solid) {
     float3 view = normalize(frame.eye - position);
     float3 light = lerp(frame.ground, frame.sky, normal.z * 0.5 + 0.5);
     light += Reflected(normal, frame.to_key, view, smoke) * frame.key;
     StructuredBuffer<PointLight> lights = ResourceDescriptorHeap[c.lights];
     for (uint i = 0; i < frame.light_count; ++i) {
         PointLight p = lights[frame.first_light + i];
-        if (!(frame.emitters >> p.emitter & 1)) continue;
+        if (!(frame.emitters >> (p.emitter & 31) & 1) || (!solid && p.emitter & kNotOnSmoke)) continue;
         float3 to = p.position - position;
         float metres = max(dot(to, to) * 1e-4, 1e-3), reach = dot(to, to) / (p.radius * p.radius);
         float window = saturate(1 - reach * reach);

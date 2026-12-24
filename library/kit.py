@@ -24,11 +24,19 @@ STAGES = {
     "wobble": "coordinates",
     "sample_channel": "source",
     "flipbook": "source",
+    "smoke_book": "source",
+    "fire_book": "source",
+    "carved": "source",
+    "gloss": "source",
     "radial_mask": "shape",
     "mask": "shape",
+    "sweep": "shape",
     "erosion": "shape",
     "fresnel": "shape",
     "ramp": "color",
+    "burn": "color",
+    "rim": "color",
+    "seams": "color",
     "opacity": "fade",
     "soft_depth": "fade",
     "coverage": "output",
@@ -40,11 +48,21 @@ CHANNELS = {
     "smoke": {"r": "noise", "g": "noise_fine", "b": "edge", "a": "height"},
     "flame": {"r": "noise", "g": "noise_fine", "b": "edge"},
     "rings": {"r": "mask", "g": "edge", "b": "density"},
+    "cracks": {"r": "edge", "g": "mask", "b": "density"},
     "drop": {"r": "mask"},
     "tongue": {"r": "mask"},
     "flow": {"r": "distort_x", "g": "distort_y"},
 }
 TILING = {"smoke", "flame", "flow"}
+# The relief of a piece of library/models: "boulder" is its mesh, and "boulder_relief" the picture that goes on it.
+RELIEF = "_relief"
+RELIEF_CHANNELS = {"r": "normal_x", "g": "normal_y", "b": "light", "a": "height"}
+# The two sheets of a simulation: "fireball" and, with this at its end, how it is lit.
+LIGHT = "_light"
+SHEETS = {
+    "": {"r": "temperature", "g": "density", "b": "motion_x", "a": "motion_y"},
+    LIGHT: {"r": "normal_x", "g": "normal_y", "b": "light"},
+}
 
 
 def use(name: str, **inputs: Any) -> Json:
@@ -178,3 +196,70 @@ def smoke_material(
             use("soft_depth", distance=soft),
         ],
     }
+
+
+def cracks_material(open_: Any, opacity: Any, *, lit: bool = False) -> Json:
+    """Broken ground, for a decal: dark lines, or with `lit` the light that comes out of them. `open_` lets them run out
+    from the middle: a large number shows only the middle, and 0 all of it."""
+    layers = [
+        use("mask", map={"texture": "cracks", "channel": "mask" if lit else "edge"}, bend=0),
+        use("radial_mask", stretch=[1, 1], power=open_),
+        use("opacity", value=opacity),
+    ]
+    return {"blend": "additive" if lit else "alpha", "layers": layers}
+
+
+def book_material(
+    book: str,
+    thickness: Any,
+    *,
+    fire: Any = None,
+    cooled: Any = 0,
+    pace: float = 0.6,
+    relief: float = 1.6,
+    shade: float = 1,
+    mirror: float = 1,
+    soft: float = 40,
+    lighting: str = "lit",
+    ramp: str = "ramp_burn",
+) -> Json:
+    """Simulated smoke, thinned out by `thickness`. With `fire` it also burns, and `cooled` puts out the weak."""
+    layers = [
+        use(
+            "smoke_book",
+            book={"texture": book},
+            light={"texture": book + LIGHT},
+            mirror=mirror,
+            pace=pace,
+            thickness=thickness,
+            relief=relief,
+            shade=shade,
+        )
+    ]
+    if fire is not None:
+        layers.append(use("burn", gradient={"texture": ramp}, intensity=fire, cooled=cooled))
+    return {"blend": "cover", "lighting": lighting, "layers": [*layers, use("soft_depth", distance=soft)]}
+
+
+def carved_material(
+    piece: str,
+    *,
+    seams: Sequence[float] | None = None,
+    level: Any = 0.12,
+    flicker: float = 0.3,
+    rim: Sequence[float] | None = None,
+    inside: float = 0,
+    hollow: float = 0.85,
+    gloss: tuple[float, float] | None = None,
+) -> Json:
+    """A piece of library/models in the colour of its particle. `seams` is a light out of its cracks up to the height
+    `level`, and `rim` one at its edges, with the share `inside` of it on all that stands out. `gloss` is how it shines
+    in its hollows and on its edges."""
+    layers = [use("carved", maps={"texture": piece + RELIEF}, strength=1, hollow=hollow)]
+    if gloss is not None:
+        layers.append(use("gloss", least=gloss[0], most=gloss[1]))
+    if seams is not None:
+        layers.append(use("seams", color=list(seams), level=level, soft=0.22, flicker=flicker))
+    if rim is not None:
+        layers.append(use("rim", color=list(rim), power=2.5, inside=inside))
+    return {"blend": "solid", "lighting": "lit", "two_sided": False, "layers": layers}

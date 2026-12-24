@@ -126,6 +126,28 @@ def turned(name: str, sides: int, rows: int, at: Callable[[float], tuple[float, 
     return glb(name, corners, triangles)
 
 
+def crescent(degrees: float, width: float) -> bytes:
+    """Where a blade goes through the air: flat, 1 m of radius, `degrees` around forward, pointed at both ends.
+
+    u runs with the blow, and v from the inner border to the tip.
+    """
+    steps, rows = 48, 6
+    corners: list[Corner] = []
+    for step in range(steps + 1):
+        u = step / steps
+        angle, wide = math.radians((u - 0.5) * degrees), max(width * math.sin(math.pi * u) ** 0.7, 0.002)
+        for row in range(rows + 1):
+            far = 1 - wide * (1 - row / rows)
+            corners.append(((math.cos(angle) * far, 0.0, math.sin(angle) * far), (0, 1, 0), (u, row / rows)))
+    triangles = []
+    for step in range(steps):
+        for row in range(rows):
+            a = step * (rows + 1) + row
+            b = a + rows + 1
+            triangles += [(a, b, b + 1), (a, b + 1, a + 1)]
+    return glb("crescent", corners, triangles)
+
+
 MESHES: dict[str, Callable[[], bytes]] = {
     "rock": rock,
     "crystal": crystal,
@@ -136,6 +158,9 @@ MESHES: dict[str, Callable[[], bytes]] = {
     "wall": lambda: turned("wall", 64, 8, lambda v: (1.0 - 0.12 * v * v, v), 0.5),
     # Half a ball of 1 m.
     "dome": lambda: turned("dome", 48, 16, lambda v: (math.cos(v * math.pi / 2), math.sin(v * math.pi / 2))),
+    # A ball 1 m across.
+    "ball": lambda: turned("ball", 24, 12, lambda v: (0.5 * math.sin(v * math.pi), -0.5 * math.cos(v * math.pi))),
+    "crescent": lambda: crescent(230, 0.6),
     # A funnel that opens upwards, 1 m high.
     "funnel": lambda: turned("funnel", 48, 16, lambda v: (0.05 + 0.27 * v**1.7, v)),
 }

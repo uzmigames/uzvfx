@@ -82,6 +82,11 @@ def masked_decal(draft: Draft) -> None:
     draft.effect["materials"]["coals"]["blend"] = "masked"
 
 
+def texture_for_a_book(draft: Draft) -> None:
+    draft.asset(draft.layers("smoke")[1]["layer"])["inputs"][0]["type"] = "book"
+    draft.layers("coals")[1]["inputs"]["map"] = {"texture": "noise"}
+
+
 def negative_curve(draft: Draft) -> None:
     draft.emitter("smoke")["life"] = {"curve": "grow"}
     draft.effect["curves"]["grow"]["keys"][1][1] = -1
@@ -401,6 +406,18 @@ MEANING: dict[str, Case] = {
         E,
         "/materials/coals/layers/1/inputs/map",
         "is a texture, not a flipbook",
+    ),
+    "texture where a whole flipbook is needed": Case(
+        texture_for_a_book,
+        E,
+        "/materials/coals/layers/1/inputs/map",
+        "is a texture, not a flipbook",
+    ),
+    "one channel where a whole flipbook is needed": Case(
+        lambda d: put(d.asset(d.layers("smoke")[1]["layer"])["inputs"][0], "type", "book"),
+        E,
+        "/materials/coals/layers/1/inputs/map",
+        'must be {"texture": id}',
     ),
     "input by a missing curve": Case(
         lambda d: put(d.layers("smoke")[4]["inputs"], "value", {"curve": "none"}),

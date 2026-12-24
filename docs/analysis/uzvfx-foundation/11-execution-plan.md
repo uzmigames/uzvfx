@@ -36,7 +36,7 @@ The optional task 13 is created only if its condition is met.
 
 **Stop rule, changed by the owner on 2026-12-24.** Until then, phase 2 could start only when the owner had accepted the brazier in the engine. Now the features and the samples go on beside it:
 `phase1g` (samples), `phase2c` to `phase2h` (features), `phase3c` and `phase3d`. What each one adds, and in which order: [niagara-coverage](../niagara-coverage/01-what-we-add.md).
-The rule still holds for the two pilots, tasks 9 and 10. Task 13 became `phase2f_smoke-and-fire-flipbooks`.
+The rule still holds for the two pilots, tasks 9 and 10. Task 13 became `phase2f_smoke-and-fire-flipbooks`, and was built without trying Blender first (F-045).
 
 ---
 

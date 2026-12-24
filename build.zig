@@ -114,6 +114,7 @@ const own_sources = [_][]const u8{
     "src/core/sha256.cpp",
     "src/core/xxhash64.cpp",
     "src/generate/generate.cpp",
+    "src/generate/simulate.cpp",
     "src/gpu/commands.cpp",
     "src/gpu/core_log.cpp",
     "src/gpu/device.cpp",
@@ -162,12 +163,12 @@ pub fn build(b: *std.Build) void {
     // Our own code once, for the program and for its tests.
     const own_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
     addIncludes(b, own_module);
-    own_module.addCSourceFiles(.{ .files = &own_sources, .flags = &own_flags });
+    addOwnSources(b, own_module, &own_sources);
     const own = b.addLibrary(.{ .linkage = .static, .name = "uzvfxcore", .root_module = own_module });
 
     const view_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
     addIncludes(b, view_module);
-    view_module.addCSourceFiles(.{ .files = &view_sources, .flags = &own_flags });
+    addOwnSources(b, view_module, &view_sources);
     // The gamepad of the backend would ask for another system library.
     view_module.addCSourceFiles(.{ .root = b.path("thirdparty/imgui"), .files = &imgui_sources, .flags = &.{ "-std=c++23", "-DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD" } });
     const view = b.addLibrary(.{ .linkage = .static, .name = "uzvfxview", .root_module = view_module });
@@ -226,6 +227,47 @@ pub fn build(b: *std.Build) void {
     }
 }
 
+/// Our sources, each with what it needs to be built again when something that it takes in changes.
+fn addOwnSources(b: *std.Build, module: *std.Build.Module, files: []const []const u8) void {
+    // Zig 0.15.2 knows the headers of the sources that it compiled for this library, but not of those that it took from
+    // its cache: a change to a header would then leave old objects in it. With this it looks at each source again.
+    const mark = b.addWriteFiles().add("headers.cpp", b.fmt("// {x}\n", .{hashOfHeaders(b)}));
+    module.addCSourceFile(.{ .file = mark, .flags = &own_flags });
+    for (files) |file| {
+        // It does not know at all what comes in with `#embed`.
+        var hash = std.hash.Wyhash.init(0);
+        var embeds = false;
+        var rest: []const u8 = read(b, file);
+        while (std.mem.indexOf(u8, rest, "#embed \"")) |at| {
+            rest = rest[at + "#embed \"".len ..];
+            const name = rest[0..std.mem.indexOfScalar(u8, rest, '"').?];
+            hash.update(read(b, b.pathJoin(&.{ std.fs.path.dirname(file).?, name })));
+            embeds = true;
+        }
+        const flags = if (embeds) b.dupeStrings(&(own_flags ++ [_][]const u8{b.fmt("-DUZVFX_EMBEDS=0x{x}", .{hash.final()})})) else &own_flags;
+        module.addCSourceFile(.{ .file = b.path(file), .flags = flags });
+    }
+}
+
+fn hashOfHeaders(b: *std.Build) u64 {
+    var sum: u64 = 0;
+    for ([_][]const u8{ "src", core_root }) |root| {
+        var folder = b.build_root.handle.openDir(root, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ root, err });
+        defer folder.close();
+        var files = folder.walk(b.allocator) catch @panic("out of memory");
+        defer files.deinit();
+        while (files.next() catch |err| std.debug.panic("{s}: {t}", .{ root, err })) |entry| {
+            if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".h")) continue;
+            sum +%= std.hash.Wyhash.hash(std.hash.Wyhash.hash(0, entry.path), read(b, b.pathJoin(&.{ root, entry.path })));
+        }
+    }
+    return sum;
+}
+
+fn read(b: *std.Build, path: []const u8) []const u8 {
+    return b.build_root.handle.readFileAlloc(b.allocator, path, 1 << 24) catch |err| std.debug.panic("{s}: {t}", .{ path, err });
+}
+
 fn addIncludes(b: *std.Build, module: *std.Build.Module) void {
     module.addIncludePath(b.path("src"));
     module.addIncludePath(b.path(math_include));
@@ -242,7 +284,7 @@ fn addProgram(
 ) *std.Build.Step.Compile {
     const module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
     addIncludes(b, module);
-    module.addCSourceFiles(.{ .files = &.{main_source}, .flags = &own_flags });
+    addOwnSources(b, module, &.{main_source});
     // Exports the Agility SDK version and folder, so it belongs to the executable and not to the library.
     module.addCSourceFiles(.{ .root = b.path(core_root), .files = &.{"engine/rhi/dx12/dx12_agility.cpp"}, .flags = &core_flags });
     for (system_libraries) |library| module.linkSystemLibrary(library, .{});

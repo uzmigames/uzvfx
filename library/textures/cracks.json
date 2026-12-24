@@ -1,0 +1,32 @@
+{
+ "size": [
+  1024,
+  1024
+ ],
+ "channels": {
+  "r": {
+   "kind": "cracks",
+   "arms": 11,
+   "width": 0.03,
+   "branches": 0.4,
+   "bend": 0.75,
+   "seed": 4
+  },
+  "g": {
+   "kind": "cracks",
+   "arms": 11,
+   "width": 0.16,
+   "branches": 0.4,
+   "bend": 0.75,
+   "seed": 4
+  },
+  "b": {
+   "kind": "cracks",
+   "arms": 7,
+   "width": 0.05,
+   "branches": 0.25,
+   "bend": 0.6,
+   "seed": 19
+  }
+ }
+}

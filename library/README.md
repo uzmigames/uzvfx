@@ -1,7 +1,7 @@
 # Library
 
 Effects of our own, each from a short source in [`samples/`](samples/). The sources are written with the words of [`kit.py`](kit.py); textures come from [`textures/`](textures/) through
-`uzvfx generate`, and meshes from [`meshes.py`](meshes.py). Nothing here comes from another game or another library.
+`uzvfx generate`, meshes from [`meshes.py`](meshes.py), and those that are grown or broken from [`models/`](models/). Nothing here comes from another game or another library.
 
 ```powershell
 zig build -j4                                        # uzvfx.exe
@@ -23,3 +23,28 @@ What we learned while making them:
 - In a loop, something that is always there is two particles that take turns (`STAY`), not one that lives as long as the loop: the chance of the next one is another, and it jumps.
 - The game camera decides, not the poster: sparks under 1.5 cm and halos under 5 cm are lost at 15 m.
 - Several additive layers on the same place turn white. Take the brightness from one of them.
+
+## A new mesh
+
+A form that a line of code can say goes into [`meshes.py`](meshes.py). Rock, ice, roots and bones start from a picture:
+
+1. Write the piece into [`models/pieces.py`](models/pieces.py): size, triangles, and the words for its picture.
+2. Make the picture and **look at it**: one whole object, clear of every border, that a viewer would take for a photograph.
+3. Make the high. It takes the graphics card for one to four minutes per piece, and only one generator may run on this computer: ask the other sessions first.
+4. Make the light mesh, and look at it from several sides.
+
+```powershell
+$env:UZVFX_ASSETS3D = "E:/UzmiGames/Assets3D"        # the project with TRELLIS.2; nothing is changed there
+python -B -m library.models.picture boulder          # library/models/boulder.jpg
+python -B -m library.models.high boulder             # zig-out/models/boulder-trellis.glb
+zig-out/models/venv/Scripts/python.exe -B -m library.models.low boulder    # boulder.glb and boulder.png
+```
+
+The last step has a Python of its own:
+
+```powershell
+python -m venv zig-out/models/venv
+zig-out/models/venv/Scripts/python.exe -m pip install -r library/models/requirements.txt
+```
+
+In an effect the piece is `{"kind": "mesh", "mesh": "boulder", ...}` with the material `carved_material("boulder")` of [`kit.py`](kit.py).

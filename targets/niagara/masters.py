@@ -22,7 +22,7 @@ WHITE = {
 }
 
 
-def node_of(material: Any, entry: Json, y: int) -> tuple[Any, str]:
+def node_of(material: Any, entry: Json, y: int, layers: Any) -> tuple[Any, str]:
     """The node that gives an input of the Custom node, and which of its outputs."""
 
     def make(name: str, output: str = "", **properties: Any) -> tuple[Any, str]:
@@ -32,6 +32,8 @@ def node_of(material: Any, entry: Json, y: int) -> tuple[Any, str]:
         return node, output
 
     kind = entry["is"]
+    if kind == "faces":
+        return layers, kind
     if kind == "dynamic":
         return make("DynamicParameter", "RGBA", parameter_index=entry["index"], param_names=entry["names"])
     if kind == "number":
@@ -49,7 +51,7 @@ def node_of(material: Any, entry: Json, y: int) -> tuple[Any, str]:
         "opacity": ("ParticleColor", "A"),
         "view_depth": ("PixelDepth", ""),
         "scene_depth": ("SceneDepth", ""),
-        "normal": ("PixelNormalWS", ""),
+        "vertex_normal": ("VertexNormalWS", ""),
         "view": ("CameraVectorWS", ""),
     }
     if kind == "from_camera":
@@ -68,15 +70,29 @@ def node_of(material: Any, entry: Json, y: int) -> tuple[Any, str]:
     return make(*plain[kind])
 
 
-def custom_node(material: Any, name: str, code: str, inputs: list[Json], output: Any) -> Any:
+def custom_node(
+    material: Any,
+    name: str,
+    code: str,
+    inputs: list[Json],
+    output: Any,
+    more: tuple[Json, ...] = (),
+    layers: Any = None,
+) -> Any:
+    """`more` are its outputs beside the result, and `layers` is the node whose outputs it may take."""
     custom = EDIT.create_material_expression(material, unreal.MaterialExpressionCustom, -300, 0)
     given = []
     for entry in inputs:
         given.append(unreal.CustomInput())
         given[-1].set_editor_property("input_name", entry["name"])
-    custom.set_editor_properties({"code": code, "output_type": output, "inputs": given})
+    beside = []
+    for entry in more:
+        beside.append(unreal.CustomOutput())
+        kind = getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{entry['numbers']}")
+        beside[-1].set_editor_properties({"output_name": entry["name"], "output_type": kind})
+    custom.set_editor_properties({"code": code, "output_type": output, "inputs": given, "additional_outputs": beside})
     for place, entry in enumerate(inputs):
-        node, pin = node_of(material, entry, place * 100)
+        node, pin = node_of(material, entry, place * 100, layers)
         if not EDIT.connect_material_expressions(node, pin, custom, entry["name"]):
             known = [str(known) for known in EDIT.get_material_expression_output_names(node)]
             raise RuntimeError(f"{name}: {entry['name']} is not connected to {pin!r}, one of {known}")
@@ -107,7 +123,8 @@ def make_master(path: str, recipe: Json) -> Any:
     for usage in USAGES:
         EDIT.set_base_material_usage(material, getattr(unreal.MaterialUsage, f"MATUSAGE_{usage}"))
     kinds = unreal.CustomMaterialOutputType
-    custom = custom_node(material, name, recipe["code"], recipe["inputs"], kinds.CMOT_FLOAT4)
+    more = tuple(recipe["outputs"])
+    custom = custom_node(material, name, recipe["code"], recipe["inputs"], kinds.CMOT_FLOAT4, more)
 
     def give(target: str, **channels: bool) -> None:
         every = {"r": False, "g": False, "b": False, "a": False}
@@ -132,11 +149,22 @@ def make_master(path: str, recipe: Json) -> Any:
             material.set_editor_property("translucency_lighting_mode", modes.TLM_SURFACE_PER_PIXEL_LIGHTING)
             if normal := recipe["normal"]:
                 material.set_editor_property("tangent_space_normal", False)
-                node = custom_node(material, name, normal["code"], normal["inputs"], kinds.CMOT_FLOAT3)
+                node = custom_node(material, name, normal["code"], normal["inputs"], kinds.CMOT_FLOAT3, layers=custom)
                 EDIT.connect_material_property(node, "", unreal.MaterialProperty.MP_NORMAL)
-            # Only the colour of the surface, as our renderer has it.
-            dull = ((0, "SPECULAR"), (1, "ROUGHNESS"), *([(0, "BASE_COLOR")] if recipe["smoke"] else []))
-            for value, target in dull:
+            if any(entry["name"] == "own_light" for entry in more):
+                target = unreal.MaterialProperty.MP_EMISSIVE_COLOR
+                if not EDIT.connect_material_property(custom, "own_light", target):
+                    raise RuntimeError(f"{name}: own_light is not connected")
+            # Without a layer that says how it shines, only the colour of the surface, as our renderer has it.
+            plain = [(0, "BASE_COLOR")] if recipe["smoke"] else []
+            for value, target, given in ((0, "SPECULAR", "shine"), (1, "ROUGHNESS", "dull")):
+                if not any(entry["name"] == given for entry in more):
+                    plain.append((value, target))
+                elif not EDIT.connect_material_property(
+                    custom, given, getattr(unreal.MaterialProperty, f"MP_{target}")
+                ):
+                    raise RuntimeError(f"{name}: {given} is not connected")
+            for value, target in plain:
                 node = EDIT.create_material_expression(material, unreal.MaterialExpressionConstant, -100, 100)
                 node.set_editor_property("r", value)
                 EDIT.connect_material_property(node, "", getattr(unreal.MaterialProperty, f"MP_{target}"))

@@ -2,8 +2,8 @@
 
 from library.kit import (
     STAY,
-    Json,
     Sample,
+    book_material,
     chance,
     cone,
     curve,
@@ -13,42 +13,14 @@ from library.kit import (
     linear,
     noise,
     number,
-    outward,
     parameter,
     read,
-    smoke_material,
     smooth,
     sprite,
     use,
 )
 
 UP = [0, 0, 1]
-TONGUE = {"texture": "tongue", "channel": "mask"}
-
-
-def flame(tile: list[float], rise: float, heat: float, cover: float) -> Json:
-    return {
-        "blend": "cover",
-        "layers": [
-            use(
-                "wobble",
-                noise={"texture": "smoke", "channel": "noise_fine"},
-                tile=[0.35, 0.3],
-                speed=[0, 0.5],
-                strength=0.18,
-            ),
-            use("scroll", tile=tile, speed=[0, rise]),
-            read("flame", "noise"),
-            use("mask", map=TONGUE, bend=0.22),
-            use("erosion", threshold=curve("erode"), softness=0.42),
-            use("ramp", gradient={"texture": "ramp_fire"}, intensity=parameter("intensity"), offset=heat),
-            use("opacity", value=curve("breathe")),
-            use("soft_depth", distance=18),
-            use("coverage", value=cover),
-        ],
-    }
-
-
 SAMPLE = Sample(
     "Bonfire",
     "Biomes",
@@ -57,16 +29,13 @@ SAMPLE = Sample(
         "duration": 4,
         "loop": True,
         "seed": 11,
-        "bounds": {"min": [-290, -340, -200], "max": [270, 270, 720]},
-        "parameters": {"intensity": number(1.7, 0, 6, "Brightness of the flames.")},
+        "bounds": {"min": [-490, -490, -490], "max": [490, 490, 920]},
+        "parameters": {"intensity": number(9, 0, 30, "Brightness of the flames.")},
         "curves": {
             "stay": STAY,
-            "grow": smooth([0, 0.5], [0.3, 1], [1, 1.2]),
-            "swell": smooth([0, 0.5], [0.4, 1.1], [1, 2.1]),
-            "erode": smooth([0, 0.14], [0.4, 0.3], [1, 1.0]),
+            "swell": smooth([0, 0.6], [0.4, 1.1], [1, 2]),
             "breathe": smooth([0, 0], [0.14, 1], [0.7, 0.85], [1, 0]),
-            "smoke_erode": smooth([0, 0.25], [1, 0.8]),
-            "smoke_breathe": smooth([0, 0], [0.25, 0.5], [1, 0]),
+            "thin": smooth([0, 0], [0.2, 0.5], [1, 0]),
             "cooling": smooth([0, 1, 1, 1], [0.5, 1, 0.55, 0.3], [1, 0.4, 0.08, 0.03]),
             "flicker": linear(
                 [0, 9], [0.09, 11.5], [0.2, 8.2], [0.34, 10.6], [0.47, 8.8], [0.61, 11.9], [0.78, 9.1], [1, 9]
@@ -87,78 +56,54 @@ SAMPLE = Sample(
             emitter(
                 "smoke",
                 "burn",
-                {"rate": 5},
-                chance(2.6, 3.6),
+                {"rate": 4},
+                chance(2.4, 3.4),
                 sprite("smoke"),
                 {
                     "shape": {"kind": "disc", "radius": 25},
-                    "position": [0, 0, 210],
-                    "velocity": [cone(UP, 10, chance(70, 105))],
-                    "size": chance(80, 115),
+                    "position": [0, 0, 250],
+                    "velocity": [cone(UP, 10, chance(110, 150))],
+                    "size": chance(150, 220),
                     "rotation": chance(-180, 180),
-                    "color": [0.09, 0.08, 0.075],
+                    "color": [0.16, 0.145, 0.135],
                 },
                 [
                     noise(34, 0.006, [0, 0, -40]),
                     do("drag", 0.25),
-                    do("spin", chance(-16, 16)),
+                    do("spin", chance(-14, 14)),
                     do("scale_size", curve("swell")),
                 ],
             ),
             emitter(
+                "back",
+                "burn",
+                {"rate": 0.75},
+                4,
+                sprite("body", pivot=[0.5, 0.03], sort="none"),
+                {
+                    "shape": {"kind": "disc", "radius": 34},
+                    "size": {"width": chance(250, 330), "height": chance(260, 360)},
+                    "start_frame": chance(0, 64),
+                    "color": [0.12, 0.1, 0.09],
+                },
+                [do("scale_opacity", curve("stay"))],
+                "local",
+                "important",
+            ),
+            emitter(
                 "body",
                 "burn",
-                {"rate": 24},
-                chance(0.75, 1.15),
-                sprite("body", pivot=[0.5, 0.2], sort="age"),
+                {"rate": 0.5},
+                4,
+                sprite("body", pivot=[0.5, 0.03], sort="none"),
                 {
-                    "shape": {"kind": "disc", "radius": 42},
-                    "position": [0, 0, 12],
-                    "velocity": [cone(UP, 4, chance(50, 90)), outward(-38)],
-                    "size": {"width": chance(70, 110), "height": chance(95, 215)},
-                    "rotation": chance(-9, 9),
+                    "size": {"width": 400, "height": 430},
+                    "start_frame": chance(0, 64),
+                    "color": [0.12, 0.1, 0.09],
                 },
-                [
-                    do("acceleration", [0, 0, 90]),
-                    noise(90, 0.011, [0, 0, -120]),
-                    do("drag", 0.7),
-                    do("scale_size", curve("grow")),
-                ],
+                [do("scale_opacity", curve("stay"))],
                 "local",
                 "important",
-            ),
-            emitter(
-                "core",
-                "burn",
-                {"rate": 16},
-                chance(0.4, 0.7),
-                sprite("core", pivot=[0.5, 0.2]),
-                {
-                    "shape": {"kind": "disc", "radius": 24},
-                    "position": [0, 0, 10],
-                    "velocity": [cone(UP, 3, chance(40, 70))],
-                    "size": {"width": chance(50, 70), "height": chance(80, 125)},
-                    "rotation": chance(-12, 12),
-                },
-                [do("acceleration", [0, 0, 60]), do("drag", 0.7), do("scale_size", curve("grow"))],
-                "local",
-                "important",
-            ),
-            emitter(
-                "tongues",
-                "burn",
-                {"rate": 7},
-                chance(0.45, 0.8),
-                sprite("body"),
-                {
-                    "shape": {"kind": "disc", "radius": 26},
-                    "position": [0, 0, 130],
-                    "velocity": [cone(UP, 9, chance(130, 210))],
-                    "size": {"width": chance(26, 44), "height": chance(60, 110)},
-                    "rotation": chance(-18, 18),
-                },
-                [noise(220, 0.012, [0, 0, -90]), do("drag", 0.6)],
-                "local",
             ),
             emitter(
                 "embers",
@@ -201,10 +146,9 @@ SAMPLE = Sample(
             ),
         ],
         "materials": {
-            "body": flame([0.75, 0.5], 0.8, -0.14, 0.55),
-            "core": flame([0.55, 0.45], 1.0, 0.02, 0.3),
+            "body": book_material("campfire", 1, fire=parameter("intensity"), mirror=1, soft=30),
             "ember": glow(1.4, 4),
-            "smoke": smoke_material(curve("smoke_erode"), curve("smoke_breathe")),
+            "smoke": book_material("puff", curve("thin"), pace=0.75, soft=60),
             "heat": {
                 "blend": "distort",
                 "layers": [
@@ -228,7 +172,7 @@ SAMPLE = Sample(
             },
         },
         "tiers": {
-            "low": {"spawn_scale": 0.6, "disable": ["heat", "smoke", "tongues"]},
+            "low": {"spawn_scale": 0.6, "disable": ["heat", "smoke", "back"]},
             "medium": {"spawn_scale": 0.8, "disable": ["heat"]},
         },
     },

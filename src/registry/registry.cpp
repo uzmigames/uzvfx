@@ -5,6 +5,8 @@
 #include "core/png.h"
 #include "core/sha256.h"
 #include "generate/generate.h"
+#include "generate/simulate.h"
+#include "gpu/core_log.h"
 #include "gpu/device.h"
 #include "niagara/export.h"
 #include "niagara/review.h"
@@ -180,6 +182,23 @@ Outcome Generate(const Arguments& arguments) {
     outcome.passed = errors.empty();
     outcome.report["errors"] = ToJson(errors);
     if (!outcome.passed) return outcome;
+    if (generate::IsSimulation(source)) {
+        const gpu::CoreLog log(gpu::ExecutableFolder() / "generate.log");
+        gpu::Device device({});
+        gpu::Shaders shaders(gpu::ExecutableFolder() / "shader-cache");
+        const generate::Sheet sheet = generate::Simulate(device, shaders, source);
+        const fs::path light = fs::path(out).replace_filename(out.stem().wstring() + L"_light.png");
+        WriteFile(out, EncodePng(sheet.width, sheet.height, 4, sheet.body));
+        WriteFile(light, EncodePng(sheet.width, sheet.height, 3, sheet.light));
+        outcome.report["file"] = Utf8(out);
+        outcome.report["light"] = Utf8(light);
+        outcome.report["columns"] = int64_t{sheet.columns};
+        outcome.report["rows"] = int64_t{sheet.rows};
+        outcome.report["frames"] = int64_t{sheet.columns} * sheet.rows;
+        outcome.report["loop"] = sheet.loop;
+        outcome.report["color_space"] = "linear";
+        return outcome;
+    }
     const generate::Texture texture = generate::Make(source);
     const std::string bytes = EncodePng(texture.width, texture.height, texture.channels, texture.pixels);
     WriteFile(out, bytes);

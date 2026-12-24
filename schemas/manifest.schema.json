@@ -71,7 +71,7 @@
       }
     },
     "channel": {
-      "enum": ["red", "green", "blue", "alpha", "mask", "noise", "noise_fine", "height", "edge", "density", "temperature",
+      "enum": ["red", "green", "blue", "alpha", "mask", "noise", "noise_fine", "height", "edge", "density", "temperature", "light",
                "motion_x", "motion_y", "distort_x", "distort_y", "normal_x", "normal_y",
                "light_top", "light_bottom", "light_left", "light_right", "light_front", "light_back"]
     },
@@ -135,13 +135,13 @@
         "stage": {"enum": ["coordinates", "source", "shape", "color", "fade", "output"]},
         "function": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$", "maxLength": 48},
         "inputs": {
-          "description": "Parameters of the function after `inout Layer`, in order. `channel` is one channel of a texture; `flipbook` is one channel of a flipbook, with its sheet.",
+          "description": "Parameters of the function after `inout Layer`, in order. `channel` is one channel of a texture; `flipbook` is one channel of a flipbook, with its sheet, and `book` all of them.",
           "type": "array", "maxItems": 12,
           "items": {
             "type": "object", "additionalProperties": false, "required": ["name", "type"],
             "properties": {
               "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
-              "type": {"enum": ["float", "float2", "float3", "float4", "texture", "channel", "flipbook"]}
+              "type": {"enum": ["float", "float2", "float3", "float4", "texture", "channel", "flipbook", "book"]}
             }
           }
         },

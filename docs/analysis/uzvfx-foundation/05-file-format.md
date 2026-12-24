@@ -65,8 +65,9 @@ the whole file identifies a version. After an asset is changed on purpose, `uzvf
 - **An old effect does not change when the library changes**, because it carries the version it was made with.
 - On export, effects whose materials have the same layers with the same content share one master material. A layer that differs gives another master, and the report lists them, because each costs shader combinations.
 - An effect may bring a layer of its own, written for it alone.
-- An input is a number (`float` to `float4`), a whole `texture`, one `channel` of a texture, or a `flipbook`: one channel, and the grid, the number of frames and the speed of its sheet. A flipbook with
-  `loop` plays at its `fps`; without it, once over the life of the particle.
+- An input is a number (`float` to `float4`), a whole `texture`, one `channel` of a texture, a `flipbook`: one channel, and the grid, the number of frames and the speed of its sheet, or a `book`: the
+  same with all channels, for the sheet of a simulation. A flipbook with `loop` plays at its `fps`; without it, once over the life of the particle.
+- Beside colour and opacity a layer may give `glow`, light of its own that neither a lamp nor the colour of the particle changes; `bump`, where lit smoke faces; `normal`, the relief of a lit mesh; and `gloss`, how it shines.
 - Godot does not read HLSL as it is. The names and values of the layers in `effect.json` stay the neutral part, and each target translates or replaces the source.
 
 ```json
@@ -104,6 +105,7 @@ everywhere else. This keeps the format small while covering "value over life", p
 
 **Eleven simulation modules** in version 1: `acceleration`, `drag`, `curl_noise`, `vortex`, `attract`, `limit_speed`, `spin`, `scale_size`, `scale_color`, `scale_opacity` and `collide`, which is the floor of the effect. **Five renderers:** `sprite`,
 `mesh`, `ribbon`, `decal` and `light`. Both lists are closed and grow with the pilots.
+A light has `on_smoke`: with `false` it leaves lit smoke alone, because a light inside a cloud shines through it as a ball.
 
 **Nine shapes** in which particles are born: `point`, `disc`, `sphere`, `box`, `line`, `cylinder`, `cone`, `torus` and `grid`. A round one may be only an `arc` of so many degrees around forward, as for a slash or a
 breath. Only `grid` has no chance: one particle after another takes the next place.

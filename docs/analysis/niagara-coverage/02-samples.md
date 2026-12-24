@@ -10,25 +10,35 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 | `rain` | Biomes | many thin fast sprites, each with a ring and a splash where it lands | around the camera: `phase2h` |
 | `snow` | Biomes | slow particles with chance in the way, that rest on the floor | wind: `phase2h` |
 | `falling-ash` | Biomes | flakes and glowing flakes in a turbulent air, that rest on the floor | flakes that turn on all axes: `phase2g` |
-| `bonfire` | Biomes | fire recipe: body, core, tongues, embers, heat, smoke, light | flames from a simulation: `phase2f` |
-| `smoke-column` | Biomes | lit smoke that rises for long | six-way light and simulated shape: `phase2e`, `phase2f` |
+| `bonfire` | Biomes | simulated flames, embers, heat, lit smoke, light | none |
+| `smoke-column` | Biomes | simulated smoke that rises for long, lit from its sides | none |
 | `fireflies` | Biomes | few particles that blink, each with a light | none |
 | `dust-devil` | Biomes | vortex, attraction and drag that hold dust in orbit around a turning mesh | none |
 | `waterfall-mist` | Biomes | wide spray and falling water | water that hits rocks: `phase2c` |
-| `explosion` | Attacks | phases, flash, ball of fire, shock ring, rocks that bounce and pull smoke, sparks, smoke, mark | none |
+| `explosion` | Attacks | phases, flash, simulated ball of fire, shock ring, hot rocks that bounce and pull smoke, sparks, smoke, mark | none |
 | `sparks` | Attacks | hit of metal: stretched sparks with gravity, that bounce | sparks that break in two: `phase2c` |
 | `portal` | Spells | meshes with scrolling masks, distortion, particles that go in | polar coordinates: `phase2e` |
 | `healing-aura` | Spells | quiet loop on the floor, ribbon | none |
 | `poison-cloud` | Spells | area with a readable edge | none |
-| `frost-burst` | Spells | meshes that grow, ring, cold mist | ice material: `phase2e` |
+| `frost-burst` | Spells | crystals that shoot up and break, ring, cold mist | light that goes through the ice: `phase2e` |
 
 ## Second wave: particles that come from other particles (`phase2c`)
 
 | Sample | Category | What it proves | What it cannot do yet |
 |---|---|---|---|
 | `fireworks` | Biomes | rockets that leave a trail and burst into stars of their own colour | stars that leave a trail too: a leader may not follow another |
-| `arcane-bolt` | Spells | projectile with wake, motes and a burst where it ends | an effect whose root moves: `phase2c` |
+| `arcane-bolt` | Spells | a crystal in a simulated flame that flies, with wake, motes and a burst where it ends | an effect whose root moves: `phase2c` |
 | `fountain` | Biomes | drops that end on the floor, each with a ring and small drops | a surface of water: `phase2e` |
+
+## Third wave: meshes that start from a picture (`phase2i`)
+
+| Sample | Category | What it proves | What it cannot do yet |
+|---|---|---|---|
+| `meteor-strike` | Spells | a warning on the floor, a burning rock that falls, its impact, molten cracks that cool | none |
+| `soul-skull` | Spells | a skull with light in its eyes under a simulated flame, and its burst | a skull that turns to look at its target |
+| `sword-slash` | Attacks | two cuts of a blade as a mesh whose light runs with the blow, and sparks | a trail that follows a real sword: `phase2d` |
+| `thorn-burst` | Spells | roots that break out of the floor, one after the other, and die | roots that grow along themselves: `phase2g` |
+| `ground-slam` | Bosses | a crater with slabs that rise, dust and light in the cracks | cracks that follow a real floor: `phase3d` |
 
 ## Later waves, with the task that makes them possible
 
@@ -36,7 +46,6 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 |---|---|
 | `phase2d` | lightning strike, channelled beam, chain between targets, sword trail |
 | `phase2e` | magic shield, lava pool, ice, burning rune, water surface |
-| `phase2f` | bonfire, explosion and smoke column made again with simulated pictures |
 | `phase2g` | burning sword, frozen body, breaking rock, falling leaves, body that turns to ash |
 | `phase2h` | storm, blizzard, sandstorm, rain of embers |
 | `phase3c` | fog of a crypt with shafts of light, thick smoke, magic cloud |

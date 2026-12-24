@@ -58,11 +58,12 @@ struct GpuSegment {
     float unused[2] = {};
 };
 
+inline constexpr uint32_t kNotOnSmoke = 0x100;
 struct GpuLight {
     Vec3 position;
     float radius = 0;
     Vec3 color;
-    uint32_t emitter = 0;
+    uint32_t emitter = 0;  ///< And `kNotOnSmoke`.
 };
 
 /// One renderer of one emitter at one moment.

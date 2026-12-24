@@ -11,6 +11,7 @@ A proposal built on two tested paths: Niagara without the editor (`03-niagara-5.
 │ operation registry                                                      │
 │ core    : recipe → effect → validate → pack (.uzvc) → plan for target   │  no GPU
 │ generate: noise, masks, ramps and flow maps, as PNG                     │  no GPU
+│           smoke and fire, simulated, as flipbooks                       │  GPU
 │ render  : simulate → draw → sheet, measurements                         │  GPU, off screen
 └───────────────┬────────────────────────────────┬────────────────────────┘
                 │ build plan (JSON) + assets     │ .uzvc + poster + sheet
@@ -31,7 +32,7 @@ An effect enters the outer loop only when it already looks right in the inner on
 |---|---|---|
 | `core`: model, validation, package, recipes, plan | new; JSON and hash code from UzPainter, compression with its zlib (F-038) | no |
 | `gpu`: device, queue, shader cache, read-back | UzPainter's GPU layer over the vendored UzEngine core | yes |
-| `generate`: textures from their source | new | no |
+| `generate`: textures from their source | new | only for the simulations |
 | `render`: simulation, sprites, meshes, ribbons, decals, distortion, review scene, bloom | **new**; nothing comes from UzEngine's VFX part | yes |
 | `layers`: one HLSL function per material layer | **new**; shared with Unreal (F-039) | – |
 | `targets/niagara` | new, grows out of `spikes/niagara-headless/` | preview only |

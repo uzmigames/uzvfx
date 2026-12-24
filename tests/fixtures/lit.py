@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from tests.fixtures import parity
-from tests.fixtures.parity import use
+from tests.fixtures.parity import BOOK, SMOKE, use
 
 Json = dict[str, Any]
 FAR, NEAR = [-130.0, 0.0, 100.0], [95.0, 0.0, 105.0]
@@ -59,8 +59,10 @@ def effect() -> Json:
             one("near", NEAR, sprite, size=70, rotation=40),
             one("thin", [-15, 0, 100], sprite, size=70, opacity=0.35),
             trail,
+            one("cloud", [60, -95, 40], sprite, size=90, rotation=15),
             one("glass", [-80, 80, 30], dome, scale=0.6, opacity=0.6),
             one("stone", [150, 60, 30], dome, scale=0.6),
+            one("molten", [150, -30, 30], dome, scale=0.6),
             one("front", [-150, -90, 30], flake, scale=0.8, orientation=[20, 0, 0]),
             one("back", [-60, -90, 30], flake, scale=0.8, orientation=[200, 0, 0]),
             lamp("lamp", LAMP),
@@ -70,9 +72,27 @@ def effect() -> Json:
             **{name: {"blend": "alpha", "lighting": "lit", "layers": [disc]} for name in ("far", "near", "mark")},
             "thin": {"blend": "cover", "lighting": "lit", "layers": [disc, use("coverage", value=0.7)]},
             "trail": {"blend": "alpha", "lighting": "lit", "layers": [use("opacity", value=0.8)]},
+            "cloud": {
+                "blend": "cover",
+                "lighting": "lit",
+                "layers": [
+                    use("smoke_book", **{**BOOK, "mirror": 0}, **SMOKE),
+                    use("burn", gradient={"texture": "fire_ramp"}, intensity=0.5, cooled=0),
+                ],
+            },
             "glass": {"blend": "alpha", "lighting": "lit", "layers": [use("opacity", value=1)]},
             **{name: {"blend": "masked", "lighting": "lit", "layers": [disc]} for name in ("front", "back")},
             "stone": {"blend": "solid", "lighting": "lit", "layers": [use("opacity", value=1)]},
+            "molten": {
+                "blend": "solid",
+                "lighting": "lit",
+                "layers": [
+                    use("carved", maps={"texture": "waves"}, strength=0.8, hollow=0.7),
+                    use("gloss", least=0.2, most=0.7),
+                    use("seams", color=[0.9, 0.25, 0.05], level=0.1, soft=0.25, flicker=0),
+                    use("rim", color=[0.05, 0.1, 0.3], power=2, inside=0),
+                ],
+            },
         },
     }
 

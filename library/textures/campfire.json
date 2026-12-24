@@ -1,0 +1,23 @@
+{
+  "size": [2048, 2048],
+  "simulation": {
+    "seconds": 1.8,
+    "begin": 1,
+    "overlap": 0.5,
+    "cells": 192,
+    "depth": 0.75,
+    "floor": 0.03,
+    "seed": 5,
+    "lift": 9,
+    "swirl": 0.25,
+    "drag": 1.2,
+    "cooling": 2.6,
+    "fade": 3,
+    "turbulence": {"strength": 6, "size": 0.07, "speed": 2},
+    "fire": {"rate": 3.5, "heat": 1.7, "smoke": 0.2, "expansion": 0.3, "ignition": 0.05},
+    "look": {"thickness": 10, "glow": 6, "shade": 0.6, "scatter": 0.5},
+    "sources": [
+      {"at": [0, 0, 0.04], "radius": 0.16, "flat": 0.25, "fuel": 0.7, "heat": 0.5, "smoke": 0.1, "uneven": 0.9, "lumps": 8}
+    ]
+  }
+}

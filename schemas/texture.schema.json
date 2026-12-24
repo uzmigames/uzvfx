@@ -34,9 +34,68 @@
           }
         }
       }
+    },
+    {
+      "title": "simulation", "type": "object", "additionalProperties": false, "required": ["size", "simulation"],
+      "properties": {
+        "size": {"$ref": "#/$defs/size"},
+        "simulation": {
+          "description": "Smoke and fire on a grid, drawn as a sheet of frames that are 1 wide and 1 high, with x across, z up from the lower edge and y away. Two pictures: heat, cover and the way to the next frame, and beside it `_light`, where it is lit from and how much light gets there. It needs the GPU.",
+          "type": "object", "additionalProperties": false, "required": ["seconds", "sources"],
+          "properties": {
+            "columns": {"type": "integer", "minimum": 1, "maximum": 16, "default": 8}, "rows": {"type": "integer", "minimum": 1, "maximum": 16, "default": 8},
+            "seconds": {"type": "number", "minimum": 0.05, "maximum": 20, "default": 1, "description": "From the first frame to the last."},
+            "begin": {"type": "number", "minimum": 0, "maximum": 20, "default": 0, "description": "Seconds before the first frame."},
+            "pace": {"type": "number", "minimum": 0.25, "maximum": 4, "default": 1, "description": "Above 1 the first frames are closer together in time, for a burst."},
+            "overlap": {"type": "number", "minimum": 0, "maximum": 20, "default": 0, "description": "Seconds that go on after the end and melt into the beginning, so that the sheet loops. 0: it plays once."},
+            "view": {"enum": ["side", "top"], "default": "side", "description": "top: from above, with y up in the picture."},
+            "cells": {"type": "integer", "minimum": 32, "maximum": 256, "default": 128, "description": "Of the grid, across the picture. Twice as many take sixteen times as long."},
+            "depth": {"type": "number", "minimum": 0.125, "maximum": 1, "default": 1, "description": "Of the grid along the view, as a share of the picture."},
+            "floor": {"type": "number", "minimum": 0, "maximum": 0.5, "description": "Height of a floor. Without it, the gas goes out below."},
+            "lift": {"type": "number", "minimum": -20, "maximum": 20, "default": 1.5, "description": "How fast heat rises."}, "weight": {"type": "number", "minimum": -20, "maximum": 20, "default": 0, "description": "How fast smoke sinks."}, "wind": {"type": "number", "minimum": -5, "maximum": 5, "default": 0},
+            "swirl": {"type": "number", "minimum": 0, "maximum": 4, "default": 0.4, "description": "Strength of the small eddies."}, "drag": {"type": "number", "minimum": 0, "maximum": 20, "default": 0.1},
+            "turbulence": {
+              "type": "object", "additionalProperties": false,
+              "properties": {"strength": {"type": "number", "minimum": 0, "maximum": 200, "default": 0}, "size": {"type": "number", "minimum": 0.01, "maximum": 2, "default": 0.2}, "speed": {"type": "number", "minimum": -20, "maximum": 20, "default": 1}}
+            },
+            "cooling": {"type": "number", "minimum": 0, "maximum": 50, "default": 1}, "fade": {"type": "number", "minimum": 0, "maximum": 50, "default": 0, "description": "Of the smoke."},
+            "fire": {
+              "description": "What becomes of the fuel.", "type": "object", "additionalProperties": false,
+              "properties": {
+                "rate": {"type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "Fuel that burns in a second."}, "heat": {"type": "number", "minimum": 0, "maximum": 20, "default": 1}, "smoke": {"type": "number", "minimum": 0, "maximum": 20, "default": 0.5},
+                "expansion": {"type": "number", "minimum": 0, "maximum": 100, "default": 0}, "ignition": {"type": "number", "minimum": 0, "maximum": 10, "default": 0.1, "description": "Heat at which it burns."}
+              }
+            },
+            "look": {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "thickness": {"type": "number", "minimum": 0, "maximum": 500, "default": 20, "description": "How much the smoke hides."}, "glow": {"type": "number", "minimum": 0, "maximum": 500, "default": 20},
+                "shade": {"type": "number", "minimum": 0, "maximum": 4, "default": 0.6, "description": "How much of the light the smoke keeps from itself."}, "scatter": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.5, "description": "How much that light spreads on its way."}
+              }
+            },
+            "sources": {
+              "type": "array", "minItems": 1, "maxItems": 64,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["at", "radius"],
+                "properties": {
+                  "at": {"$ref": "#/$defs/place"}, "radius": {"type": "number", "minimum": 0.001, "maximum": 1, "default": 0.1},
+                  "ring": {"type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "Not a ball but a tube around it, of this radius."}, "flat": {"type": "number", "minimum": 0.05, "maximum": 10, "default": 1, "description": "Height as a share of the width."},
+                  "from": {"type": "number", "minimum": 0, "maximum": 100, "default": 0}, "to": {"type": "number", "minimum": 0, "maximum": 100, "default": 100},
+                  "smoke": {"type": "number", "minimum": 0, "maximum": 20, "default": 0}, "heat": {"type": "number", "minimum": 0, "maximum": 20, "default": 0}, "fuel": {"type": "number", "minimum": 0, "maximum": 20, "default": 0},
+                  "push": {"$ref": "#/$defs/place", "description": "Speed of the gas there."}, "spin": {"type": "number", "minimum": -100, "maximum": 100, "default": 0, "description": "Around the vertical."},
+                  "outward": {"type": "number", "minimum": -1000, "maximum": 1000, "default": 0, "description": "How much gas comes out of it, in its own size a second."},
+                  "uneven": {"type": "number", "minimum": 0, "maximum": 4, "default": 0.4, "description": "How rough its edge is."}, "lumps": {"type": "number", "minimum": 0.5, "maximum": 64, "default": 8, "description": "Across the picture."}
+                }
+              }
+            },
+            "seed": {"$ref": "#/$defs/seed"}
+          }
+        }
+      }
     }
   ],
   "$defs": {
+    "place": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": -100, "maximum": 100}},
     "size": {
       "description": "Width and height.",
       "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 4096}
@@ -86,6 +145,18 @@
           "properties": {
             "kind": {"const": "streak", "description": "A drop along the picture, for sparks and trails: the head is at the top."},
             "head": {"$ref": "#/$defs/share", "default": 0.2, "description": "Where it is widest, from the top."}
+          }
+        },
+        {
+          "title": "cracks", "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {
+            "kind": {"const": "cracks", "description": "Lines that run out from the middle and split, for broken ground and ice. The same numbers with another `width` give the light around the same lines."},
+            "arms": {"type": "integer", "minimum": 1, "maximum": 32, "default": 9},
+            "reach": {"$ref": "#/$defs/share", "default": 0.95, "description": "Of the longest; 1 is the border."},
+            "width": {"type": "number", "minimum": 0.001, "maximum": 1, "default": 0.03, "description": "From the line to nothing, in the middle of the picture; it gets thinner on the way out."},
+            "branches": {"$ref": "#/$defs/share", "default": 0.35, "description": "How often a line splits."},
+            "bend": {"$ref": "#/$defs/share", "default": 0.5, "description": "How far it strays from its way."},
+            "seed": {"$ref": "#/$defs/seed"}
           }
         },
         {

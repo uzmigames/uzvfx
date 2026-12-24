@@ -27,8 +27,9 @@ explicit_package_bases = true
 cache_dir = ".zig-cache/mypy"
 
 [[tool.mypy.overrides]]
-# jsonschema ships no type information; unreal exists only inside the editor.
-module = ["jsonschema", "unreal"]
+# These ship no type information; unreal exists only inside the editor, and those of library/models/low.py only in its
+# own Python.
+module = ["jsonschema", "unreal", "embreex.*", "fast_simplification", "scipy.*", "skimage.*", "xatlas"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

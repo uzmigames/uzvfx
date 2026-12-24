@@ -375,14 +375,15 @@ private:
     void CheckInput(const std::string& path, const std::string& type, const Value& value, std::set<std::string>& textures) {
         const auto* form = std::get_if<Object>(&value.data);
         const Value* texture = form ? Find(*form, "texture") : nullptr;
-        if (type == "texture" || type == "channel" || type == "flipbook") {
+        if (type == "texture" || type == "channel" || type == "flipbook" || type == "book") {
+            const bool whole = type == "texture" || type == "book";
             const Value* channel = form ? Find(*form, "channel") : nullptr;
-            if (!texture || (type != "texture") != (channel != nullptr)) {
-                Error(kEffect, path, type == "texture" ? "must be {\"texture\": id}" : "must be {\"texture\": id, \"channel\": name}");
+            if (!texture || whole == (channel != nullptr)) {
+                Error(kEffect, path, whole ? "must be {\"texture\": id}" : "must be {\"texture\": id, \"channel\": name}");
                 return;
             }
             textures.insert(AsText(*texture));
-            if (type == "flipbook" && AsText(m_assets.at(AsText(*texture))->at("kind")) != "flipbook") Error(kEffect, path, "'" + AsText(*texture) + "' is a texture, not a flipbook");
+            if ((type == "flipbook" || type == "book") && AsText(m_assets.at(AsText(*texture))->at("kind")) != "flipbook") Error(kEffect, path, "'" + AsText(*texture) + "' is a texture, not a flipbook");
             if (!channel) return;
             for (const auto& [slot, name] : AsObject(m_assets.at(AsText(*texture))->at("channels"))) {
                 if (name == *channel) return;

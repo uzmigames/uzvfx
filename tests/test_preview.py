@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from tests.fixtures import variety
+from tests.fixtures import lit, parity, variety
 from tests.program import BRAZIER, change, report
 
 
@@ -115,6 +115,23 @@ def test_every_renderer_draws_without_debug_messages(tmp_path: Path) -> None:
     assert parts["only mark"]["light"] < 0  # the scorched floor is darker
     assert parts["shell no fresnel"]["light"] > parts["material shell"]["light"]
     assert parts["puff no flipbook"]["light"] > parts["material puff"]["light"]
+
+
+def test_simulated_sheets_and_reliefs_draw(tmp_path: Path) -> None:
+    def parts(folder: Path) -> dict[str, float]:
+        result = report("preview", folder, "--out", folder.with_suffix(".out"), "--breakdown", "--validate")
+        known = ("nothing uses", "is unusual", "leave the box")
+        assert not [w for w in result["warnings"] if not any(text in w["message"] for text in known)]
+        return {part["shows"]: part["light"] * part["coverage"] for part in result["breakdown"]}
+
+    light = parts(lit.write(tmp_path / "lit"))
+    whole = light["material molten"]
+    assert light["molten no seams"] < whole and light["molten no gloss"] < whole and light["molten no rim"] < whole
+    assert abs(light["molten no carved"] - whole) > 0.02 * whole
+    assert light["cloud no burn"] < light["material cloud"]
+    light = parts(parity.write(tmp_path / "parity"))
+    assert light["smoke_book no burn"] < light["material smoke_book"]
+    assert light["fire_book no fire_book"] != light["material fire_book"] > 0
 
 
 def refuse(folder: Path, out: Path) -> dict[str, Any]:

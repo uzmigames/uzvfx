@@ -20,12 +20,57 @@ must come from another tool.
 
 | Source | Good for | State |
 |---|---|---|
-| **UzVFX generators** (on the GPU, over the render base) | tiling noise (Perlin, Worley, curl), radial shapes, rings, streaks, erosion masks, flow maps, ramps | to be built, task 3 |
-| **UzVFX smoke and fire baker** (optional) | flipbook with motion vectors and light from several directions, without Houdini | only if Blender is not enough, task 13 |
-| **Blender** | slash arcs, rings, cones, shards, debris; smoke and fire simulation to flipbook | used in Assets3D; its simulation was not tested here |
+| **UzVFX generators** (`uzvfx generate`) | tiling noise, radial shapes, rings, streaks, erosion masks, flow maps, ramps | built |
+| **UzVFX simulator** (`uzvfx generate`, on the GPU) | flipbooks of fire, blasts, smoke and dust with motion vectors and the light on them | built (F-045) |
+| **`library/meshes.py`** | rings, domes, funnels, spikes: what a line of code can say | built |
+| **`library/models`**, with TRELLIS.2 | rock, ice, roots, bones, craters: what is grown or broken | built (F-046) |
+| **Blender** | its simulation of smoke and fire | not needed: ours answers in seconds and lives in the source of the effect |
 | **Houdini** | better pyro, motion vectors, six-way, vertex animation | blocked by the licence |
 | **UzPainter** | painted detail for lit debris and props | available |
 | **PoE2, Lost Ark** | study only | **never** as a source |
+
+## F-045 — Our own simulation makes the smoke and the fire
+
+`uzvfx generate` runs a gas on the GPU from a JSON source: sources of heat, smoke and fuel, lift, swirl, drag, turbulence, a floor, a loop. It writes two sheets.
+
+| Sheet | Red | Green | Blue | Alpha |
+|---|---|---|---|---|
+| `<name>.png` | heat | cover | movement to the right | movement down |
+| `<name>_light.png` | faces right | faces down | light that comes through, from four sides | – |
+
+The layer `smoke_book` blends two frames along the movement and lights them, and `burn` adds the light of what is hot. The movement is spread past the outline of the cloud: with zero there, every edge
+is seen twice between two frames.
+
+| Rule for a source | Why |
+|---|---|
+| A burst grows to about e^((outward · seconds + fuel · expansion) / 3) times its first radius | the first tries filled the picture and were cut at its border |
+| Many small rough jets, little expansion | one round source makes a smooth balloon |
+| A hot source gives little smoke | its smoke hides its fire |
+| Speeds of a few cells per step at the most | a strong `spin` or `swirl` breaks up into noise |
+| 4 × 4 frames of 512 for what is big and slow, 8 × 8 of 256 for a burst | sharpness against time |
+
+- **Evidence:** `tests/test_generate.py`; the seven sources with a `simulation` in `library/textures/`. A sheet of 2048 takes seconds on an RTX 4090.
+- **Against:** the bytes are the same on one card only; another card may round differently. So the hash of a sheet is not checked across machines.
+- **Confidence:** high for what the tests check; the look was judged by eye.
+
+## F-046 — Meshes that are grown or broken come from a picture
+
+The owner asked on 2026-12-24 to take over the way of Assets3D: a picture of one object, TRELLIS.2 on this computer, a light mesh with a baked relief.
+
+```text
+words ─► picture ─► high (16 to 97 million triangles) ─► light mesh + relief
+         GPT        TRELLIS.2 of Assets3D, unchanged     library/models/low.py, on the processor
+```
+
+| Choice | Why |
+|---|---|
+| **An effect needs 250 to 2,600 triangles**, a prop 6,000 and more | many pieces fly at once, for a second |
+| **One picture per piece: where it faces, openness, height; no colour** | the effect gives the colour. The same stone is basalt, lava or ice, and height drives the light in its cracks |
+| **The light mesh is taken from a new skin**, not from the high | the high has tunnels and loose sheets. Taken from it directly, the reduction to 800 stopped at 22,763 triangles; from the skin it reached 800, closed |
+| **The high is read as it comes, onto a grid of 0.75 cells per pixel of the relief** | the cleaner of Assets3D needs 11 GiB of the graphics card, and ran out of memory on the two largest pieces. On the processor each piece took 12 to 238 s, and none failed |
+| **What nothing outside can see is dropped before the relief is made** | a high is often a hollow shell with a second wall inside. The rays met that wall, and the skull had holes |
+| **The relief is told against the frame that the shader finds by itself** | no tangents in the mesh, and the same result in our renderer and in Unreal |
+| **GLB and relief are kept in git** | the high is not the same on another card, and takes minutes |
 
 ## Starter library (proposal)
 

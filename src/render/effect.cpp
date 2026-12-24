@@ -203,7 +203,7 @@ private:
                 }
                 const std::string& texture = AsText(AsObject(given).at("texture"));
                 input.texture = IndexOf(m_out.textures, texture);
-                input.sheet = type == "flipbook";
+                input.sheet = type == "flipbook" || type == "book";
                 if (const json::Value* channel = Find(AsObject(given), "channel")) {
                     for (const auto& [slot, holds] : *m_channels.at(texture)) {
                         if (holds == *channel) input.channel = static_cast<int>(std::string_view("rgba").find(slot));
@@ -327,6 +327,7 @@ private:
         renderer.color = Read(source, "color", Constant(1, 1, 1), place);
         renderer.intensity = Read(source, "intensity", Constant(1), place);
         renderer.radius = Read(source, "radius", Constant(1), place);
+        if (const json::Value* smoke = Find(source, "on_smoke")) renderer.onSmoke = std::get<bool>(smoke->data);
         return renderer;
     }
 

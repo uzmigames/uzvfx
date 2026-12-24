@@ -139,7 +139,7 @@ float4 MaterialPS(Varying i) : SV_Target {
     float view, scene;
     Place(i, frame, view, scene);
     Particle a = ReadParticle(i.pair.x), b = ReadParticle(i.pair.y);
-    float opacity = lerp(a.opacity, b.opacity, i.share);
+    float strength = lerp(a.opacity, b.opacity, i.share);
     float3 tint = lerp(a.color, b.color, i.share);
 
     Layer l;
@@ -148,6 +148,9 @@ float4 MaterialPS(Varying i) : SV_Target {
     l.source = 1;
     l.shape = l.fade = l.cover = 1;
     l.color = 1;
+    l.glow = 0;
+    l.bump = l.uv0 * 2 - 1;
+    l.gloss = 0;
     l.offset = 0;
     l.age = lerp(a.age, b.age, i.share);
     l.seconds = lerp(a.seconds, b.seconds, i.share);
@@ -155,23 +158,30 @@ float4 MaterialPS(Varying i) : SV_Target {
     l.start_frame = a.start_frame;
     l.view_depth = view;
     l.scene_depth = scene;
-    l.view = normalize(frame.eye - i.position);
+    l.position = i.position - frame.eye;
+    l.view = -normalize(l.position);
     l.normal = normalize(i.normal);
     if (kTwoSided && dot(l.normal, l.view) < 0) l.normal = -l.normal;
     RunLayers(l, i.pair, i.share);
 
-    opacity = saturate(l.shape * l.fade * opacity);
-    float3 color = max(l.color * tint, 0);
+    float opacity = saturate(l.shape * l.fade * strength);
+    float3 color = max(l.color * tint, 0), own = max(l.glow, 0);
     float hides = kBlend == kCover ? opacity * saturate(l.cover) : opacity;
-    if (kSmoke) l.normal = RoundNormal(i.position - frame.eye, l.uv0, float2(!kRibbon, 1));
-    if (kLit) color *= SceneLight(frame, i.position, l.normal, kSmoke ? hides : -1);
+    // Along a ribbon it does not turn.
+    if (kSmoke) l.normal = RoundNormal(l.position, l.uv0, l.bump * float2(!kRibbon, 1));
+    if (kLit) {
+        const bool solid = kBlend == kSolid || kBlend == kMasked;
+        color *= SceneLight(frame, i.position, l.normal, kSmoke ? hides : -1, solid);
+        if (!kSmoke && l.gloss > 0) color += SceneShine(frame, i.position, l.normal, 1 - saturate(l.gloss), solid);
+    }
+    if (kBlend == kCover) return float4(color * opacity + own * saturate(l.fade * strength), hides);
+    color += own;
     if (kBlend == kSolid) return float4(color, 1);
     if (kBlend == kMasked) {
         if (opacity < 0.3333) discard;
         return float4(color, 1);
     }
-    if (kBlend == kCover) return float4(color * opacity, hides);
-    if (kBlend == kDistort) return float4(l.offset * float2(1, -1) / (2 * view * float2(frame.tan_x, frame.tan_y)) * saturate(lerp(a.opacity, b.opacity, i.share)), 0, 0);
+    if (kBlend == kDistort) return float4(l.offset * float2(1, -1) / (2 * view * float2(frame.tan_x, frame.tan_y)) * saturate(strength), 0, 0);
     return float4(color, opacity);
 }
 

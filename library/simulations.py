@@ -1,0 +1,239 @@
+"""Writes the sources of the simulated smoke and fire, library/textures/<name>.json, each with its many small jets.
+
+    python -B -m library.simulations
+
+What the numbers mean: schemas/texture.schema.json. How to choose them: docs/analysis/uzvfx-foundation, F-045.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+from pathlib import Path
+from typing import Any
+
+Json = dict[str, Any]
+Range = tuple[float, float]
+
+
+def jet(way: tuple[float, float, float], at: tuple[float, float, float], radius: float, speed: float) -> Json:
+    push = [round(speed * part, 2) for part in way]
+    return {"at": [round(part, 3) for part in at], "radius": round(radius, 3), "push": push}
+
+
+def around(count: int, seed: int, high: float, speed: float, up: float, radius: Range, off: float) -> list[Json]:
+    """Jets in a ring, outwards and as much as `up` upwards."""
+    dice, made = random.Random(seed), []
+    for i in range(count):
+        angle = 2 * math.pi * (i + dice.uniform(-0.35, 0.35)) / count
+        fast, rise = dice.uniform(0.5, 1.25), dice.uniform(0.1, 1.4) * up
+        x, y = math.cos(angle), math.sin(angle)
+        made.append(jet((x, y, rise), (x * off, y * off, high + off * 0.6 * rise), dice.uniform(*radius), speed * fast))
+    return made
+
+
+def ball(count: int, seed: int, high: float, speed: float, radius: Range, off: float) -> list[Json]:
+    """Jets in all directions."""
+    dice, made = random.Random(seed), []
+    for i in range(count):
+        z = 1 - 2 * (i + 0.5) / count
+        angle, side = i * 2.39996 + dice.uniform(-0.4, 0.4), math.sqrt(1 - z * z)
+        fast = dice.uniform(0.5, 1.25)
+        x, y = side * math.cos(angle), side * math.sin(angle)
+        made.append(jet((x, y, z), (x * off, y * off, high + off * z), dice.uniform(*radius), speed * fast))
+    return made
+
+
+def turning(count: int, low: float, high: float, spin: float, up: float, uneven: float) -> list[Json]:
+    """Rings one over the other, wider above, that keep the air turning."""
+    made = []
+    for i in range(count):
+        ring = round(low + (high - low) * (i / count) ** 1.3, 3)
+        place = {"at": [0, 0, round(0.04 + 0.9 * i / count, 3)], "ring": ring, "radius": 0.03}
+        made.append({**place, "spin": spin, "push": [0, 0, up], "lumps": 14, "uneven": uneven})
+    return made
+
+
+def each(jets: list[Json], **more: float) -> list[Json]:
+    return [{**one, **more} for one in jets]
+
+
+BURST: Json = {
+    "seconds": 1.2,
+    "begin": 0.03,
+    "pace": 1.7,
+    "cells": 192,
+    "swirl": 0.45,
+    "drag": 3,
+    "fade": 0.5,
+    "turbulence": {"strength": 14, "size": 0.06, "speed": 1},
+    "fire": {"rate": 5, "heat": 1.3, "smoke": 0.8, "expansion": 0.7, "ignition": 0.05},
+    "look": {"thickness": 40, "glow": 7, "shade": 0.7, "scatter": 0.5},
+}
+HOT: Json = {"to": 0.05, "fuel": 1.5, "heat": 1.3, "smoke": 0.06, "uneven": 0.8, "lumps": 22}
+CORE: Json = {"radius": 0.06, **HOT, "uneven": 1.2, "lumps": 14}
+COLD: Json = {"to": 0.05, "heat": 0.4, "smoke": 1, "uneven": 0.8, "lumps": 22}
+FINE, WIDE = (0.02, 0.038), (0.022, 0.042)
+
+SIMULATIONS: dict[str, Json] = {
+    # A blast on the ground, from the side.
+    "blast": {
+        **BURST,
+        "floor": 0.06,
+        "seed": 6,
+        "lift": 1.4,
+        "cooling": 0.9,
+        "sources": [
+            {"at": [0, 0, 0.11], **CORE, "outward": 50},
+            *each(around(22, 6, 0.1, 9, 0.7, FINE, 0.07), **HOT),
+            *each(around(11, 7, 0.13, 7.2, 2.2, FINE, 0.04), **HOT),
+        ],
+    },
+    # A ball of fire in the air.
+    "fireball": {
+        **BURST,
+        "seed": 9,
+        "lift": 1,
+        "cooling": 1.1,
+        "sources": [
+            {"at": [0, 0, 0.48], **CORE, "outward": 45},
+            *each(ball(30, 3, 0.48, 6, (0.02, 0.036), 0.06), **HOT),
+        ],
+    },
+    # Smoke or dust that opens and thins out.
+    "puff": {
+        **{key: value for key, value in BURST.items() if key != "fire"},
+        "seconds": 2,
+        "fade": 0.8,
+        "seed": 12,
+        "lift": 0.4,
+        "cooling": 8,
+        "sources": [
+            {"at": [0, 0, 0.48], "radius": 0.09, **COLD, "lumps": 12, "outward": 34},
+            *each(ball(26, 6, 0.48, 5, WIDE, 0.06), **COLD),
+        ],
+    },
+    # A fire that burns on, without a seam.
+    "campfire": {
+        "seconds": 1.8,
+        "begin": 1,
+        "overlap": 0.5,
+        "cells": 192,
+        "depth": 0.75,
+        "floor": 0.03,
+        "seed": 5,
+        "lift": 9,
+        "swirl": 0.25,
+        "drag": 1.2,
+        "cooling": 2.6,
+        "fade": 3,
+        "turbulence": {"strength": 6, "size": 0.07, "speed": 2},
+        "fire": {"rate": 3.5, "heat": 1.7, "smoke": 0.2, "expansion": 0.3, "ignition": 0.05},
+        "look": {"thickness": 10, "glow": 6, "shade": 0.6, "scatter": 0.5},
+        "sources": [
+            {
+                "at": [0, 0, 0.04],
+                "radius": 0.16,
+                "flat": 0.25,
+                "fuel": 0.7,
+                "heat": 0.5,
+                "smoke": 0.1,
+                "uneven": 0.9,
+                "lumps": 8,
+            }
+        ],
+    },
+    # Thick smoke over a fire, without a seam.
+    "column": {
+        "columns": 4,
+        "rows": 4,
+        "seconds": 1.6,
+        "begin": 1.6,
+        "overlap": 0.6,
+        "cells": 176,
+        "depth": 0.75,
+        "floor": 0.02,
+        "seed": 5,
+        "lift": 9,
+        "swirl": 0.4,
+        "drag": 1.4,
+        "cooling": 1,
+        "fade": 1.3,
+        "turbulence": {"strength": 7, "size": 0.06, "speed": 2},
+        "fire": {"rate": 3, "heat": 1.6, "smoke": 0.9, "expansion": 0.15, "ignition": 0.05},
+        "look": {"thickness": 60, "glow": 12, "shade": 0.7, "scatter": 0.5},
+        "sources": [
+            {
+                "at": [0, 0, 0.035],
+                "radius": 0.05,
+                "flat": 0.4,
+                "fuel": 0.7,
+                "heat": 0.7,
+                "smoke": 0.35,
+                "uneven": 0.9,
+                "lumps": 18,
+            }
+        ],
+    },
+    # Dust that turns and rises, without a seam.
+    "whirl": {
+        "columns": 4,
+        "rows": 4,
+        "seconds": 2.4,
+        "begin": 2.5,
+        "overlap": 0.8,
+        "cells": 176,
+        "depth": 0.75,
+        "floor": 0.02,
+        "seed": 5,
+        "lift": 0,
+        "swirl": 0.08,
+        "drag": 0.2,
+        "cooling": 5,
+        "fade": 0.7,
+        "turbulence": {"strength": 1.5, "size": 0.08, "speed": 2},
+        "look": {"thickness": 30, "shade": 0.7, "scatter": 0.5},
+        "sources": [
+            *turning(12, 0.05, 0.17, 5, 0.55, 0.3),
+            {"at": [0, 0, 0.04], "ring": 0.07, "radius": 0.04, "smoke": 0.8, "uneven": 0.9, "lumps": 16},
+        ],
+    },
+    # Dust that a blow drives over the ground, from above.
+    "shock": {
+        "view": "top",
+        "seconds": 0.9,
+        "begin": 0.03,
+        "pace": 1.6,
+        "cells": 224,
+        "depth": 0.25,
+        "floor": 0.02,
+        "seed": 7,
+        "lift": 0.3,
+        "weight": 0.5,
+        "swirl": 0.35,
+        "drag": 2.8,
+        "cooling": 9,
+        "fade": 1.6,
+        "turbulence": {"strength": 5, "size": 0.06, "speed": 1},
+        "look": {"thickness": 70, "glow": 30, "shade": 0.7, "scatter": 0.5},
+        "sources": [
+            {"at": [0, 0, 0.04], "ring": 0.12, "radius": 0.03, "to": 0.05, "smoke": 0.8, "uneven": 1, "lumps": 16},
+            *each(around(40, 5, 0.045, 8, 0.03, (0.014, 0.026), 0.12), to=0.06, smoke=1, uneven=0.7, lumps=26),
+        ],
+    },
+}
+
+
+def text(simulation: Json) -> str:
+    """The file: one line for each value and each source."""
+    lines = [f'    "{key}": {json.dumps(value)}' for key, value in simulation.items() if key != "sources"]
+    sources = ",\n".join("      " + json.dumps(source) for source in simulation["sources"])
+    lines.append(f'    "sources": [\n{sources}\n    ]')
+    return '{\n  "size": [2048, 2048],\n  "simulation": {\n' + ",\n".join(lines) + "\n  }\n}\n"
+
+
+if __name__ == "__main__":
+    for name, simulation in SIMULATIONS.items():
+        file = Path(__file__).resolve().parent / "textures" / f"{name}.json"
+        file.write_text(text(simulation), encoding="utf-8", newline="\n")

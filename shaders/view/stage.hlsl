@@ -79,17 +79,6 @@ float Shadow(Frame frame, float3 from, float3 to, float reach, float hard) {
     return open * open * (3 - 2 * open);
 }
 
-// Light that a glossy surface throws towards `view`, for one unit of light (GGX, with the visibility of Hammon).
-float Gloss(float3 normal, float3 to, float3 view, float rough) {
-    float nl = saturate(dot(normal, to)), nv = saturate(abs(dot(normal, view)) + 1e-4);
-    float3 middle = normalize(to + view);
-    float nh = saturate(dot(normal, middle)), a = rough * rough, a2 = a * a;
-    float spread = a2 / (3.14159 * pow(nh * nh * (a2 - 1) + 1, 2));
-    float seen = 0.5 / max(lerp(2 * nl * nv, nl + nv, a), 1e-4);
-    float fresnel = 0.04 + 0.96 * pow(1 - saturate(dot(to, middle)), 5);
-    return spread * seen * fresnel * nl;
-}
-
 float3 Lit(Frame frame, float3 position, float3 normal, float3 albedo, float rough, float open) {
     float3 view = normalize(frame.eye - position);
     float3 soft = lerp(frame.ground, frame.sky, normal.z * 0.5 + 0.5) * open;
@@ -99,7 +88,7 @@ float3 Lit(Frame frame, float3 position, float3 normal, float3 albedo, float rou
     StructuredBuffer<PointLight> lights = ResourceDescriptorHeap[c.lights];
     for (uint i = 0; i < frame.light_count; ++i) {
         PointLight p = lights[frame.first_light + i];
-        if (!(frame.emitters >> p.emitter & 1)) continue;
+        if (!(frame.emitters >> (p.emitter & 31) & 1)) continue;
         float3 to = p.position - position;
         float away = length(to), metres = max(away * away * 1e-4, 1e-3), reach = away * away / (p.radius * p.radius);
         float window = saturate(1 - reach * reach);
@@ -184,7 +173,7 @@ float4 AirPS(Solid i) : SV_Target {
     StructuredBuffer<PointLight> lights = ResourceDescriptorHeap[c.lights];
     for (uint n = 0; n < frame.light_count; ++n) {
         PointLight p = lights[frame.first_light + n];
-        if (!(frame.emitters >> p.emitter & 1)) continue;
+        if (!(frame.emitters >> (p.emitter & 31) & 1)) continue;
         float3 to = p.position - frame.eye;
         float along = dot(to, toward), miss2 = max(dot(to, to) - along * along, 0), miss = sqrt(miss2 + 400);
         float window = saturate(1 - miss2 / (p.radius * p.radius));

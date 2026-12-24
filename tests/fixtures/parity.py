@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from tests.fixtures import variety
-from tests.fixtures.brazier_assets import dome_mesh
+from tests.fixtures.brazier_assets import dome_mesh, noise, png
 
 PLATE = 400  # centimetres above the floor
 ACROSS, ALONG = 160, 185  # between two cells, to the right and up in the picture
@@ -33,9 +33,48 @@ def use(name: str, **inputs: Any) -> Json:
     return {"layer": f"layer.{name}", "inputs": inputs}
 
 
+def books(cell: int = 32, grid: int = 4) -> dict[str, tuple[bytes, dict[str, str]]]:
+    """The two sheets of a simulation (`uzvfx generate`): a cloud that grows, turns to the right and cools."""
+    size = cell * grid
+    body, light = bytearray(), bytearray()
+    for y in range(size):
+        for x in range(size):
+            time = (y // cell * grid + x // cell) / (grid * grid - 1)
+            u, v = (x % cell + 0.5) / cell * 2 - 1, (y % cell + 0.5) / cell * 2 - 1
+            lump = noise((u + 1) / 2, (v + 1) / 2, 4, 7)
+            inside = max(0.0, min(1.0, (0.5 + 0.35 * time - math.hypot(u, v)) * 4 + lump - 0.5))
+            body += bytes(
+                round(p) for p in (255 * inside * lump * (1 - time * 0.6), 255 * inside, 128 + 30 * v, 128 - 22 * u)
+            )
+            light += bytes(round(p) for p in (128 + 90 * u * inside, 128 + 90 * v * inside, 255 * (0.4 + 0.6 * lump)))
+    return {
+        "book": (
+            png(size, size, 4, bytes(body)),
+            {"r": "temperature", "g": "density", "b": "motion_x", "a": "motion_y"},
+        ),
+        "book_light": (png(size, size, 3, bytes(light)), {"r": "normal_x", "g": "normal_y", "b": "light"}),
+    }
+
+
+def relief(size: int = 64) -> bytes:
+    """Of a mesh, as library/models makes it: waves that run to the right and down, open and high on their backs."""
+    pixels = bytearray()
+    for y in range(size):
+        for x in range(size):
+            a, b = 2 * math.pi * 4 * (x + 0.5) / size, 2 * math.pi * 3 * (y + 0.5) / size
+            high = (2 + math.sin(a) + math.sin(b)) / 4
+            faces = (128 - 60 * math.cos(a), 128 - 60 * math.cos(b))
+            pixels += bytes(round(p) for p in (*faces, 255 * (0.3 + 0.7 * high), 255 * high))
+    return png(size, size, 4, bytes(pixels))
+
+
+BOOK = {"book": {"texture": "book"}, "mirror": 1, "pace": 0.7}
+SMOKE = {"light": {"texture": "book_light"}, "thickness": 0.8, "relief": 1.2, "shade": 0.9}
+
+
 def cells() -> dict[str, tuple[Json, Json]]:
     """By name the material, and what its emitter has beside the usual."""
-    fine, noise = {"texture": "noise", "channel": "noise_fine"}, {"texture": "noise", "channel": "noise"}
+    fine, coarse = {"texture": "noise", "channel": "noise_fine"}, {"texture": "noise", "channel": "noise"}
     sample, ramp = (
         use("sample_channel", map=fine),
         use("ramp", gradient={"texture": "fire_ramp"}, intensity=1.5, offset=0),
@@ -48,7 +87,7 @@ def cells() -> dict[str, tuple[Json, Json]]:
         "wobble": (
             {
                 "blend": "alpha",
-                "layers": [use("wobble", noise=noise, tile=[0.6, 0.5], speed=[0, -0.7], strength=0.22), sample, ramp],
+                "layers": [use("wobble", noise=coarse, tile=[0.6, 0.5], speed=[0, -0.7], strength=0.22), sample, ramp],
             },
             {},
         ),
@@ -74,6 +113,7 @@ def cells() -> dict[str, tuple[Json, Json]]:
             },
             {},
         ),
+        "sweep": ({"blend": "alpha", "layers": [use("sweep", head=0.8, tail=0.7, thin=1.6)]}, {"rotation": 15}),
         "ramp": (
             {
                 "blend": "additive",
@@ -91,7 +131,14 @@ def cells() -> dict[str, tuple[Json, Json]]:
         "coverage": ({"blend": "cover", "layers": [sample, disc, ramp, use("coverage", value=0.5)]}, {}),
         "refraction": ({"blend": "distort", "layers": [sample, disc, use("refraction", strength=12)]}, {}),
         "fresnel": (
-            {"blend": "additive", "two_sided": False, "layers": [use("fresnel", power=1.5, least=0.1)]},
+            {
+                "blend": "additive",
+                "two_sided": False,
+                "layers": [
+                    use("fresnel", power=1.5, least=0.1),
+                    use("rim", color=[0.4, 0.1, 0.9], power=2, inside=0.2),
+                ],
+            },
             {"render": {"kind": "mesh", "mesh": "dome"}, "color": [0.2, 0.8, 0.5]},
         ),
         "masked": ({"blend": "masked", "layers": [sample, disc, ramp]}, {}),
@@ -107,10 +154,21 @@ def cells() -> dict[str, tuple[Json, Json]]:
         "ribbon": (
             {
                 "blend": "alpha",
-                "layers": [use("sample_channel", map=noise), ramp, use("opacity", value={"curve": "leave"})],
+                "layers": [use("sample_channel", map=coarse), ramp, use("opacity", value={"curve": "leave"})],
             },
             {"render": {"kind": "ribbon"}, "size": 40},
         ),
+        "smoke_book": (
+            {
+                "blend": "cover",
+                "layers": [
+                    use("smoke_book", **BOOK, **SMOKE),
+                    use("burn", gradient={"texture": "fire_ramp"}, intensity=2, cooled={"curve": "cool"}),
+                ],
+            },
+            {"color": [0.3, 0.4, 0.6], "opacity": 0.9, "rotation": 25},
+        ),
+        "fire_book": ({"blend": "additive", "layers": [use("fire_book", **BOOK), ramp]}, {"start_frame": 2.5}),
     }
 
 
@@ -169,6 +227,7 @@ def effect(alone: bool = False) -> Json:
             "erode": {"interpolation": "smooth", "keys": [[0, 0.1], [1, 0.9]]},
             "shift": {"interpolation": "linear", "keys": [[0, -0.2], [1, 0.2]]},
             "leave": {"interpolation": "smooth", "keys": [[0, 1], [1, 0]]},
+            "cool": {"interpolation": "linear", "keys": [[0, 0], [1, 0.3]]},
             **curves,
         },
         "phases": [{"id": "main", "kind": "cast", "start": 0, "duration": 1}],
@@ -184,6 +243,35 @@ def write(folder: Path, alone: bool = False) -> Path:
     (folder / "models/dome.glb").write_bytes(mesh)
     dome = {"id": "dome", "kind": "mesh", "file": "models/dome.glb", "origin": variety.OWN}
     manifest["assets"].append({**dome, "sha256": hashlib.sha256(mesh).hexdigest()})
+    for name, (picture, channels) in books().items():
+        (folder / f"textures/{name}.png").write_bytes(picture)
+        sheet = {"kind": "flipbook", "file": f"textures/{name}.png", "color_space": "linear", "channels": channels}
+        frames = {"columns": 4, "rows": 4, "frames": 16, "fps": 12, "loop": False}
+        entry = {"id": name, **sheet, **frames, "origin": variety.OWN}
+        manifest["assets"].append({**entry, "sha256": hashlib.sha256(picture).hexdigest()})
+    waves = relief()
+    (folder / "textures/waves.png").write_bytes(waves)
+    channels = {"r": "normal_x", "g": "normal_y", "b": "light", "a": "height"}
+    entry = {"id": "waves", "kind": "texture", "file": "textures/waves.png", "color_space": "linear", "tiling": False}
+    entry |= {"channels": channels, "origin": variety.OWN, "sha256": hashlib.sha256(waves).hexdigest()}
+    manifest["assets"].append(entry)
+    numbers = {name: "float" for name in ("mirror", "pace", "thickness", "relief", "shade")}
+    for entry in (
+        variety.layer("smoke_book", "SmokeBook", "source", {"book": "book", "light": "texture", **numbers}),
+        variety.layer("fire_book", "FireBook", "source", {"book": "book", "mirror": "float", "pace": "float"}),
+        variety.layer("burn", "Burn", "color", {"gradient": "texture", "intensity": "float", "cooled": "float"}),
+        variety.layer("sweep", "Sweep", "shape", {"head": "float", "tail": "float", "thin": "float"}),
+        variety.layer("rim", "Rim", "color", {"color": "float3", "power": "float", "inside": "float"}),
+        variety.layer("gloss", "Gloss", "source", {"least": "float", "most": "float"}),
+        variety.layer("carved", "Carved", "source", {"maps": "texture", "strength": "float", "hollow": "float"}),
+        variety.layer(
+            "seams", "Seams", "color", {"color": "float3", "level": "float", "soft": "float", "flicker": "float"}
+        ),
+    ):
+        file = str(entry["file"])
+        code = (variety.LAYERS / Path(file).name).read_bytes().replace(b"\r\n", b"\n")
+        (folder / file).write_bytes(code)
+        manifest["assets"].append({**entry, "sha256": hashlib.sha256(code).hexdigest()})
     manifest.update(id="attacks/parity", name="Parity")
     (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (folder / "effect.json").write_text(json.dumps(effect(alone)), encoding="utf-8")

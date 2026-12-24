@@ -27,7 +27,7 @@ constexpr char kRoundNormal[] = {
 constexpr int kMostNumbers = 16;  ///< Four dynamic parameters of four numbers.
 /// Of targets/niagara/masters.py: one more when it makes another material of the same recipe. A master that a project
 /// has already is not made again, and this gives the new one another name.
-constexpr int64_t kMakers = 2;
+constexpr int64_t kMakers = 3;
 
 /// In the order of gpu::BlendMode, as Unreal names them.
 constexpr const char* kBlends[] = {"Opaque", "Masked", "Translucent", "Additive", "AlphaComposite", "Translucent"};
@@ -40,6 +40,16 @@ bool Mentions(std::string_view text, std::string_view word) {
     const auto part = [&](size_t at) { return at < text.size() && (std::isalnum(static_cast<unsigned char>(text[at])) || text[at] == '_'); };
     for (size_t at = text.find(word); at != std::string_view::npos; at = text.find(word, at + 1)) {
         if (!part(at - 1) && !part(at + word.size())) return true;
+    }
+    return false;
+}
+
+/// Whether a layer gives `field` a value of its own.
+bool Writes(std::string_view text, std::string_view field) {
+    const std::string name = "." + std::string(field);
+    for (size_t at = text.find(name); at != std::string_view::npos; at = text.find(name, at + 1)) {
+        const size_t next = text.find_first_not_of(" *+-/", at + name.size());
+        if (next < text.size() && text[next] == '=' && text[next + 1] != '=') return true;
     }
     return false;
 }
@@ -100,7 +110,7 @@ MaterialUse Materials::Make(const render::Material& material, Host host) {
         if (host == Host::Ribbon) input("along", "uv1");
         code += host == Host::Ribbon ? "l.uv = uv.xy;\nl.uv0 = float2(along.x, uv.y);\n" : "l.uv = l.uv0 = uv.xy;\n";
     }
-    code += "l.source = 1;\nl.shape = l.fade = l.cover = 1;\nl.color = 1;\nl.offset = 0;\n";
+    code += "l.source = 1;\nl.shape = l.fade = l.cover = 1;\nl.color = 1;\nl.glow = 0;\nl.bump = l.uv0 * 2 - 1;\nl.gloss = 0;\nl.offset = 0;\n";
     // What no layer reads costs nothing: it does not get an input.
     const auto field = [&](const char* name, const char* is, const char* otherwise) {
         const bool used = *is && mentions(name);
@@ -118,8 +128,14 @@ MaterialUse Materials::Make(const render::Material& material, Host host) {
         if (distorts || mentions("view_depth")) input("view_depth", "view_depth");
         code += std::string("l.view_depth = ") + (distorts || mentions("view_depth") ? "view_depth" : "0") + ";\n";
     }
-    field("normal", host == Host::Decal ? "" : "normal", "float3(0, 0, 1)");
+    const bool ribbon = host == Host::Ribbon, smoke = host == Host::Smoke || (ribbon && render::IsSmoke(material, render::Renderer::Kind::Ribbon));
+    const bool bends = !smoke && material.lit && std::any_of(spaces.begin(), spaces.end(), [&](const auto& space) { return Writes(m_files.at(space.first), "normal"); });
+    if (bends && host == Host::Decal) throw package::PackageError("effect.json", "material '" + material.id + "' bends the surface under a decal, which the materials for Unreal cannot do yet");
+    // That of the mesh, and not of the pixel, which cannot be asked for by what gives it.
+    field("normal", host == Host::Decal ? "" : "vertex_normal", "float3(0, 0, 1)");
+    field("position", host == Host::Decal ? "" : "from_camera", "0");
     field("view", "view", "float3(0, 0, 1)");
+    code += "l.normal = normalize(l.normal);\n";
     if (material.twoSided) code += "if (dot(l.normal, l.view) < 0) l.normal = -l.normal;\n";
 
     Object vectors, textures;
@@ -171,6 +187,14 @@ MaterialUse Materials::Make(const render::Material& material, Host host) {
         input("dynamic_" + std::to_string(i), "dynamic", {{"index", int64_t{i}}, {"names", Array(names.begin() + i * 4, names.begin() + i * 4 + 4)}});
     }
 
+    // What a Custom node gives beside its result.
+    Array outputs;
+    const auto output = [&](const char* name, int64_t count, const std::string& value) {
+        outputs.emplace_back(Object{{"name", name}, {"numbers", count}});
+        code += std::string(name) + " = " + value + ";\n";
+    };
+    const bool bumps = smoke && mentions("bump"), glows = !distorts && mentions("glow");
+
     // The end of `MaterialPS` in shaders/review/draw.hlsl, for each blend mode of Unreal.
     if (!distorts) input("tint", "color");
     input("strength", "opacity");
@@ -181,23 +205,36 @@ MaterialUse Materials::Make(const render::Material& material, Host host) {
         code += "return float4(-l.offset / (2 * l.view_depth * ResolvedView.ViewSizeAndInvSize.xy * 0.00023) * saturate(strength), 0, 1);\n";
     } else {
         code += "float opacity = saturate(l.shape * l.fade * strength);\nfloat3 color = max(l.color * tint, 0);\n";
-        code += material.blend == BlendMode::Cover ? "return float4(color * opacity, opacity * saturate(l.cover));\n" : "return float4(color, opacity);\n";
+        const bool cover = material.blend == BlendMode::Cover;
+        if (cover) code += "color *= opacity;\n";
+        if (bumps) output("faces", 2, "l.bump");
+        if (bends) output("faces", 3, "l.normal");
+        if (!smoke && material.lit && mentions("gloss")) {
+            output("dull", 1, "1 - saturate(l.gloss)");
+            output("shine", 1, "l.gloss > 0 ? 0.5 : 0");
+        }
+        const std::string own = std::string("max(l.glow, 0)") + (cover ? " * saturate(l.fade * strength)" : "");
+        if (glows && material.lit) output("own_light", 3, own);
+        else if (glows) code += "color += " + own + ";\n";
+        code += cover ? "return float4(color, opacity * saturate(l.cover));\n" : "return float4(color, opacity);\n";
     }
 
     // Where the light meets it, when that is not the surface itself.
-    const bool ribbon = host == Host::Ribbon, smoke = host == Host::Smoke || (ribbon && render::IsSmoke(material, render::Renderer::Kind::Ribbon));
     json::Value normal;
     if (smoke) {
         Array places{Object{{"name", "at"}, {"is", "from_camera"}}, Object{{"name", "uv"}, {"is", "uv"}}};
         if (ribbon) places.emplace_back(Object{{"name", "along"}, {"is", "uv1"}});
-        const std::string ball = "struct Of_normal {\n" + std::string(kRoundNormal, sizeof(kRoundNormal)) + "} own;\nreturn own.RoundNormal(at, ";
-        normal = Object{{"code", ball + (ribbon ? "float2(along.x, uv.y), float2(0, 1));\n" : "uv.xy, float2(1, 1));\n")}, {"inputs", std::move(places)}};
+        if (bumps) places.emplace_back(Object{{"name", "faces"}, {"is", "faces"}});
+        const std::string place = ribbon ? "float2(along.x, uv.y)" : "uv.xy", faces = bumps ? "faces.xy" : "(" + place + " * 2 - 1)";
+        normal = Object{{"code", "struct Of_normal {\n" + std::string(kRoundNormal, sizeof(kRoundNormal)) + "} own;\nreturn own.RoundNormal(at, " + place + ", " + faces + (ribbon ? " * float2(0, 1));\n" : ");\n")}, {"inputs", std::move(places)}};
+    } else if (bends) {
+        normal = Object{{"code", "return faces;\n"}, {"inputs", Array{Object{{"name", "faces"}, {"is", "faces"}}}}};
     } else if (host == Host::Decal && material.lit) {
         normal = Object{{"code", "return float3(0, 0, 1);\n"}, {"inputs", Array{}}};
     }
 
     Object master{{"makers", kMakers}, {"blend", kBlends[static_cast<size_t>(material.blend)]}, {"decal", host == Host::Decal}, {"distorts", distorts}, {"lit", material.lit}, {"smoke", smoke}, {"normal", std::move(normal)},
-                  {"two_sided", material.twoSided}, {"code", std::move(code)}, {"inputs", std::move(inputs)}};
+                  {"two_sided", material.twoSided}, {"code", std::move(code)}, {"inputs", std::move(inputs)}, {"outputs", std::move(outputs)}};
     static constexpr const char* kNames[] = {"Solid", "Masked", "Alpha", "Glow", "Cover", "Distort"};
     const std::string name = std::string("M_UZV_") + kNames[static_cast<size_t>(material.blend)] + "_" + Sha256Hex(json::WriteCanonical(json::Value(master))).substr(0, 12);
     master["name"] = name;

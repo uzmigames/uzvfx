@@ -111,10 +111,10 @@ Mesh with scrolling masks and fresnel for the shape; distortion inside; particle
 
 | Practice | What it gives | Without a licence |
 |---|---|---|
-| Pyro → Labs Flipbook Textures: final colour, separate alphas, light from several directions, motion vectors, depth in one render [S5] | fire, smoke, explosion | Blender smoke and fire to flipbook; later our own GPU baker (F-040) |
+| Pyro → Labs Flipbook Textures: final colour, separate alphas, light from several directions, motion vectors, depth in one render [S5] | fire, smoke, explosion | our own simulator (F-045) |
 | Simulate more than needed, then choose and stretch the best part; a loop needs a longer source than the result [S7] | rhythm and clean loops | the same rule applies to any source |
 | Vertex animation textures | broken rock, cloth, liquid as a mesh | Blender simulation exported as positions; not in version 1 |
-| Procedural meshes with coordinates along the motion | slash, spiral, ring | generators in UzVFX and Blender |
+| Procedural meshes with coordinates along the motion | slash, spiral, ring | `library/meshes.py` |
 
 ## 6. Unreal practice (Epic, 5.9)
 

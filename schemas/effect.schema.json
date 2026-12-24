@@ -476,7 +476,8 @@
           "title": "light", "type": "object", "additionalProperties": false, "required": ["kind", "color", "intensity", "radius"],
           "properties": {
             "kind": {"const": "light"}, "color": {"$ref": "#/$defs/color"}, "intensity": {"$ref": "#/$defs/scalar", "description": "Candela."},
-            "radius": {"$ref": "#/$defs/positive", "description": "Centimetres."}
+            "radius": {"$ref": "#/$defs/positive", "description": "Centimetres."},
+            "on_smoke": {"type": "boolean", "default": true, "description": "false: it lights only what is solid. For a light inside smoke, which would shine there as a ball."}
           }
         }
       ]

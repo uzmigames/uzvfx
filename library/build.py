@@ -19,11 +19,12 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from library.kit import CHANNELS, STAGES, TILING, Json, Sample
+from library.kit import CHANNELS, LIGHT, RELIEF, RELIEF_CHANNELS, SHEETS, STAGES, TILING, Json, Sample
 from library.meshes import MESHES
 
 LIBRARY = Path(__file__).resolve().parent
 REPOSITORY = LIBRARY.parent
+SIMULATOR = ("shaders/generate/fluid.hlsl", "src/generate/simulate.cpp")
 PROGRAM = REPOSITORY / "zig-out" / "bin" / "uzvfx.exe"
 CONVENTIONS = {"length": "cm", "time": "s", "angle": "deg", "up": "+Z", "forward": "+X", "handedness": "left"}
 
@@ -68,7 +69,10 @@ def layer(name: str, text: str) -> Json:
         if argument.endswith("_sampler"):
             continue
         if argument.endswith(("_channel", "_sheet")):
-            inputs[-1]["type"] = "channel" if argument.endswith("_channel") else "flipbook"
+            last = inputs[-1]["type"]
+            inputs[-1]["type"] = (
+                "channel" if argument.endswith("_channel") else "flipbook" if last == "channel" else "book"
+            )
             continue
         inputs.append({"name": argument, "type": "texture" if kind == "Texture2D" else kind})
     own = {"license": "own", "source": f"shaders/layers/{name}.hlsl", "tool": "uzvfx"}
@@ -76,14 +80,30 @@ def layer(name: str, text: str) -> Json:
     return {**entry, "stage": STAGES[name], "layer_version": 1, "inputs": inputs, "origin": own}
 
 
+def of_model(name: str) -> Json:
+    return {"license": "own", "source": f"library/models/{name}.jpg", "tool": "TRELLIS.2 and library/models/low.py"}
+
+
 def texture(name: str, out: Path) -> tuple[Json, bytes]:
+    if name.endswith(RELIEF):
+        piece = name.removesuffix(RELIEF)
+        entry: Json = {"id": name, "kind": "texture", "file": f"textures/{name}.png", "color_space": "linear"}
+        data = (LIBRARY / "models" / f"{piece}.png").read_bytes()
+        return {**entry, "channels": RELIEF_CHANNELS, "tiling": False, "origin": of_model(piece)}, data
     source = LIBRARY / "textures" / f"{name}.json"
+    beside = "" if source.exists() else LIGHT
+    source = source.with_stem(name.removesuffix(beside))
     text = source.read_bytes().replace(b"\r\n", b"\n")
-    picture = out / "textures" / f"{name}-{hashlib.sha256(text).hexdigest()[:12]}.png"
+    made = json.loads(text)
+    # Another simulator makes other pictures. The two sheets of one simulation come from the same run.
+    maker = b"".join((REPOSITORY / file).read_bytes() for file in SIMULATOR) if "simulation" in made else b""
+    picture = out / "textures" / f"{source.stem}-{hashlib.sha256(text + maker).hexdigest()[:12]}.png"
     if not picture.exists():
         picture.parent.mkdir(parents=True, exist_ok=True)
         program("generate", source, "--out", picture)
-    ramp = "ramp" in json.loads(text)
+    if simulation := made.get("simulation"):
+        return sheet(name, source.stem, simulation, beside), picture.with_stem(picture.stem + beside).read_bytes()
+    ramp = "ramp" in made
     entry = {
         "id": name,
         "kind": "texture",
@@ -94,6 +114,25 @@ def texture(name: str, out: Path) -> tuple[Json, bytes]:
         "origin": {"license": "own", "source": f"library/textures/{name}.json", "tool": "uzvfx"},
     }
     return entry, picture.read_bytes()
+
+
+def sheet(name: str, source: str, simulation: Json, beside: str) -> Json:
+    """The entry of one of the two sheets of a simulation. It plays in the time that it was simulated in."""
+    columns, rows = simulation.get("columns", 8), simulation.get("rows", 8)
+    loop = simulation.get("overlap", 0) > 0
+    return {
+        "id": name,
+        "kind": "flipbook",
+        "file": f"textures/{name}.png",
+        "color_space": "linear",
+        "channels": SHEETS[beside],
+        "columns": columns,
+        "rows": rows,
+        "frames": columns * rows,
+        "fps": round((columns * rows - (not loop)) / simulation["seconds"], 4),
+        "loop": loop,
+        "origin": {"license": "own", "source": f"library/textures/{source}.json", "tool": "uzvfx"},
+    }
 
 
 def build(name: str, out: Path) -> Path:
@@ -112,8 +151,10 @@ def build(name: str, out: Path) -> Path:
     for used in sorted(set(named(sample.effect, "texture"))):
         add(*texture(used, out))
     for used in sorted(set(named(sample.effect, "mesh"))):
+        model = LIBRARY / "models" / f"{used}.glb"
         own = {"license": "own", "source": "library/meshes.py", "tool": "python"}
-        add({"id": used, "kind": "mesh", "file": f"models/{used}.glb", "origin": own}, MESHES[used]())
+        origin, data = (of_model(used), model.read_bytes()) if model.exists() else (own, MESHES[used]())
+        add({"id": used, "kind": "mesh", "file": f"models/{used}.glb", "origin": origin}, data)
     manifest = {
         "format": "uzvc",
         "version": 1,

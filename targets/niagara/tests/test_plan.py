@@ -90,8 +90,19 @@ def test_what_is_lit_says_how(checks: dict[str, tuple[Json, Json]]) -> None:
         for material in plan["materials"]
     }
     smoke = {name for name, master in masters.items() if master["smoke"]}
-    assert smoke == {"MI_Lit_Far", "MI_Lit_Near", "MI_Lit_Thin", "MI_Lit_Trail_Ribbon"}
+    assert smoke == {"MI_Lit_Cloud", "MI_Lit_Far", "MI_Lit_Near", "MI_Lit_Thin", "MI_Lit_Trail_Ribbon"}
+    # Only what a layer gives comes out of the node beside its result.
+    beside = {name: [output["name"] for output in master["outputs"]] for name, master in masters.items()}
+    assert beside.pop("MI_Lit_Cloud") == ["faces", "own_light"]
+    assert beside.pop("MI_Lit_Molten") == ["faces", "dull", "shine", "own_light"]
+    assert not any(beside.values())
+    faces = masters["MI_Lit_Cloud"]["normal"]
+    assert "RoundNormal(at, uv.xy, faces.xy)" in faces["code"] and faces["inputs"][-1]["is"] == "faces"
     assert all("RoundNormal(at, " in masters[name]["normal"]["code"] for name in smoke)
+    # What bends the normal is given that of the mesh, not the one that it makes.
+    molten = masters["MI_Lit_Molten"]
+    assert molten["normal"]["code"] == "return faces;\n" and molten["outputs"][0]["numbers"] == 3
+    assert {"vertex_normal", "from_camera"} <= {entry["is"] for entry in molten["inputs"]}
     assert masters["MI_Lit_Mark_Decal"]["normal"]["code"] == "return float3(0, 0, 1);\n"
     assert masters["MI_Lit_Glass_Mesh"]["normal"] is None and masters["MI_Lit_Stone"]["normal"] is None
 
@@ -106,6 +117,18 @@ def test_a_light_reaches_what_is_seen_through_only_where_something_is_lit(tmp_pa
         return [r["properties"]["bAffectsTranslucency"] for r in renderers if r["kind"] == "Light"]
 
     assert reaches(BRAZIER) == [True]
+    shutil.copytree(BRAZIER, tmp_path / "solid")
+    lamp = next(
+        e
+        for e in json.loads((BRAZIER / "effect.json").read_text("utf8"))["emitters"]
+        if e["render"][0]["kind"] == "light"
+    )
+
+    def leave_smoke(effect: Json) -> None:
+        next(e for e in effect["emitters"] if e["id"] == lamp["id"])["render"][0]["on_smoke"] = False
+
+    change(tmp_path / "solid", "effect.json", leave_smoke)
+    assert reaches(tmp_path / "solid") == [False]
     shutil.copytree(BRAZIER, tmp_path / "effect")
     change(tmp_path / "effect", "effect.json", lambda effect: effect["materials"]["smoke"].pop("lighting"))
     assert reaches(tmp_path / "effect") == [False]
@@ -359,6 +382,26 @@ def test_a_material_that_wants_too_much_from_its_particles_is_refused(tmp_path: 
     result = run("check", changed(tmp_path / "effect", crowd), "--target", "niagara")
     errors = json.loads(result.stdout)["errors"]
     assert result.returncode != 0 and "takes 17 numbers that differ between particles" in errors[0]["message"]
+
+
+def test_the_relief_of_a_mesh_is_for_whatever_has_a_normal(tmp_path: Path) -> None:
+    def carved(material: str, blend: str) -> Path:
+        folder = lit.write(tmp_path / material / "effect")
+        change(
+            folder,
+            "effect.json",
+            lambda effect: effect["materials"].update({material: {**effect["materials"]["molten"], "blend": blend}}),
+        )
+        return folder
+
+    made = plan_of(carved("trail", "solid"))
+    names = {material["name"]: material["master"] for material in made["materials"]}
+    ribbon = next(m for m in made["masters"] if m["name"] == names["MI_Lit_Trail_Ribbon"])
+    assert ribbon["normal"]["code"] == "return faces;\n"
+    assert [output["name"] for output in ribbon["outputs"]] == ["faces", "dull", "shine", "own_light"]
+    result = run("check", carved("mark", "alpha"), "--target", "niagara")
+    errors = json.loads(result.stdout)["errors"]
+    assert result.returncode != 0 and "bends the surface under a decal" in errors[0]["message"]
 
 
 def as_read(wanted: Json) -> Json:

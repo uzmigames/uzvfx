@@ -79,6 +79,26 @@ def test_masks_and_flow(tmp_path: Path) -> None:
     assert 126 < max((x * x + y * y) ** 0.5 for x, y in pairs) < 129
 
 
+def test_cracks_run_out_from_the_middle_and_the_width_does_not_move_them(tmp_path: Path) -> None:
+    lines = {"kind": "cracks", "arms": 8, "width": 0.04, "seed": 3}
+    channels = {"r": lines, "g": lines | {"width": 0.2}, "b": lines | {"seed": 4}}
+    result, out = make(tmp_path, {"size": [128, 128], "channels": channels})
+    assert not result["tiling"]
+    picture = Picture(out)
+    assert min(picture.at(0.5, 0.5)) > 200
+    red, green, blue = (bytes(b for row in picture.rows for b in row[c::3]) for c in range(3))
+    assert (
+        red != blue and all(wide >= thin for thin, wide in zip(red, green, strict=True)) and sum(green) > 2 * sum(red)
+    )
+    # All around, thinner on the way out, and never cut at the border.
+    lit = [(i % 128 - 63.5, i // 128 - 63.5) for i, value in enumerate(red) if value > 40]
+    assert all(any(x * a + y * b > 30 for x, y in lit) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    near = sum((x * x + y * y) ** 0.5 < 20 for x, y in lit) / 20**2
+    far = sum(40 < (x * x + y * y) ** 0.5 < 60 for x, y in lit) / (60**2 - 40**2)
+    assert near > 3 * far
+    assert not any(red[i] for i in range(128 * 128) if i % 128 in (0, 127) or i // 128 in (0, 127))
+
+
 def test_a_ramp_is_saved_as_srgb(tmp_path: Path) -> None:
     stops = [[0, 0, 0, 0], [0.5, 0.5, 0.2, 0], [1, 1, 1, 1]]
     result, out = make(tmp_path, {"size": [257, 4], "ramp": {"stops": stops}})
@@ -86,6 +106,73 @@ def test_a_ramp_is_saved_as_srgb(tmp_path: Path) -> None:
     ramp = Picture(out)
     assert ramp.at(0, 0) == (0, 0, 0) and ramp.at(0.999, 0.9) == (255, 255, 255)
     assert ramp.at(128.5 / 257, 0.5) == (188, 124, 0)  # 0.5 and 0.2 of light
+
+
+FIRE = {
+    "columns": 4,
+    "rows": 2,
+    "cells": 32,
+    "seconds": 0.7,
+    "lift": 4,
+    "fire": {"rate": 5},
+    "sources": [{"at": [0, 0, 0.15], "radius": 0.15, "heat": 1, "smoke": 1, "fuel": 0.5}],
+}
+LATE = {"at": [0, 0, 0.5], "radius": 0.1, "from": 0.4, "to": 0.4}
+
+
+def simulated(folder: Path, **changes: Any) -> tuple[dict[str, Any], list[list[bytes]], list[list[bytes]]]:
+    """The report, and by frame the channels of both sheets."""
+    result, out = make(folder, {"size": [128, 64], "simulation": FIRE | changes})
+    sheets = []
+    for picture in (Picture(out), Picture(out.with_name("texture_light.png"))):
+        assert (picture.width, picture.height) == (128, 64)
+        c = picture.channels
+        cells = [
+            [row[x * 32 * c : (x + 1) * 32 * c] for row in picture.rows[y * 32 : y * 32 + 32]]
+            for y in (0, 1)
+            for x in range(4)
+        ]
+        sheets.append([[bytes(b"".join(cell)[i::c]) for i in range(c)] for cell in cells])
+    return result, sheets[0], sheets[1]
+
+
+def height(cover: bytes) -> float:
+    """Where the middle of what covers is, from 0 at the lower edge to 1."""
+    return 1 - sum(value * (i // 32 + 0.5) / 32 for i, value in enumerate(cover)) / sum(cover)
+
+
+def test_smoke_and_fire_rise_and_say_which_way(tmp_path: Path) -> None:
+    result, body, light = simulated(tmp_path)
+    assert (result["columns"], result["rows"], result["frames"], result["loop"]) == (4, 2, 8, False)
+    assert len(body[0]) == 4 and len(light[0]) == 3
+    heights = [height(frame[1]) for frame in body[1:]]
+    assert heights == sorted(heights) and heights[-1] > heights[0] + 0.1
+    heat, cover, _, down = body[4]
+    middle = max(range(len(cover)), key=lambda i: cover[i])
+    assert max(heat) > 60 and cover[middle] > 150 and down[middle] < 120  # up in the picture is less than 128
+    # From the side where the light comes in: the left border of the cloud faces left, and its middle is darker.
+    row = middle // 32 * 32
+    seen = [x for x in range(32) if cover[row + x] > 60]
+    assert light[4][0][row + seen[0]] < 118 < 138 < light[4][0][row + seen[-1]]
+    assert light[4][2][row + sum(seen) // len(seen)] < light[4][2][row + seen[0]]
+
+
+def test_a_simulation_can_loop_be_seen_from_above_and_stand_on_a_floor(tmp_path: Path) -> None:
+    result, body, _ = simulated(tmp_path, begin=0.5, overlap=0.35)
+    assert result["loop"]
+
+    def apart(a: bytes, b: bytes) -> int:
+        return sum(abs(x - y) for x, y in zip(a, b, strict=True))
+
+    steps = [apart(body[i][1], body[(i + 1) % 8][1]) for i in range(8)]
+    assert steps[-1] <= max(steps[:-1]) * 1.2
+    hot = [{"at": [0, 0, 0.3], "radius": 0.2, "heat": 20}]
+    _, body, _ = simulated(tmp_path, sources=hot, cooling=10)
+    assert max(body[1][0]) > 60, "what is very hot is not cold after one step"
+    _, body, _ = simulated(tmp_path, view="top", depth=0.5)
+    assert 0.4 < height(body[-1][1]) < 0.6
+    _, body, _ = simulated(tmp_path, floor=0.25, lift=-4)
+    assert not any(body[-1][1][32 * 25 :]), "nothing under the floor"
 
 
 @pytest.mark.parametrize(
@@ -96,6 +183,12 @@ def test_a_ramp_is_saved_as_srgb(tmp_path: Path) -> None:
         ({"size": [64, 64], "channels": {"r": CLOUDS | {"octaves": 9}}}, "/channels/r/octaves", ""),
         ({"size": [64, 9000], "channels": {"r": CLOUDS}}, "/size/1", ""),
         ({"size": [8, 8], "ramp": {"stops": [[0, 0, 0, 0], [0.5, 1, 1, 1]]}}, "/ramp/stops", "the last at 1"),
+        ({"size": [128, 128], "simulation": FIRE}, "/size", "4x2 square frames"),
+        ({"size": [32, 32], "simulation": FIRE | {"columns": 1, "rows": 1}}, "/simulation/columns", "does not move"),
+        ({"size": [128, 64], "simulation": FIRE | {"cells": 1000}}, "/simulation/cells", ""),
+        ({"size": [4096, 2048], "simulation": FIRE | {"columns": 2, "rows": 1}}, "/size", "more than 1024 pixels"),
+        ({"size": [128, 64], "simulation": FIRE | {"fire": {}}}, "/simulation/sources/0/fuel", "nothing burns"),
+        ({"size": [128, 64], "simulation": FIRE | {"sources": [LATE]}}, "/simulation/sources/0/to", "before it begins"),
         ({"size": [8, 8], "ramp": {"stops": [[0, 0, 0, 0], [0, 1, 1, 1], [1, 1, 1, 1]]}}, "/ramp/stops/1", "not after"),
     ],
 )

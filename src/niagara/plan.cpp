@@ -1106,7 +1106,7 @@ private:
                 // Unreal asks for care with it, because each such light costs more: only where a material of this effect needs it.
                 const auto shows = [](const render::Material& one) { return one.lit && !gpu::WritesDepth(one.blend); };
                 properties["bUseInverseSquaredFalloff"] = true;
-                properties["bAffectsTranslucency"] = std::any_of(m_effect.materials.begin(), m_effect.materials.end(), shows);
+                properties["bAffectsTranslucency"] = renderer.onSmoke && std::any_of(m_effect.materials.begin(), m_effect.materials.end(), shows);
                 break;
             }
         }

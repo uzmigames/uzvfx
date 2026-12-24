@@ -118,7 +118,8 @@ std::string EncodePng(uint32_t width, uint32_t height, uint32_t channels, std::s
         char* line = lines.data() + (row + 1) * y;
         const std::byte* here = pixels.data() + row * y;
         *line++ = 2;
-        for (size_t i = 0; i < row; ++i) line[i] = static_cast<char>(std::to_integer<int>(here[i]) - (y > 0 ? std::to_integer<int>(here[i - row]) : 0));
+        const std::byte* above = y > 0 ? here - row : nullptr;
+        for (size_t i = 0; i < row; ++i) line[i] = static_cast<char>(std::to_integer<int>(here[i]) - (above ? std::to_integer<int>(above[i]) : 0));
     }
     uLongf size = compressBound(static_cast<uLong>(lines.size()));
     std::string packed(size, '\0');

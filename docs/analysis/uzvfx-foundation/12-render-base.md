@@ -124,3 +124,12 @@ Evidence: [evidence/render-core-spike.json](evidence/render-core-spike.json) and
 - **Evidence:** `tests/test_view.py`; `TestPlayer`, `TestOrbit`, `TestBody` and `TestDevice` in `tests/native_tests.cpp`.
 - **Not there:** a root that moves, several copies at once, sound, saving a changed parameter.
 - **Confidence:** high for what the tests check; the look of the set was judged by eye.
+
+## F-047 — A changed header did not rebuild every file that includes it
+
+- **What happened:** the window crashed with a damaged heap, in the release build only. It held objects built before and after a change of `Renderer` in `effect.h`.
+- **Cause:** Zig 0.15.2 writes into the record of a library only the headers of the sources that it really compiled in that run. A source taken from the cache leaves its headers out, and a later change of
+  them goes unseen. Files taken in by `#embed` are never recorded.
+- **Cure:** `build.zig` gives every library a mark with the hash of all headers, and every source the hash of the files that it embeds.
+- **Evidence:** the crash went away in a build from an empty cache; since then a touched header rebuilds what it should.
+- **Confidence:** high for the symptom and the cure; the cause was read from the records that Zig left.

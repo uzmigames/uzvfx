@@ -151,7 +151,7 @@ void Recorder::Take(const Simulation& simulation) {
                 for (const Particle& particle : alive) {
                     const float age = particle.Age(), strength = std::max(0.0f, renderer.intensity.Number(age, particle.identity));
                     const Vec3 color = renderer.color.Vector(age, particle.identity) * Now(particle, particle.color) * strength;
-                    lights.push_back({particle.position, std::max(renderer.radius.Number(age, particle.identity), 0.01f), color, static_cast<uint32_t>(e)});
+                    lights.push_back({particle.position, std::max(renderer.radius.Number(age, particle.identity), 0.01f), color, static_cast<uint32_t>(e) | (renderer.onSmoke ? 0 : kNotOnSmoke)});
                 }
                 continue;
             }
