@@ -37,6 +37,7 @@ FRAMES = {
     "conformance-share": ONCE,
     "conformance-surface": ONCE,
     "conformance-loop": [1, 2, 15, 29, 30, 31, 32, 45, 60, 61, 91],
+    "conformance-seam": [200, 479, 480, 481, 482, 500, 659, 660, 661, 662, 959, 960, 961, 962],
 }
 # The uneven steps jump over the end of the effect and over the seam of the loop.
 EVEN, UNEVEN = [1], [1, 2, 2, 3, 1, 1, 4]
@@ -56,8 +57,8 @@ BORN = {name: {"UZV.Born": "float"} for name, e in EMITTERS.items() if "from" in
 AGES = {"UniqueID": "int", "Age": "float", "Lifetime": "float"}
 # A particle may be there or not when it is born or dies in this very moment.
 MOMENT = 0.1 / 60
-# Always one particle, and never two: the next one of the loop comes when the last one goes.
-RELAY = "pulse"
+# From its first birth on always one particle, and never two: the next one of the loop comes when the last one goes.
+RELAYS = ("pulse", "vigil", "watch")
 LOCAL = [name for name, e in EMITTERS.items() if e["space"] == "local"]
 # Born where Unreal's own dice say. The larger one of them has the smaller error of chance.
 ANYWHERE = {name: 3 / math.sqrt(e["spawn"]["count"]) for name, e in EMITTERS.items() if name.startswith("husk")}
@@ -311,7 +312,7 @@ def judge(systems: list[Json], ours: dict[str, list[list[Json]]]) -> dict[str, d
         for frame, emitters in played["frames"].items():
             for name, theirs in emitters.items():
                 found = compare(name, ours[name][int(frame) - 1], born(theirs))
-                if name == RELAY:
+                if name in RELAYS and int(frame) / 60 > EMITTERS[name]["spawn"].get("delay", 0) + MOMENT:
                     found["relay"] = abs(len(theirs["Age"]) - 1)
                 if played["steps"] != EVEN:
                     found = {f"uneven {key}": value for key, value in found.items()}

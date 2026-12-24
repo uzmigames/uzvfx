@@ -37,6 +37,7 @@ constexpr char kClock[] = "Emitter.LoopedAge", kFirstStep[] = "Emitter.UZV.First
 constexpr char kPhase[] = "Emitter.UZV.Phase", kPhaseAtBirth[] = "Particles.UZV.Phase", kOffset[] = "Particles.UZV.Offset", kFacing[] = "Particles.UZV.Facing", kOwner[] = "Particles.UZV.Owner";
 constexpr char kOrientation[] = "Particles.UZV.Orientation", kSpun[] = "Particles.UZV.Spun", kTurning[] = "Particles.UZV.Turning";
 // Who asks for chance, times the first number of `kMix`: this turn of the emitter, a particle, and the emitter itself.
+constexpr char kBurst[] = "Emitter.UZV.Burst", kBornIn[] = "Particles.UZV.Burst";
 constexpr char kTurn[] = "Emitter.UZV.Turn", kIdentity[] = "Particles.UZV.Identity", kSeed[] = "Emitter.UZV.Seed";
 constexpr char kStep[] = "Engine.DeltaTime", kVelocity[] = "Particles.Velocity";
 // Of a particle that comes from another emitter. Its leader's numbers begin with Lead.
@@ -278,11 +279,28 @@ public:
         if (!m_atBirth.empty()) all.emplace_back(Set(kBirth, std::move(m_atBirth)));
         for (Value& module : m_birthModules) all.push_back(std::move(module));
         if (!m_first.empty()) all.emplace_back(Set(kBirth, std::move(m_first)));
-        all.emplace_back(EpicModule(kLife, "ParticleState", {}));
+        if (const int turns = Turns(); turns > 0) {
+            all.emplace_back(Set(kBirth, {Give(kBornIn, Link("int", kBurst))}));
+            all.emplace_back(EpicModule(kLife, "ParticleState", {Give("Kill Particles When Lifetime Has Elapsed", Bool(false))}));
+            // Once nothing emits any more no turn comes, and its age ends it.
+            const std::string relieved = std::string(kBurst) + " - " + kBornIn + " >= " + std::to_string(turns);
+            all.emplace_back(EpicModule(kLife, "KillParticles", {Give("Kill Particles", Expression("bool", relieved + " || Particles.Age >= Particles.Lifetime + 0.01"))}));
+        } else {
+            all.emplace_back(EpicModule(kLife, "ParticleState", {}));
+        }
         for (Value& module : m_leading) all.push_back(std::move(module));
         if (!m_inLife.empty()) all.emplace_back(Set(kLife, std::move(m_inLife)));
         for (Value& module : m_lifeModules) all.push_back(std::move(module));
         return all;
+    }
+
+    /// For how many whole turns of a loop a burst lives, or 0. In the step in which it goes the burst of a later turn takes
+    /// its place. Its age and the clock of the emitter are sums of many steps with roundings of their own, and by them a
+    /// frame could be left between the two. So it goes by the count of the bursts.
+    int Turns() const {
+        if (!m_clock.loop || m_leader || m_source.continuous || m_emitter.life.form != Setting::Form::Constant) return 0;
+        const double turns = m_emitter.life.from[0] / m_clock.period, whole = std::round(turns);
+        return whole >= 1 && std::abs(turns - whole) < 1e-4 ? static_cast<int>(whole) : 0;
     }
 
     /// About how many are alive at once.
@@ -403,6 +421,7 @@ private:
         const std::string late = before + " <= " + Hlsl(start - period);
         const bool closes = !m_source.continuous && m_clock.loop && start > 0;
         if (m_turnChance) modules.emplace_back(Set(kEmitterUpdate, {Give(kTurn, Expression("int", Multiplied(Mixed(SeedOf(m_source), closes ? "(" + late + " ? Emitter.LoopCount - 1 : Emitter.LoopCount)" : "Emitter.LoopCount"))))}));
+        if (Turns() > 0) modules.emplace_back(Set(kEmitterUpdate, {Give(kBurst, Expression("int", clock + " > " + Hlsl(start) + " ? Emitter.LoopCount : Emitter.LoopCount - 1"))}));
         if (!m_inEmitter.empty()) modules.emplace_back(Set(kEmitterUpdate, std::move(m_inEmitter)));
         if (m_source.continuous) {
             Use("spawn.rate");

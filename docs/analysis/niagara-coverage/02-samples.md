@@ -59,7 +59,7 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 
 ## Fifth wave: states on a creature, and spells that mix (`phase2j`)
 
-The first five are what a creature carries. The game moves `amount` from 0 to 1 and back; the body in the preview stands in for it. On the card they cost 0.03 to 0.07 ms at 1080p, and the storm spark with all three elements 0.2 ms. The export writes what covers the body as one overlay material, and what is born on it as births on the skin of the character. In Unreal, births by share and births on a mesh of the package are proven; the skin of a character and its cover are written but not seen there yet: `phase2j` 1.3.
+The first five are what a creature carries. The game moves `amount` from 0 to 1 and back; the body in the preview stands in for it. On the card they cost 0.03 to 0.07 ms at 1080p, and the storm spark with all three elements 0.2 ms. The export writes what covers the body as one overlay material, and what is born on it as births on the skin of the character. In Unreal `burning`, `frozen`, `poisoned` and `electrocuted` give our pictures in all 16 frames, with the skin, the cover and the births on it. `bleeding` is exported, but not compared yet, and `storm-spark` is exported, but not read back: `phase2j` 1.3.
 
 | Sample | Category | What it proves | What it cannot do yet |
 |---|---|---|---|

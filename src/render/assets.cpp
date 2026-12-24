@@ -230,6 +230,8 @@ private:
                 if (index >= positions.count) throw std::runtime_error("has a triangle that names a vertex it does not have");
                 corner[k] = static_cast<uint32_t>(first + index);
             }
+            // As at the tip of a cone: it covers nothing, and engines leave it out.
+            if (Same(corner[0], corner[1]) || Same(corner[1], corner[2]) || Same(corner[2], corner[0])) continue;
             if (mirrored) std::swap(corner[1], corner[2]);
             m_out.indices.insert(m_out.indices.end(), corner, corner + 3);
             if (normals) continue;
@@ -239,6 +241,12 @@ private:
         if (!normals) {
             for (size_t i = first; i < m_out.vertices.size(); ++i) m_out.vertices[i].normal = Normalize(m_out.vertices[i].normal, {0, 0, 1});
         }
+    }
+
+    /// Whether two corners lie at one place.
+    bool Same(uint32_t a, uint32_t b) const {
+        const Vec3 way = m_out.vertices[a].position - m_out.vertices[b].position;
+        return way.x == 0 && way.y == 0 && way.z == 0;
     }
 
     Value m_root;

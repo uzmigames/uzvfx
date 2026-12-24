@@ -3,7 +3,7 @@
     python -m tests.fixtures.conformance <folder>
 
 They are made from the files of the variety. In the first one the timed phases and each event become a system of their
-own; the last one is a loop. Emitters whose name ends in _many have so many particles that the GPU simulates them.
+own; the last two are loops. Emitters whose name ends in _many have so many particles that the GPU simulates them.
 """
 
 from __future__ import annotations
@@ -427,12 +427,29 @@ def loop() -> dict[str, Any]:
     }
 
 
+def seam() -> dict[str, Any]:
+    """So long a loop that the rounding of its steps can be seen. What lives for a whole turn hands over to the next."""
+    grow = [{"module": "scale_size", "value": {"curve": "grow"}}]
+    return {
+        **effect(),
+        "duration": 8,
+        "loop": True,
+        "phases": [{"id": "main", "kind": "sustain", "start": 0, "duration": 8}],
+        "emitters": [
+            emitter("vigil", "main", life=8, simulate=grow),
+            emitter("watch", "main", spawn={"count": 1, "delay": 3}, life=8, simulate=grow),
+            emitter("pair", "main", life=16, simulate=grow),
+        ],
+    }
+
+
 EFFECTS = {
     "conformance": effect,
     "conformance-born": born,
     "conformance-share": thinned,
     "conformance-surface": surfaces,
     "conformance-loop": loop,
+    "conformance-seam": seam,
 }
 
 

@@ -2,7 +2,7 @@
 
 The job has "step" ("build" or "read"), "files" (the folder of the package's files) and the recipe. Building and reading
 are two processes, so that what is read comes from the file. Each call of the toolset opens the whole system anew, so
-an emitter is made on a bench: a system with nothing else in it, which is never saved.
+an emitter is made and read on a bench: a system with nothing else in it, which is never saved.
 """
 
 from __future__ import annotations
@@ -72,13 +72,17 @@ def finished(bench: str, name: str) -> Json:
     raise RuntimeError(f"{name} is none of {found}")
 
 
+def empty(path: str, recipe: Json) -> Json:
+    """A new system with what the game sets, and no emitter."""
+    create_system(path)
+    if recipe["users"]:
+        call("System.AddUserVariables", system=ref(path), variablesToAdd=recipe["users"])
+    return ref(path)
+
+
 def build(path: str, recipe: Json, mark: tuple[str, str]) -> Json:
     bench = f"{path}_Bench"
-    system, small = ref(path), ref(bench)
-    for one, place in ((path, system), (bench, small)):
-        create_system(one)
-        if recipe["users"]:
-            call("System.AddUserVariables", system=place, variablesToAdd=recipe["users"])
+    system, small = empty(path, recipe), empty(bench, recipe)
     for emitter in recipe["emitters"]:
         name = emitter["name"]
         build_emitter(small, emitter)
@@ -146,10 +150,18 @@ def read_emitter(system: Json, name: str, recipe: Json | None) -> Json:
     return {"name": name, "properties": properties, "modules": modules, "renderers": renderers}
 
 
+def read_alone(path: str, bench: Json, name: str, recipe: Json | None) -> Json:
+    """A copy of the emitter on the bench is read: of a large system each call would take a second and much memory."""
+    call("System.AddEmitter", system=bench, emitterName=name, templateEmitter=finished(path, name))
+    found = read_emitter(bench, name, recipe)
+    call("System.RemoveEmitter", emitterRef={"system": bench, "emitterName": name})
+    return found
+
+
 def read(path: str, recipe: Json) -> Json:
     if not unreal.EditorAssetLibrary.does_asset_exist(path):
         raise RuntimeError(f"no such asset: {path}")
-    system = ref(path)
+    system, bench = ref(path), empty(f"{path}_Bench", recipe)
     names = [entry["emitterName"] for entry in call("System.GetSystemSummary", system=system)["emitters"]]
     planned = {emitter["name"]: emitter for emitter in recipe["emitters"]}
     users = call("System.GetUserVariables", system=system)["userVariables"]
@@ -157,7 +169,7 @@ def read(path: str, recipe: Json) -> Json:
         "name": path.rsplit("/", 1)[-1],
         "properties": json.loads(call("System.GetSystemData", system=system)["propertyValues"]),
         "users": sorted(users, key=lambda user: str(user["name"])),
-        "emitters": [read_emitter(system, name, planned.get(name)) for name in names],
+        "emitters": [read_alone(path, bench, name, planned.get(name)) for name in names],
     }
 
 

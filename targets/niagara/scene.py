@@ -47,7 +47,7 @@ SETTINGS = (
     "r.AmbientOcclusionLevels 0",
 )
 MOST_WAITS = 3000  # frames of the editor
-MOST_TAKES = 20
+MOST_TAKES = 8
 TAKES_ON_GPU = 4  # every material was there in the second one
 LAST_STEPS = 10  # one in each frame, because Unreal learns some frames later how many particles the GPU has
 COPIES = 5
@@ -269,7 +269,8 @@ class Player:
         if self.body:
             self.body.go(step, self.at(step))
         for i, (system, component) in enumerate(zip(self.systems, self.components, strict=True)):
-            stop = system["stops"]
+            # A game ends a loop before the step in which its event comes, so nothing is born in that one any more.
+            stop = None if system["stops"] is None else system["stops"] - 1
             due = (step if stop is None else min(step, stop)) - system["starts"]
             # A system shows nothing before its first step, which the game does in the frame in which it starts one.
             missing = (1 if due == 0 else due) - self.done[i]
@@ -287,6 +288,15 @@ class Player:
             component.set_paused(True)
 
 
+def apart(steps: list[int], one: list[bytes], other: list[bytes]) -> Generator[str]:
+    """By how much two takes of the same frames differ, and where."""
+    for step, a, b in zip(steps, one, other, strict=True):
+        if a != b:
+            gaps = [abs(x - y) for x, y in zip(array("f", a), array("f", b), strict=True)]
+            where = gaps.index(max(gaps)) // 3
+            yield f"step {step}: {sum(gap > 0 for gap in gaps)} values, {max(gaps):.3g} at most, in pixel {where}"
+
+
 def film(eye: Eye, player: Player, steps: list[int], out: Path, on_gpu: bool) -> Generator[None]:
     """All the frames, again and again until they are those of the time before: a material is compiled when it is seen
     for the first time, and is missing until then. The GPU keeps its particles in another order each time, so with them
@@ -296,6 +306,7 @@ def film(eye: Eye, player: Player, steps: list[int], out: Path, on_gpu: bool) ->
             break
         yield
     before: list[bytes] = []
+    last: list[bytes] = []
     for take in range(1, MOST_TAKES + 1):
         player.restart()
         taken = []
@@ -307,10 +318,10 @@ def film(eye: Eye, player: Player, steps: list[int], out: Path, on_gpu: bool) ->
             eye.show(out / f"frame_{index}.png")
         if taken == before or (on_gpu and take == TAKES_ON_GPU):
             return
-        before = taken
+        last, before = before, taken
         unreal.AutomationLibrary.finish_loading_before_screenshot()
         yield from wait(30)
-    raise RuntimeError("the pictures do not come to rest")
+    raise RuntimeError(f"the pictures do not come to rest: {'; '.join(apart(steps, last, before))}")
 
 
 def run(job: Json) -> Generator[None, None, Json]:

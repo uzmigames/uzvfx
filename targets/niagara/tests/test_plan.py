@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 import shutil
@@ -19,6 +20,7 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parents[1])]
 from plan import DYNAMIC, TYPES, PlanError, differences, recipe  # noqa: E402
 
+from library.meshes import MESHES  # noqa: E402
 from tests.fixtures import conformance, lit, variety  # noqa: E402
 from tests.program import BRAZIER, PROGRAM, change, report, run  # noqa: E402
 
@@ -124,6 +126,20 @@ def test_the_systems_of_an_effect(checks: dict[str, tuple[Json, Json]]) -> None:
     assert len(set(order)) == len(order), "every renderer has a place of its own in the order of drawing"
 
 
+def test_a_triangle_without_an_area_is_not_counted(tmp_path: Path) -> None:
+    """Unreal leaves it out, and the export compares the numbers. An icicle has seven of them at its tip."""
+    folder, file = on_a_mesh(tmp_path / "effect"), tmp_path / "plan.json"
+    mesh = MESHES["icicle"]()
+    (folder / "models/coal_bed.glb").write_bytes(mesh)
+
+    def signed(manifest: Json) -> None:
+        manifest["assets"][2]["sha256"] = hashlib.sha256(mesh).hexdigest()
+
+    change(folder, "manifest.json", signed)
+    report("check", folder, "--target", "niagara", "--plan", file)
+    assert json.loads(file.read_text("utf8"))["meshes"][0]["triangles"] == 2 * 7 * 18 - 7
+
+
 def test_what_is_lit_says_how(checks: dict[str, tuple[Json, Json]]) -> None:
     plan = checks["lit"][1]
     masters = {
@@ -193,7 +209,7 @@ def test_what_the_game_sets_thins_the_births(checks: dict[str, tuple[Json, Json]
     emitters = {emitter["name"]: json.dumps(emitter["modules"]) for emitter in plan["systems"][0]["emitters"]}
     assert "saturate((User.intensity - 0.0) * 1.0)) > 0.0 ?" in emitters["embers"]
     assert "saturate((User.intensity - 2.0) * (-1.0))) > 0.0 ?" in emitters["smoke"]
-    assert all(("KillParticles" in emitters[name]) == (name in ("embers", "smoke")) for name in emitters)
+    assert all(("Particles.UZV.Stays < 0.5" in emitters[name]) == (name in ("embers", "smoke")) for name in emitters)
 
 
 def test_what_the_game_already_has_is_left_out(checks: dict[str, tuple[Json, Json]]) -> None:
@@ -281,6 +297,20 @@ def worked_out(expression: str, **names: int) -> Any:
     for name, value in names.items():
         expression = expression.replace(name.replace("_", "."), f"({value})")
     return eval(expression, {"__builtins__": {}}, {"float": float})
+
+
+def test_what_lives_for_whole_turns_goes_by_their_count(tmp_path: Path) -> None:
+    """Its age and the clock of the emitter are sums of many steps, and round apart: a frame would stay empty."""
+    folder, file = conformance.write(tmp_path / "effect", "conformance-seam"), tmp_path / "plan.json"
+    report("check", folder, "--target", "niagara", "--plan", file)
+    ends = {}
+    for emitter in json.loads(file.read_text("utf8"))["systems"][0]["emitters"]:
+        inputs = {m["module"]: dict(m["inputs"]) for m in emitter["modules"] if "module" in m}
+        assert inputs["ParticleState"]["Kill Particles When Lifetime Has Elapsed"]["value"] is False
+        ends[emitter["name"]] = inputs["KillParticles"]["Kill Particles"]["expression"]
+    left = "Particles.Age >= Particles.Lifetime + 0.01"
+    turns = {"vigil": 1, "watch": 1, "pair": 2}
+    assert ends == {n: f"Emitter.UZV.Burst - Particles.UZV.Burst >= {t} || {left}" for n, t in turns.items()}
 
 
 def test_chance_makes_the_same_particles_as_our_simulator(checks: dict[str, tuple[Json, Json]], tmp_path: Path) -> None:

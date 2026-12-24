@@ -124,6 +124,8 @@ def build_mesh(folder: str, recipe: Json, files: Path) -> None:
     mesh = bring(files / recipe["file"], folder, recipe["name"], bones, options=stack)
     for name in bones:
         save(load(f"{folder}/{name}"))
+        # Particles are born on its skin. No script can ask for an even spread there; a game ticks it in the mesh.
+        unreal.SkeletalMeshEditorSubsystem.set_allow_cpu_access(mesh, True)
     if "sampled" in recipe:
         # Particles are born on it: evenly over its surface, also where the CPU does it.
         mesh.set_editor_properties({"allow_cpu_access": True, "support_uniformly_distributed_sampling": True})
