@@ -73,6 +73,9 @@ public:
     Drawing Draw(uint32_t width, uint32_t height, std::span<const Shot> shots, const std::function<void(size_t shot, const std::vector<std::byte>& light)>& light = {});
     static constexpr uint32_t kDetail = 2;
 
+    /// Milliseconds of the GPU for the effect alone, on a picture of `shot.area` times `kDetail`: the scene is taken off.
+    double Cost(const Shot& shot);
+
     /// Draws a moment over all of `picture`, for a window: measures nothing and reads nothing back.
     void Show(gpu::Commands& commands, const Shot& shot, const Look& look, gpu::Texture& picture);
 
@@ -85,6 +88,7 @@ private:
     struct Constants;
     struct PostConstants;
 
+    double PaintingTime(const Shot& shot);
     Targets& TargetsOf(uint32_t width, uint32_t height);
     std::unique_ptr<Targets> MakeTargets(uint32_t width, uint32_t height);
     /// The scene of `Constants::frame` with the effect in it, bent by what refracts, in `Targets::moved`.

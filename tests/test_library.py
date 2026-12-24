@@ -62,6 +62,11 @@ def test_a_simulation_gives_two_sheets() -> None:
     assert not once["loop"] and once["fps"] == 31.5  # 64 pictures have 63 steps between them
 
 
+def test_a_sheet_of_lines_plays_without_an_end() -> None:
+    bolt = build.texture("bolt", OUT)[0]
+    assert (bolt["kind"], bolt["columns"], bolt["rows"], bolt["loop"], bolt["fps"]) == ("flipbook", 4, 2, True, 24)
+
+
 @pytest.mark.parametrize("name", PIECES)
 def test_a_piece_is_light_and_has_its_relief(name: str) -> None:
     piece, folder = PIECES[name], ROOT / "library" / "models"

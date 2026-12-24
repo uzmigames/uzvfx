@@ -7,6 +7,14 @@
       "title": "channels", "type": "object", "additionalProperties": false, "required": ["size", "channels"],
       "properties": {
         "size": {"$ref": "#/$defs/size"},
+        "sheet": {
+          "description": "Several pictures in one, for a flipbook: each frame is made with another seed. `size` is that of all of them.",
+          "type": "object", "additionalProperties": false, "required": ["columns", "rows"],
+          "properties": {
+            "columns": {"type": "integer", "minimum": 1, "maximum": 16}, "rows": {"type": "integer", "minimum": 1, "maximum": 16},
+            "fps": {"type": "number", "minimum": 1, "maximum": 120, "default": 24}
+          }
+        },
         "channels": {
           "description": "Data, so the texture is linear. Only r: a grey picture. A channel that is not here is black, or opaque for a.",
           "type": "object", "additionalProperties": false, "required": ["r"],
@@ -156,6 +164,16 @@
             "reach": {"$ref": "#/$defs/share", "default": 0.95, "description": "Of the longest; 1 is the border."},
             "width": {"type": "number", "minimum": 0.001, "maximum": 1, "default": 0.03, "description": "From the line to nothing, in the middle of the picture; it gets thinner on the way out."},
             "branches": {"$ref": "#/$defs/share", "default": 0.35, "description": "How often a line splits."},
+            "bend": {"$ref": "#/$defs/share", "default": 0.5, "description": "How far it strays from its way."},
+            "seed": {"$ref": "#/$defs/seed"}
+          }
+        },
+        {
+          "title": "bolt", "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {
+            "kind": {"const": "bolt", "description": "Lightning from the middle of the upper edge to that of the lower one. The same numbers with another `width` give the light around the same lines."},
+            "width": {"type": "number", "minimum": 0.001, "maximum": 1, "default": 0.03, "description": "From the line to nothing, as a share of half the width of the picture."},
+            "branches": {"$ref": "#/$defs/share", "default": 0.35, "description": "How often it splits."},
             "bend": {"$ref": "#/$defs/share", "default": 0.5, "description": "How far it strays from its way."},
             "seed": {"$ref": "#/$defs/seed"}
           }

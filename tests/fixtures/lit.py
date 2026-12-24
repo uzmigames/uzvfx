@@ -1,6 +1,6 @@
 """An effect whose materials are all lit, with a lamp among them: smoke thick, thin and as a ribbon, glass, a stone, a
-flake from both sides, a mark on the floor. Nothing is random, so that the light of Unreal can be compared with ours to
-the last percent.
+flake from both sides, a mark on the floor, water, a drop and a bank of fog. Nothing is random, so that the light of
+Unreal can be compared with ours to the last percent.
 
     python -m tests.fixtures.lit <folder>
 """
@@ -43,6 +43,7 @@ def effect() -> Json:
     dome = {"kind": "mesh", "mesh": "dome"}
     flake = {"kind": "mesh", "mesh": "coal_bed"}
     sprite = {"kind": "sprite"}
+    height, noise = {"texture": "waves", "channel": "height"}, {"texture": "noise", "channel": "noise"}
     trail = one("trail", [0, 0, 0], {"kind": "ribbon"}, size=30)
     trail["spawn"] = {"rate": 40, "duration": 0.7}
     trail["init"]["position"] = {"curve": "line"}
@@ -65,6 +66,9 @@ def effect() -> Json:
             one("molten", [150, -30, 30], dome, scale=0.6),
             one("front", [-150, -90, 30], flake, scale=0.8, orientation=[20, 0, 0]),
             one("back", [-60, -90, 30], flake, scale=0.8, orientation=[200, 0, 0]),
+            one("pool", [10, 125, 12], sprite | {"facing": "ground"}, size=70, color=[0.6, 0.6, 0.6]),
+            one("drop", [150, 130, 60], sprite, size=50, color=[0.8, 0.85, 0.9]),
+            one("fog", [-165, 115, 0], {"kind": "volume", "height": 40}, size=90),
             lamp("lamp", LAMP),
             lamp("behind", BEHIND),
         ],
@@ -83,6 +87,30 @@ def effect() -> Json:
             "glass": {"blend": "alpha", "lighting": "lit", "layers": [use("opacity", value=1)]},
             **{name: {"blend": "masked", "lighting": "lit", "layers": [disc]} for name in ("front", "back")},
             "stone": {"blend": "solid", "lighting": "lit", "layers": [use("opacity", value=1)]},
+            "pool": {
+                "blend": "cover",
+                "lighting": "lit",
+                "layers": [
+                    use("waves", map=height, tile=[1, 1], speed=[0, 0.1], strength=0.15),
+                    use("gloss", least=0.85, most=0.85),
+                    use("water", deep=[0.05, 0.12, 0.14], clear=20, foam=8),
+                ],
+            },
+            "drop": {
+                "blend": "cover",
+                "lighting": "lit",
+                "layers": [
+                    use("lens", strength=0.95),
+                    use("gloss", least=0.72, most=0.72),
+                    use("radial_mask", stretch=[1, 1], power=0.3),
+                    use("clear", least=0.2, foam=2, soft=0.1),
+                ],
+            },
+            "fog": {
+                "blend": "cover",
+                "lighting": "lit",
+                "layers": [use("mist", map=noise, density=1.5, tile=[1, 1], speed=[0, 0])],
+            },
             "molten": {
                 "blend": "solid",
                 "lighting": "lit",

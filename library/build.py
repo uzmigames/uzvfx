@@ -113,6 +113,11 @@ def texture(name: str, out: Path) -> tuple[Json, bytes]:
         "tiling": name in TILING,
         "origin": {"license": "own", "source": f"library/textures/{name}.json", "tool": "uzvfx"},
     }
+    if frames := made.get("sheet"):
+        count = frames["columns"] * frames["rows"]
+        grid = {"columns": frames["columns"], "rows": frames["rows"], "frames": count}
+        entry |= {"kind": "flipbook", **grid, "fps": frames.get("fps", 24), "loop": True}
+        del entry["tiling"]
     return entry, picture.read_bytes()
 
 

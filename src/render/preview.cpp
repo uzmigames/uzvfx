@@ -150,6 +150,7 @@ public:
             drawn.Draw(kSheetCell, kSheetCell, taken, [&](size_t shot, const std::vector<std::byte>& light) { m_options.light(static_cast<uint32_t>(shot / frames) + 1, shot % frames + 1, light); });
         }
         if (m_options.judge) Judge(device, shaders, pictures, meshes, reach, course, close, report);
+        if (m_options.cost) report["cost"] = CostOf(renderer, frames);
         if (m_options.breakdown) drawings["breakdown.png"] = TakeApart(renderer, peak, close, report);
         Time(times, "drawing", stage);
 
@@ -383,6 +384,24 @@ private:
         }
         report["breakdown"] = std::move(parts);
         return drawing;
+    }
+
+    /// What the effect costs on a screen of 1920 x 1080 from the camera of the game: its dearest frame, and each emitter in it.
+    Object CostOf(SceneRenderer& renderer, size_t frames) const {
+        constexpr uint32_t kWide = 1920 / SceneRenderer::kDetail, kHigh = 1080 / SceneRenderer::kDetail;
+        Shot shot{0, GameCamera(float{kWide} / kHigh), {0, 0, kWide, kHigh}};
+        std::vector<double> times;
+        for (shot.snapshot = 0; shot.snapshot < frames; ++shot.snapshot) times.push_back(renderer.Cost(shot));
+        const auto most = std::max_element(times.begin(), times.end());
+        shot.snapshot = static_cast<size_t>(most - times.begin());
+        Object emitters;
+        for (size_t i = 0; i < m_effect.emitters.size(); ++i) {
+            shot.emitters = 1u << i;
+            emitters[m_effect.emitters[i].id] = Round(renderer.Cost(shot), 3);
+        }
+        Array each;
+        for (const double time : times) each.emplace_back(Round(time, 3));
+        return {{"width", int64_t{1920}}, {"height", int64_t{1080}}, {"milliseconds", Round(*most, 3)}, {"frame", static_cast<int64_t>(most - times.begin())}, {"frames", std::move(each)}, {"emitters", std::move(emitters)}};
     }
 
     void CheckBounds(const Course& course, Object& report) const {

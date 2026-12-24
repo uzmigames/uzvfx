@@ -129,9 +129,17 @@ def test_simulated_sheets_and_reliefs_draw(tmp_path: Path) -> None:
     assert light["molten no seams"] < whole and light["molten no gloss"] < whole and light["molten no rim"] < whole
     assert abs(light["molten no carved"] - whole) > 0.02 * whole
     assert light["cloud no burn"] < light["material cloud"]
+    for layer in ("pool no waves", "pool no water", "drop no lens", "drop no clear"):
+        drawn = light["material " + layer.split()[0]]
+        assert abs(light[layer] - drawn) > 0.02 * drawn, layer
+    assert light["only fog"]
     light = parts(parity.write(tmp_path / "parity"))
     assert light["smoke_book no burn"] < light["material smoke_book"]
     assert light["fire_book no fire_book"] != light["material fire_book"] > 0
+    assert light["tail no tail"] > light["material tail"] and light["tear no tear"] > light["material tear"]
+    for layer in ("polar no polar", "strike no strike", "strike no filament"):
+        drawn = light["material " + layer.split()[0]]
+        assert abs(light[layer] - drawn) > 0.02 * drawn, layer
 
 
 def refuse(folder: Path, out: Path) -> dict[str, Any]:
@@ -140,6 +148,15 @@ def refuse(folder: Path, out: Path) -> dict[str, Any]:
     assert len(errors) == 1
     error: dict[str, Any] = errors[0]
     return error
+
+
+def test_the_cost_is_that_of_the_effect_in_a_game(tmp_path: Path) -> None:
+    folder = variety.write(tmp_path / "variety")
+    cost = report("preview", folder, "--out", tmp_path / "out", "--cost")["cost"]
+    assert (cost["width"], cost["height"], len(cost["frames"])) == (1920, 1080, 16)
+    assert cost["milliseconds"] == cost["frames"][cost["frame"]] == max(cost["frames"]) > 0
+    assert min(cost["frames"]) < cost["milliseconds"] / 4, "nothing is there at the beginning"
+    assert set(cost["emitters"]) == {emitter["id"] for emitter in variety.effect()["emitters"]}
 
 
 def test_what_cannot_be_drawn_is_refused_with_its_file(tmp_path: Path) -> None:

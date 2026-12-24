@@ -20,7 +20,7 @@ struct Frame {
     float3 sky; float air;            // light from above, and how much of the light the air gives back
     float3 ground; uint flags;        // light from below
     float3 key; float wet;            // the one strong light, and the share of the floor that is wet
-    float3 to_key; float unused_a;
+    float3 to_key; float pool;        // and how far it reaches around the middle, 0 for everywhere
     float3 horizon; float unused_b;
     uint4 mirror;                     // what the floor shows, each picture half as large as the one before
 };

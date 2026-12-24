@@ -22,7 +22,7 @@ struct Layer {
     float gloss;    // source: how a lit surface shines, 0 dull and 1 a mirror; begins as 0. Smoke does not
     float fade;     // fade: 0 to 1; begins as 1
     float cover;    // output, blend mode `cover`: how much of the opacity hides what is behind; begins as 1
-    float2 offset;  // output, blend mode `distort`: movement of the picture behind, in centimetres; begins as 0
+    float2 offset;  // output, blend mode `distort`: movement of the picture behind, right and up, in centimetres; begins as 0
 
     // Given by the host; not to be changed.
     float2 uv0;         // of the sprite, mesh or ribbon, 0 to 1

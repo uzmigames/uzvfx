@@ -90,5 +90,9 @@ and **to be replaced by measurements on the target hardware**:
 | Textures per material | 3 |
 | Distinct shader combinations in the project | reported, no limit yet |
 
+`uzvfx preview --cost` gives the milliseconds of the graphics card for our renderer at 1920 x 1080 from the camera of a game: the picture with the effect less the one without it, the shortest of
+twelve runs, for 16 moments and for each emitter at the worst of them. On an RTX 4090 the large spells take 0.2 to 0.3 ms, and the ground fog 0.5 ms. The meteor took 0.5 ms in some runs and 1.1 ms in
+others; why is not known. This compares effects with each other. It is not the cost in Unreal, which draws them with other materials.
+
 Overdraw (how many times the same pixel is painted) is the usual cost of effects seen from above; it needs a measurement in the engine
 and has its own task in the plan.

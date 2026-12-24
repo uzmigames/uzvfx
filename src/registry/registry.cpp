@@ -224,7 +224,7 @@ Outcome Preview(const Arguments& arguments) {
     MakeFolder(out);
     ForgetPictures(out);
     package::Files files;
-    Outcome outcome = render::Preview(checked.package, checked.validation, {.log = out / "preview.log", .breakdown = arguments.Has("breakdown"), .validate = arguments.Has("validate")}, files);
+    Outcome outcome = render::Preview(checked.package, checked.validation, {.log = out / "preview.log", .breakdown = arguments.Has("breakdown"), .cost = arguments.Has("cost"), .validate = arguments.Has("validate")}, files);
     for (const auto& [name, bytes] : files) WriteFile(out / name, bytes);
     return outcome;
 }
@@ -398,6 +398,7 @@ const std::vector<Operation>& Operations() {
          {kInput,
           {"out", Kind::Path, "a folder for poster.png, sheet.png, game.png and report.json", true},
           {"breakdown", Kind::Flag, "also breakdown.png: every emitter alone and missing, every layer missing"},
+          {"cost", Kind::Flag, "also the milliseconds of the GPU at 1920 x 1080 from the camera of a game, and of each emitter"},
           {"validate", Kind::Flag, "with the D3D12 debug layer; any message fails"}},
          Preview},
         {"review",

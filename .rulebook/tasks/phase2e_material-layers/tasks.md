@@ -5,7 +5,7 @@
 - [ ] 1.4 Colour and light: normal map, smoke lit from six sides, shift of hue by parameter
 - [ ] 1.5 Fade: near the camera, at the edge of the view angle; offset towards the camera; least size on the screen
 - [ ] 1.6 Movement of the vertices: waves, swelling and a push along the normal
-- [ ] 1.7 Samples: magic shield, lava pool, ice, burning rune, water surface
+- [ ] 1.7 Samples: magic shield, lava pool, ice, water surface
 
 ## 2. Tail (docs + tests — check or waive with tailWaiver)
 - [ ] 2.1 Update or create documentation covering the implementation (user-visible change: a `rulebook changelog add` fragment, never CHANGELOG.md edits)

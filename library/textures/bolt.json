@@ -1,0 +1,27 @@
+{
+ "size": [
+  1024,
+  2048
+ ],
+ "sheet": {
+  "columns": 4,
+  "rows": 2,
+  "fps": 24
+ },
+ "channels": {
+  "r": {
+   "kind": "bolt",
+   "width": 0.026,
+   "branches": 0.24,
+   "bend": 0.5,
+   "seed": 12
+  },
+  "g": {
+   "kind": "bolt",
+   "width": 0.17,
+   "branches": 0.24,
+   "bend": 0.5,
+   "seed": 12
+  }
+ }
+}

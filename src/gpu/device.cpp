@@ -9,8 +9,10 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <utility>
 
 namespace uzvfx::gpu {
@@ -168,6 +170,25 @@ void Device::Submit(const std::function<void(Commands&)>& record) {
         throw GpuError("timeout", "the GPU did not finish in " + std::to_string(m_timeout.count()) + " ms");
     }
     throw GpuError("device_lost", DeviceLostReason(wait.backendReason));
+}
+
+double Device::Time(const std::function<void(Commands&)>& record) {
+    constexpr int kBehind = 3, kRuns = 12;  // a result comes three lists later
+    double shortest = std::numeric_limits<double>::infinity();
+    for (int run = 0; run < kBehind + kRuns; ++run) {
+        Submit([&](Commands& commands) {
+            m_rhi->GpuProfilerBeginFrame(m_list);
+            m_rhi->GpuProfilerBeginTimestamp(m_list, "work");
+            record(commands);
+            m_rhi->GpuProfilerEndTimestamp(m_list, "work");
+            m_rhi->GpuProfilerEndFrame(m_list);
+        });
+        m_rhi->GpuProfilerResolve();
+        const auto& results = m_rhi->GpuProfilerGetResults();
+        if (run >= kBehind && !results.empty()) shortest = std::min(shortest, double{results.front().ms});
+    }
+    if (!std::isfinite(shortest)) throw GpuError("resource", "the GPU gives no times");
+    return shortest;
 }
 
 void Device::ReadBack(uint64_t bytes, const std::function<void(Commands&, Buffer&)>& copy, const std::function<void(const std::byte*)>& use) {

@@ -20,7 +20,7 @@ must come from another tool.
 
 | Source | Good for | State |
 |---|---|---|
-| **UzVFX generators** (`uzvfx generate`) | tiling noise, radial shapes, rings, streaks, erosion masks, flow maps, ramps | built |
+| **UzVFX generators** (`uzvfx generate`) | tiling noise, radial shapes, rings, streaks, erosion masks, cracks, lightning, flow maps, ramps; `sheet` draws a flipbook of them, each frame with another seed | built |
 | **UzVFX simulator** (`uzvfx generate`, on the GPU) | flipbooks of fire, blasts, smoke and dust with motion vectors and the light on them | built (F-045) |
 | **`library/meshes.py`** | rings, domes, funnels, spikes: what a line of code can say | built |
 | **`library/models`**, with TRELLIS.2 | rock, ice, roots, bones, craters: what is grown or broken | built (F-046) |

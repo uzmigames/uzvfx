@@ -21,7 +21,7 @@ from tests.fixtures.brazier_assets import dome_mesh, noise, png
 
 PLATE = 400  # centimetres above the floor
 ACROSS, ALONG = 160, 185  # between two cells, to the right and up in the picture
-COLUMNS = 6
+COLUMNS, ROWS = 8, 3
 SOFT = 30
 # What floats is seen higher in the picture, by a camera that looks down 60 degrees. So it stands nearer to the camera.
 NEARER = math.tan(math.radians(30))
@@ -169,12 +169,32 @@ def cells() -> dict[str, tuple[Json, Json]]:
             {"color": [0.3, 0.4, 0.6], "opacity": 0.9, "rotation": 25},
         ),
         "fire_book": ({"blend": "additive", "layers": [use("fire_book", **BOOK), ramp]}, {"start_frame": 2.5}),
+        "polar": (
+            {"blend": "alpha", "layers": [use("polar", tile=[2, 0.7], speed=[0, -0.3], twist=0.2), sample, disc, ramp]},
+            {},
+        ),
+        "strike": (
+            {
+                "blend": "additive",
+                "layers": [
+                    use("strike", book={"texture": "sheet"}, rate=0),
+                    use("filament", core=[0.7, 0.8, 1], halo=[0.1, 0.2, 0.6]),
+                ],
+            },
+            {},
+        ),
+        "pull": ({"blend": "distort", "layers": [disc, use("pull", strength=25, hole=0.2)]}, {}),
+        "tail": ({"blend": "additive", "layers": [sample, use("tail", cooled=0.7), ramp]}, {"rotation": 90}),
+        "tear": (
+            {"blend": "alpha", "layers": [sample, use("tear", **{"from": 0.1, "to": 0.8}, soft=0.1), ramp]},
+            {"rotation": 15},
+        ),
     }
 
 
-def place(index: int) -> tuple[int, float]:
+def place(index: int) -> tuple[float, float]:
     """The middle of a cell on the plate: X is up in the picture, and Y to the right."""
-    return (1 - index // COLUMNS) * ALONG, (index % COLUMNS - (COLUMNS - 1) / 2) * ACROSS
+    return ((ROWS - 1) / 2 - index // COLUMNS) * ALONG, (index % COLUMNS - (COLUMNS - 1) / 2) * ACROSS
 
 
 def effect(alone: bool = False) -> Json:
@@ -255,6 +275,7 @@ def write(folder: Path, alone: bool = False) -> Path:
     entry = {"id": "waves", "kind": "texture", "file": "textures/waves.png", "color_space": "linear", "tiling": False}
     entry |= {"channels": channels, "origin": variety.OWN, "sha256": hashlib.sha256(waves).hexdigest()}
     manifest["assets"].append(entry)
+    moving = {"tile": "float2", "speed": "float2"}
     numbers = {name: "float" for name in ("mirror", "pace", "thickness", "relief", "shade")}
     for entry in (
         variety.layer("smoke_book", "SmokeBook", "source", {"book": "book", "light": "texture", **numbers}),
@@ -267,6 +288,16 @@ def write(folder: Path, alone: bool = False) -> Path:
         variety.layer(
             "seams", "Seams", "color", {"color": "float3", "level": "float", "soft": "float", "flicker": "float"}
         ),
+        variety.layer("polar", "Polar", "coordinates", {"tile": "float2", "speed": "float2", "twist": "float"}),
+        variety.layer("strike", "Strike", "source", {"book": "book", "rate": "float"}),
+        variety.layer("filament", "Filament", "color", {"core": "float3", "halo": "float3"}),
+        variety.layer("pull", "Pull", "output", {"strength": "float", "hole": "float"}),
+        variety.layer("tail", "Tail", "shape", {"cooled": "float"}),
+        variety.layer("tear", "Tear", "shape", {"from": "float", "to": "float", "soft": "float"}),
+        variety.layer("waves", "Waves", "source", {"map": "channel", **moving, "strength": "float"}),
+        variety.layer("lens", "Lens", "source", {"strength": "float"}),
+        variety.layer("clear", "Clear", "output", {"least": "float", "foam": "float", "soft": "float"}),
+        variety.layer("water", "Water", "output", {"deep": "float3", "clear": "float", "foam": "float"}),
     ):
         file = str(entry["file"])
         code = (variety.LAYERS / Path(file).name).read_bytes().replace(b"\r\n", b"\n")

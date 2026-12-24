@@ -51,17 +51,17 @@ float Worn(float2 at, float size, float seen, uint salt) {
 float Paving(float2 at, float seen, out float joint, out float slab) {
     at = float2(at.x * 0.956 - at.y * 0.292, at.x * 0.292 + at.y * 0.956);
     float2 bent = at + (float2(Worn(at, 60, seen, 11), Worn(at, 60, seen, 23)) - 0.5) * 9;
-    const float deep = 92;
+    const float deep = 118;
     int row = (int)floor(bent.y / deep);
-    float wide = 105 + 75 * Dice(int2(row, 0), 3), x = bent.x + Dice(int2(row, 1), 3) * wide;
+    float wide = 130 + 90 * Dice(int2(row, 0), 3), x = bent.x + Dice(int2(row, 1), 3) * wide;
     int column = (int)floor(x / wide);
     float2 inside = float2(x - column * wide, bent.y - row * deep), edge = min(inside, float2(wide, deep) - inside);
-    float2 corner = max(9 - edge, 0);
-    float in_from_edge = 9 - length(corner);  // round corners
+    float2 corner = max(4 - edge, 0);
+    float in_from_edge = 4 - length(corner);  // round corners
     slab = Dice(int2(column, row), 7);
-    joint = 1 - smoothstep(0.8, 3.4, in_from_edge);
-    float bevel = 1 - saturate(1 - in_from_edge / 9);
-    return (1 - (1 - bevel) * (1 - bevel)) * 2.6 + (slab - 0.5) * 1.5 + (Worn(at, 46, seen, 31) - 0.5) * 5 + (Worn(at, 7, seen, 47) - 0.5) * 1.1;
+    joint = 1 - smoothstep(0.5, 2.2, in_from_edge);
+    float bevel = 1 - saturate(1 - in_from_edge / 4);
+    return (1 - (1 - bevel) * (1 - bevel)) * 1.3 + (slab - 0.5) * 1.2 + (Worn(at, 46, seen, 31) - 0.5) * 3 + (Worn(at, 7, seen, 47) - 0.5) * 1.1;
 }
 
 // How much of a light far away in direction `to` passes a capsule: soft where the shadow is far from what throws it.
@@ -83,6 +83,7 @@ float3 Lit(Frame frame, float3 position, float3 normal, float3 albedo, float rou
     float3 view = normalize(frame.eye - position);
     float3 soft = lerp(frame.ground, frame.sky, normal.z * 0.5 + 0.5) * open;
     float key = Shadow(frame, position, frame.to_key, 1e6, 7);
+    if (frame.pool > 0) key *= lerp(0.06, 1, exp(-dot(position.xy, position.xy) / (frame.pool * frame.pool)));
     soft += frame.key * (saturate(dot(normal, frame.to_key)) * key);
     float3 shine = frame.key * (3.14159 * key * Gloss(normal, frame.to_key, view, rough));
     StructuredBuffer<PointLight> lights = ResourceDescriptorHeap[c.lights];
@@ -144,7 +145,7 @@ float4 StagePS(Solid i) : SV_Target {
     float stain = Worn(at, 75, seen, 71), fine = Worn(at, 5, seen, 83);
     float3 albedo = float3(0.205, 0.19, 0.172) * lerp(0.72, 1.24, slab) * lerp(0.6, 1.35, stain) * lerp(0.8, 1.2, fine);
     albedo = lerp(albedo, albedo * float3(0.34, 0.32, 0.27), joint) * lerp(1, 0.55, wet);
-    float rough = lerp(lerp(0.62, 0.86, fine), 0.13, wet), open = lerp(1, 0.35, joint) * lerp(0.86, 1.05, saturate(height * 0.2 + 0.5));
+    float rough = lerp(lerp(0.52, 0.80, fine), 0.17, wet), open = lerp(1, 0.35, joint) * lerp(0.86, 1.05, saturate(height * 0.2 + 0.5));
     if (frame.flags & kFigureStands) open *= lerp(0.35, 1, smoothstep(8, 60, length(at - frame.figure.xy)));
     if (frame.flags & kLines) {
         float2 metre = abs(frac(at / 100 + 0.5) - 0.5) * 100, width = max(fwidth(at), 0.4);
@@ -175,7 +176,7 @@ float4 AirPS(Solid i) : SV_Target {
         PointLight p = lights[frame.first_light + n];
         if (!(frame.emitters >> (p.emitter & 31) & 1)) continue;
         float3 to = p.position - frame.eye;
-        float along = dot(to, toward), miss2 = max(dot(to, to) - along * along, 0), miss = sqrt(miss2 + 400);
+        float along = dot(to, toward), miss2 = max(dot(to, to) - along * along, 0), miss = sqrt(miss2 + 14400);  // a lamp is as large as what burns, about a metre
         float window = saturate(1 - miss2 / (p.radius * p.radius));
         sum += p.color * (window * window * 100 * (atan((far - along) / miss) + atan(along / miss)) / miss);
     }

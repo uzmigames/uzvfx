@@ -66,7 +66,7 @@ struct GpuFrame {
     Vec3 key{0.22f, 0.22f, 0.22f};
     float wet = 0;
     Vec3 toKey = Normalize({-0.45f, 0.5f, 0.75f});
-    float unusedA = 0;
+    float pool = 0;  ///< Centimetres that the strong light reaches around the middle; 0 is everywhere.
     Vec3 horizon{};
     float unusedB = 0;
     uint32_t mirror[kMirrorSizes] = {};
@@ -78,16 +78,18 @@ GpuFrame FrameOf(const Shot& shot, const Snapshot& snapshot, Vec3 figure) {
     return {camera.eye, camera.tanX, camera.right, camera.tanY, camera.up, snapshot.firstLight, camera.forward, snapshot.lights, figure, shot.material == SIZE_MAX ? shot.emitters : 0};
 }
 
-/// The light of a set of stone. By night the strong light comes from behind, so that smoke has a bright edge.
+/// The light of a set of stone. By night it is a dungeon: one dim warm light from above and behind, that leaves the edge of
+/// the picture in the dark, as bright as the places of the game that the effects are for (docs/art-direction.md).
 void LightSet(GpuFrame& frame, const Look& look) {
     if (look.set == Look::Set::Night) {
-        frame.sky = {0.022f, 0.030f, 0.045f};
-        frame.ground = {0.013f, 0.012f, 0.012f};
-        frame.key = {0.25f, 0.31f, 0.44f};
-        frame.toKey = Normalize({-0.42f, -0.72f, 0.55f});
-        frame.horizon = {0.017f, 0.022f, 0.032f};
+        frame.sky = {0.0105f, 0.0095f, 0.0095f};
+        frame.ground = {0.007f, 0.0055f, 0.0045f};
+        frame.key = {0.20f, 0.172f, 0.148f};
+        frame.toKey = Normalize({-0.34f, -0.50f, 0.80f});
+        frame.pool = 900;
+        frame.horizon = {0.0028f, 0.0022f, 0.0020f};
         frame.air = 0.02f;
-        frame.wet = 1;
+        frame.wet = 0.62f;
     } else {
         frame.sky = {0.34f, 0.41f, 0.52f};
         frame.ground = {0.17f, 0.16f, 0.14f};
@@ -476,6 +478,25 @@ void SceneRenderer::Show(Commands& commands, const Shot& shot, const Look& look,
         post.moment = ++m_moment;
     }
     Finish(commands, targets, post, picture, true, {0, 0, picture.width, picture.height});
+}
+
+double SceneRenderer::PaintingTime(const Shot& shot) {
+    Buffer& frames = Structured(m_device, "frame", std::vector<GpuFrame>{FrameOf(shot, m_recorder->snapshots[shot.snapshot], FigurePlace(m_effect.boundsMin))});
+    Targets& targets = TargetsOf(shot.area.width, shot.area.height);
+    return m_device.Time([&](Commands& commands) {
+        Constants constants;
+        constants.frames = commands.Read(frames);
+        constants.lights = commands.Read(*m_lights);
+        constants.particles = commands.Read(*m_particles);
+        constants.inputs = commands.Read(*m_inputs);
+        Paint(commands, shot, targets, constants, m_scene, kSceneVertices, false);
+    });
+}
+
+double SceneRenderer::Cost(const Shot& shot) {
+    Shot nothing = shot;
+    nothing.emitters = 0;
+    return std::max(PaintingTime(shot) - PaintingTime(nothing), 0.0);
 }
 
 Drawing SceneRenderer::Draw(uint32_t width, uint32_t height, std::span<const Shot> shots, const std::function<void(size_t, const std::vector<std::byte>&)>& light) {

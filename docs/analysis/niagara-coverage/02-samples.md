@@ -34,18 +34,26 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 
 | Sample | Category | What it proves | What it cannot do yet |
 |---|---|---|---|
-| `meteor-strike` | Spells | a warning on the floor, a burning rock that falls, its impact, molten cracks that cool | none |
+| `meteor-strike` | Spells | a smouldering rim on the floor, a burning rock that falls, its impact, a crater with coals | none |
 | `soul-skull` | Spells | a skull with light in its eyes under a simulated flame, and its burst | a skull that turns to look at its target |
 | `sword-slash` | Attacks | two cuts of a blade as a mesh whose light runs with the blow, and sparks | a trail that follows a real sword: `phase2d` |
 | `thorn-burst` | Spells | roots that break out of the floor, one after the other, and die | roots that grow along themselves: `phase2g` |
 | `ground-slam` | Bosses | a crater with slabs that rise, dust and light in the cracks | cracks that follow a real floor: `phase3d` |
 
+## Fourth wave: spells of many phases, in the light of the game ([art direction](../../art-direction.md))
+
+| Sample | Category | What it proves | What it cannot do yet |
+|---|---|---|---|
+| `cinder-lance` | Spells | three flames that orbit a heart, a lance of simulated fire that flies, a ball of fire that tears into smoke, a crater with coals and small fires | a flight to a target that moves: `phase2c` |
+| `storm-judgement` | Spells | lightning from a sheet of drawn bolts, dust that is drawn in, the great bolt, slabs, rubble, coals | a bolt that finds its way to a target: `phase2d` |
+| `void-collapse` | Spells | dust in a spiral, light that is bent towards the middle, a collapse and its wave of dust | none |
+
 ## Later waves, with the task that makes them possible
 
 | Task | Samples |
 |---|---|
-| `phase2d` | lightning strike, channelled beam, chain between targets, sword trail |
-| `phase2e` | magic shield, lava pool, ice, burning rune, water surface |
+| `phase2d` | channelled beam, chain between targets, sword trail |
+| `phase2e` | magic shield, lava pool, ice, water surface |
 | `phase2g` | burning sword, frozen body, breaking rock, falling leaves, body that turns to ash |
 | `phase2h` | storm, blizzard, sandstorm, rain of embers |
 | `phase3c` | fog of a crypt with shafts of light, thick smoke, magic cloud |

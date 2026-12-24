@@ -178,12 +178,61 @@ Field MakeFlow(const Object& source, uint32_t width, uint32_t height) {
     return field;
 }
 
-/// Lines that run out from the middle, bend, and split: 1 in the middle of a line, 0 at its edges.
-class Cracks {
+/// Draws lines into a picture: 1 in the middle of a line, 0 at its edges.
+class Pen {
 public:
-    Cracks(const Object& source, uint32_t across, uint32_t down)
-        : width(across), height(down), field(size_t{across} * down), state(static_cast<uint32_t>(Whole(source, "seed", 0))), branches(Number(source, "branches", 0.35)),
-          bend(Number(source, "bend", 0.5)) {
+    Field Take() { return std::move(m_field); }
+
+protected:
+    struct Place {
+        float x, y;
+    };
+
+    /// Across, the picture goes from -1 to 1. Down too, or, when `even`, as far as the same measure gives.
+    Pen(const Object& source, uint32_t width, uint32_t height, bool even)
+        : m_width(width), m_height(height), m_half{static_cast<float>(width) / 2, static_cast<float>(even ? width : height) / 2}, m_tall(static_cast<float>(height) / 2 / m_half.y),
+          m_field(size_t{width} * height), m_state(static_cast<uint32_t>(Whole(source, "seed", 0))) {}
+
+    float Chance() { return static_cast<float>(Hash(++m_state, 0x5bd1u, 7) >> 8) / 16777216; }
+    float Tall() const { return m_tall; }
+
+    /// The direction after so much of a whole turn: 0 is to the right, and a quarter is down.
+    static Place Toward(float turn) {
+        const float a = (turn - std::floor(turn + 0.5f)) * 3.14159265f, s = a * a;  // half the angle: at the most a quarter turn
+        const float sine = a * (1 - s / 6 * (1 - s / 20 * (1 - s / 42 * (1 - s / 72)))), cosine = 1 - s / 2 * (1 - s / 12 * (1 - s / 30 * (1 - s / 56 * (1 - s / 90))));
+        return {cosine * cosine - sine * sine, 2 * sine * cosine};
+    }
+
+    /// From `a`, `wideA` to each side, to `b`. `soft` is the share of the width that fades.
+    void Draw(Place a, Place b, float wideA, float wideB, float soft = 1, float strength = 1) {
+        const float least = 1.5f / std::min(m_half.x, m_half.y), most = std::max({wideA, wideB, least});  // never thinner than the pixels show
+        const auto from = [](float at, float middle, float half) { return static_cast<uint32_t>(std::max(0.0f, std::floor((at + middle) * half))); };
+        const auto to = [](float at, float middle, float half, uint32_t end) { return static_cast<uint32_t>(std::clamp(std::ceil((at + middle) * half), 0.0f, static_cast<float>(end))); };
+        const float dx = b.x - a.x, dy = b.y - a.y, square = std::max(dx * dx + dy * dy, 1e-12f);
+        for (uint32_t y = from(std::min(a.y, b.y) - most, m_tall, m_half.y); y < to(std::max(a.y, b.y) + most, m_tall, m_half.y, m_height); ++y) {
+            for (uint32_t x = from(std::min(a.x, b.x) - most, 1, m_half.x); x < to(std::max(a.x, b.x) + most, 1, m_half.x, m_width); ++x) {
+                const float px = (static_cast<float>(x) + 0.5f) / m_half.x - 1 - a.x, py = (static_cast<float>(y) + 0.5f) / m_half.y - m_tall - a.y;
+                const float along = std::clamp((px * dx + py * dy) / square, 0.0f, 1.0f), wide = std::lerp(wideA, wideB, along);
+                const float value = std::min(1.0f, (1 - Distance(px - dx * along, py - dy * along) / std::max(wide, least)) / soft) * std::min(1.0f, wide / least) * strength;
+                float& pixel = m_field[size_t{y} * m_width + x];
+                pixel = std::max(pixel, value);
+            }
+        }
+    }
+
+    uint32_t m_width, m_height;
+    Place m_half;
+    float m_tall;
+    Field m_field;
+
+private:
+    uint32_t m_state;
+};
+
+/// Lines that run out from the middle, bend, and split.
+class Cracks : public Pen {
+public:
+    Cracks(const Object& source, uint32_t width, uint32_t height) : Pen(source, width, height, false), m_branches(Number(source, "branches", 0.35)), m_bend(Number(source, "bend", 0.5)) {
         const int64_t arms = Whole(source, "arms", 9);
         const float reach = Number(source, "reach", 0.95), wide = Number(source, "width", 0.03);
         for (int64_t arm = 0; arm < arms; ++arm) {
@@ -192,31 +241,17 @@ public:
         }
     }
 
-    Field Take() { return std::move(field); }
-
 private:
-    struct Place {
-        float x, y;
-    };
     static constexpr int kSteps = 12;
-
-    float Chance() { return static_cast<float>(Hash(++state, 0x5bd1u, 7) >> 8) / 16777216; }
-
-    /// The direction after so much of a whole turn.
-    static Place Toward(float turn) {
-        const float a = (turn - std::floor(turn + 0.5f)) * 3.14159265f, s = a * a;  // half the angle: at the most a quarter turn
-        const float sine = a * (1 - s / 6 * (1 - s / 20 * (1 - s / 42 * (1 - s / 72)))), cosine = 1 - s / 2 * (1 - s / 12 * (1 - s / 30 * (1 - s / 56 * (1 - s / 90))));
-        return {cosine * cosine - sine * sine, 2 * sine * cosine};
-    }
 
     /// `turn` is where it wants to go; each step strays from it, and gets thinner.
     void Run(Place from, float turn, float length, float wide, int depth) {
         for (int step = 0; step < kSteps; ++step) {
             const float before = 1 - static_cast<float>(step) / kSteps, after = 1 - static_cast<float>(step + 1) / kSteps;
-            const float stray = turn + (Chance() - 0.5f) * 0.36f * bend, far = length / kSteps * (0.6f + 0.8f * Chance());
+            const float stray = turn + (Chance() - 0.5f) * 0.36f * m_bend, far = length / kSteps * (0.6f + 0.8f * Chance());
             const Place way = Toward(stray), to{from.x + way.x * far, from.y + way.y * far};
             Draw(from, to, wide * before, wide * after);
-            if (depth < 2 && step > 0 && step + 2 < kSteps && Chance() < branches) {
+            if (depth < 2 && step > 0 && step + 2 < kSteps && Chance() < m_branches) {
                 const float side = Chance() < 0.5f ? -1.0f : 1.0f;
                 Run(to, turn + side * (0.07f + 0.1f * Chance()), length * after * (0.4f + 0.4f * Chance()), wide * after * 0.75f, depth + 1);
             }
@@ -224,27 +259,53 @@ private:
         }
     }
 
-    void Draw(Place a, Place b, float wideA, float wideB) {
-        const float acrossHalf = static_cast<float>(width) / 2, downHalf = static_cast<float>(height) / 2;
-        const float least = 1.5f / std::min(acrossHalf, downHalf), most = std::max({wideA, wideB, least});  // never thinner than the pixels show
-        const auto from = [](float at, float half) { return static_cast<uint32_t>(std::max(0.0f, std::floor((at + 1) * half))); };
-        const auto to = [](float at, float half, uint32_t end) { return static_cast<uint32_t>(std::clamp(std::ceil((at + 1) * half), 0.0f, static_cast<float>(end))); };
-        const float dx = b.x - a.x, dy = b.y - a.y, square = std::max(dx * dx + dy * dy, 1e-12f);
-        for (uint32_t y = from(std::min(a.y, b.y) - most, downHalf); y < to(std::max(a.y, b.y) + most, downHalf, height); ++y) {
-            for (uint32_t x = from(std::min(a.x, b.x) - most, acrossHalf); x < to(std::max(a.x, b.x) + most, acrossHalf, width); ++x) {
-                const float px = (static_cast<float>(x) + 0.5f) / acrossHalf - 1 - a.x, py = (static_cast<float>(y) + 0.5f) / downHalf - 1 - a.y;
-                const float along = std::clamp((px * dx + py * dy) / square, 0.0f, 1.0f), wide = std::lerp(wideA, wideB, along);
-                const float value = (1 - Distance(px - dx * along, py - dy * along) / std::max(wide, least)) * std::min(1.0f, wide / least);
-                float& pixel = field[size_t{y} * width + x];
-                pixel = std::max(pixel, value);
+    float m_branches, m_bend;
+};
+
+/// Lightning from the middle of the upper edge to that of the lower one. The brightness falls with the square.
+class Bolt : public Pen {
+public:
+    Bolt(const Object& source, uint32_t width, uint32_t height) : Pen(source, width, height, true), m_branches(Number(source, "branches", 0.35)), m_bend(Number(source, "bend", 0.5)) {
+        const float wide = Number(source, "width", 0.03);
+        Strike({0, -Tall()}, {0, Tall()}, wide, wide * 0.8f, 1, 0);
+        for (float& value : m_field) value *= value;
+    }
+
+private:
+    static constexpr int kHalves = 6;
+    static constexpr float kInside = 0.6f;
+
+    /// Between two halves of a line, the middle strays from it, and so on in each half.
+    void Strike(Place from, Place to, float wide, float end, float strength, int depth) {
+        std::vector<Place> path{from, to};
+        for (int half = 0; half < kHalves - depth; ++half) {
+            std::vector<Place> finer{from};
+            for (size_t i = 1; i < path.size(); ++i) {
+                const Place a = path[i - 1], b = path[i];
+                const float side = (Chance() - 0.5f) * 0.7f * m_bend;
+                finer.push_back({(a.x + b.x) / 2 - (b.y - a.y) * side, (a.y + b.y) / 2 + (b.x - a.x) * side});
+                finer.push_back(b);
             }
+            path = std::move(finer);
+        }
+        // The main one stays clear of the border, and a branch goes out before it.
+        float most = kInside;
+        for (const Place& place : path) most = std::max(most, std::fabs(place.x));
+        if (depth == 0) {
+            for (Place& place : path) place.x *= kInside / most;
+        }
+        const float steps = static_cast<float>(path.size() - 1);
+        for (size_t i = 1; i < path.size(); ++i) {
+            const float before = static_cast<float>(i - 1) / steps, after = static_cast<float>(i) / steps;
+            Draw(path[i - 1], path[i], std::lerp(wide, end, before), std::lerp(wide, end, after), 1, strength * std::clamp((0.97f - std::fabs(path[i].x)) * 4, 0.0f, 1.0f));
+            if (depth > 1 || i + 4 >= path.size() || Chance() >= m_branches * 0.3f) continue;
+            const Place way = Toward((Chance() < 0.5f ? -1.0f : 1.0f) * (0.05f + 0.09f * Chance()));
+            const float far = (1 - after) * (0.25f + 0.45f * Chance()), dx = (to.x - from.x) * far, dy = (to.y - from.y) * far;
+            Strike(path[i], {path[i].x + dx * way.x - dy * way.y, path[i].y + dx * way.y + dy * way.x}, std::lerp(wide, end, after) * 0.6f, 0, strength * 0.8f, depth + 1);
         }
     }
 
-    uint32_t width, height;
-    Field field;
-    uint32_t state;
-    float branches, bend;
+    float m_branches, m_bend;
 };
 
 Field MakeChannel(const Object& source, uint32_t width, uint32_t height) {
@@ -263,6 +324,7 @@ Field MakeChannel(const Object& source, uint32_t width, uint32_t height) {
         });
     }
     if (kind == "cracks") return Cracks(source, width, height).Take();
+    if (kind == "bolt") return Bolt(source, width, height).Take();
     // A streak: as wide as the picture at the head, and a point at the tail.
     const float head = std::clamp(Number(source, "head", 0.2), 0.01f, 0.99f);
     return Fill(width, height, [=](float u, float v) {
@@ -303,14 +365,20 @@ std::vector<package::Problem> Check(const Value& source) {
     if (!problems.empty()) return problems;
     const Object& root = AsObject(source);
     const Array& size = AsArray(root.at("size"));
+    const Object& sheet = Section(root, "sheet");
+    const int64_t frames[] = {Whole(sheet, "columns", 1), Whole(sheet, "rows", 1)};
+    for (size_t axis = 0; axis < 2; ++axis) {
+        if (std::get<int64_t>(size[axis].data) % frames[axis]) problems.push_back({"/size/" + std::to_string(axis), "does not divide into " + std::to_string(frames[axis]) + " frames"});
+    }
     for (const auto& [slot, value] : Section(root, "channels")) {
         const Value* cells = Find(AsObject(value), "cells");
         for (size_t axis = 0; cells && axis < 2; ++axis) {
             const Object& channel = AsObject(value);
             const int64_t smallest = std::get<int64_t>(AsArray(*cells)[axis].data) << (Whole(channel, "octaves", AsText(channel.at("kind")) == "flow" ? 2 : 4) - 1);
-            if (smallest * 2 > std::get<int64_t>(size[axis].data)) {
+            const int64_t pixels = std::get<int64_t>(size[axis].data) / frames[axis];
+            if (smallest * 2 > pixels) {
                 problems.push_back({"/channels/" + slot, "its last octave has " + std::to_string(smallest) + " cells, which is too fine for " +
-                                                             std::to_string(std::get<int64_t>(size[axis].data)) + " pixels; use fewer cells or octaves"});
+                                                             std::to_string(pixels) + " pixels; use fewer cells or octaves"});
                 break;
             }
         }
@@ -347,15 +415,24 @@ Texture Make(const Value& source) {
     if (const Value* ramp = Find(root, "ramp")) return MakeRamp(AsObject(*ramp), width, height);
 
     const Object& channels = Section(root, "channels");
+    const Object& sheet = Section(root, "sheet");
+    const auto columns = static_cast<uint32_t>(Whole(sheet, "columns", 1)), rows = static_cast<uint32_t>(Whole(sheet, "rows", 1));
+    const uint32_t wide = width / columns, high = height / rows, frames = columns * rows;
     const uint32_t count = channels.contains("a") ? 4 : channels.contains("g") || channels.contains("b") ? 3 : 1;
     Texture texture{width, height, count, std::vector<std::byte>(size_t{width} * height * count), false, true};
     for (uint32_t c = 0; c < count; ++c) {
         const Value* channel = Find(channels, std::string_view("rgba").substr(c, 1));
         if (!channel) continue;
         const std::string& kind = AsText(AsObject(*channel).at("kind"));
-        texture.tiling = texture.tiling && (kind == "noise" || kind == "flow");
-        const Field field = MakeChannel(AsObject(*channel), width, height);
-        for (size_t i = 0; i < field.size(); ++i) texture.pixels[i * count + c] = ToByte(field[i]);
+        texture.tiling = texture.tiling && frames == 1 && (kind == "noise" || kind == "flow");
+        // Each frame is a picture of its own, from another seed.
+        for (uint32_t frame = 0; frame < frames; ++frame) {
+            Object own = AsObject(*channel);
+            if (frame > 0) own["seed"] = Value{(Whole(own, "seed", 0) + int64_t{frame} * 7919) % 2147483647};
+            const Field field = MakeChannel(own, wide, high);
+            const size_t corner = size_t{frame / columns} * high * width + size_t{frame % columns} * wide;
+            for (size_t i = 0; i < field.size(); ++i) texture.pixels[(corner + i / wide * width + i % wide) * count + c] = ToByte(field[i]);
+        }
     }
     return texture;
 }

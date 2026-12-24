@@ -10,4 +10,4 @@ New HLSL layers, drawn by our renderer and by Unreal from the same file, each wi
 - Affected specs: none
 - Affected code: shaders/layers/, schemas/, src/render/, src/niagara/, targets/niagara/, library/
 - Breaking change: NO
-- User benefit: richer surfaces: shields, lava, ice, runes, water
+- User benefit: richer surfaces: shields, lava, ice, water

@@ -19,6 +19,7 @@ inline constexpr uint32_t kChances = 8;
 struct PreviewOptions {
     std::filesystem::path log;
     bool breakdown = false;  ///< Also draws every emitter and every layer switched off and on.
+    bool cost = false;       ///< Also times the effect on the GPU, as a game shows it, and each emitter where it costs most.
     bool judge = false;      ///< Also looks at every step: is it seen, does it end, does its loop close. What is wrong is an error.
     bool validate = false;   ///< D3D12 debug layer; any message fails.
     /// If given, gets the light of each frame of the sheet as `SceneRenderer::Draw` gives it, of `kSheetCell` pixels on

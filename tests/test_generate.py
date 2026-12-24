@@ -99,6 +99,23 @@ def test_cracks_run_out_from_the_middle_and_the_width_does_not_move_them(tmp_pat
     assert not any(red[i] for i in range(128 * 128) if i % 128 in (0, 127) or i // 128 in (0, 127))
 
 
+def test_lightning_runs_down_and_each_frame_is_another(tmp_path: Path) -> None:
+    line = {"kind": "bolt", "width": 0.1, "seed": 3}
+    source = {
+        "size": [128, 128],
+        "sheet": {"columns": 2, "rows": 1},
+        "channels": {"r": line, "g": line | {"width": 0.4}},
+    }
+    _, out = make(tmp_path, source)
+    rows = Picture(out).rows
+    frames = [[row[x : x + 192] for row in rows] for x in (0, 192)]
+    assert frames[0] != frames[1]
+    for frame in frames:
+        assert all(max(row[0::3]) > 60 for row in frame), "whole from the top to the bottom"
+        assert not any(max(row[:3]) or max(row[-3:]) for row in frame), "nothing at the sides"
+        assert sum(sum(row[1::3]) for row in frame) > 2 * sum(sum(row[0::3]) for row in frame)
+
+
 def test_a_ramp_is_saved_as_srgb(tmp_path: Path) -> None:
     stops = [[0, 0, 0, 0], [0.5, 0.5, 0.2, 0], [1, 1, 1, 1]]
     result, out = make(tmp_path, {"size": [257, 4], "ramp": {"stops": stops}})
@@ -185,6 +202,7 @@ def test_a_simulation_can_loop_be_seen_from_above_and_stand_on_a_floor(tmp_path:
         ({"size": [64, 64], "channels": {"r": CLOUDS | {"octaves": 9}}}, "/channels/r/octaves", ""),
         ({"size": [64, 9000], "channels": {"r": CLOUDS}}, "/size/1", ""),
         ({"size": [8, 8], "ramp": {"stops": [[0, 0, 0, 0], [0.5, 1, 1, 1]]}}, "/ramp/stops", "the last at 1"),
+        ({"size": [64, 64], "sheet": {"columns": 3, "rows": 1}, "channels": {"r": CLOUDS}}, "/size/0", "3 frames"),
         ({"size": [128, 128], "simulation": FIRE}, "/size", "4x2 square frames"),
         ({"size": [32, 32], "simulation": FIRE | {"columns": 1, "rows": 1}}, "/simulation/columns", "does not move"),
         ({"size": [128, 64], "simulation": FIRE | {"cells": 1000}}, "/simulation/cells", ""),

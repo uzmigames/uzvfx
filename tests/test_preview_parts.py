@@ -6,7 +6,7 @@ import json
 import shutil
 import struct
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -38,16 +38,21 @@ def one_thing(
     material: dict[str, Any],
     shader: str = "",
     height: float = 0,
+    layers: Sequence[dict[str, Any]] = (),
 ) -> Path:
     """The brazier with a single emitter: one particle, drawn as given, in the middle of a box of 4 m that is centred
-    `height` above the floor. `shader` is the body of a layer called `layer.own`."""
+    `height` above the floor. `shader` is the body of a layer called `layer.own`; `layers` are those of
+    shaders/layers that the material takes beside it."""
     x, y, z = init.get("position", [0, 0, 0])
     init = init | {"position": [x, y, z + height]}
     shutil.copytree(BRAZIER, folder)
     source = "void Own(inout Layer l) {\n" + shader + "\n}\n"
     (folder / "shaders/own.hlsl").write_text(source, encoding="ascii", newline="\n")
     own = variety.layer("own", "Own", "output", {}) | {"sha256": "0" * 64}
-    change(folder, "manifest.json", lambda m: m["assets"].append(own))
+    for entry in layers:
+        shutil.copy(variety.LAYERS / Path(entry["file"]).name, folder / entry["file"])
+    given = [own, *({**entry, "sha256": "0" * 64} for entry in layers)]
+    change(folder, "manifest.json", lambda m: m["assets"].extend(given))
     emitter = {
         "id": "thing",
         "phase": "burn",
@@ -231,6 +236,23 @@ def test_a_png_reads_the_same_in_every_encoding(tmp_path: Path) -> None:
 
     ways = [(0, 1, False), (1, 3, False), (2, 1, True), (3, 3, True), (4, 3, False), (4, 1, True)]
     assert len(set(side_by_side(sheet, ways))) == 1
+
+
+def test_a_pull_draws_what_is_behind_towards_its_middle(tmp_path: Path) -> None:
+    """The floor is dark on one side and light on the other, and the middle of the sprite is on one of them."""
+
+    def light(name: str, side: float, strength: float) -> float:
+        layer = variety.layer("pull", "Pull", "output", {"strength": "float", "hole": "float"})
+        material = {
+            "blend": "distort",
+            "layers": [{"layer": "layer.pull", "inputs": {"strength": strength, "hole": 0}}],
+        }
+        folder = one_thing(tmp_path / name, GROUND, PLAIN | {"position": [side, 0, 0]}, material, layers=[layer])
+        frames = report("preview", folder, "--out", tmp_path / (name + ".out"))["frames"]
+        return max((float(frame["light"]) for frame in frames), key=abs)
+
+    assert light("dark", -30, 25) > 0 > light("light", 30, 25)
+    assert light("pushed", -30, -25) < 0
 
 
 def test_smoke_is_round_and_a_lamp_shines_on_it_and_through_it(tmp_path: Path) -> None:

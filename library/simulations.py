@@ -81,6 +81,7 @@ BURST: Json = {
 HOT: Json = {"to": 0.05, "fuel": 1.5, "heat": 1.3, "smoke": 0.06, "uneven": 0.8, "lumps": 22}
 CORE: Json = {"radius": 0.06, **HOT, "uneven": 1.2, "lumps": 14}
 COLD: Json = {"to": 0.05, "heat": 0.4, "smoke": 1, "uneven": 0.8, "lumps": 22}
+EMBER: Json = {"fuel": 1, "heat": 0.7, "smoke": 0.12, "uneven": 0.9, "lumps": 24}
 FINE, WIDE = (0.02, 0.038), (0.022, 0.042)
 
 SIMULATIONS: dict[str, Json] = {
@@ -149,6 +150,40 @@ SIMULATIONS: dict[str, Json] = {
                 "uneven": 0.9,
                 "lumps": 8,
             }
+        ],
+    },
+    # Fire that is torn away sideways, without a seam: what burns and flies, with its head at the right.
+    "comet": {
+        "columns": 4,
+        "rows": 4,
+        "seconds": 0.5,
+        "begin": 1,
+        "overlap": 0.25,
+        "steps": 420,
+        "cells": 208,
+        "depth": 0.5,
+        "seed": 14,
+        "lift": 0,
+        "swirl": 0.45,
+        "drag": 0.4,
+        "cooling": 6.5,
+        "fade": 3,
+        "turbulence": {"strength": 22, "size": 0.06, "speed": 3},
+        "fire": {"rate": 6, "heat": 1.8, "smoke": 0.5, "expansion": 0.12, "ignition": 0.05},
+        "look": {"thickness": 22, "glow": 7, "shade": 0.7, "scatter": 0.5},
+        "sources": [
+            {"at": [0.38, 0, 0.5], "radius": 0.07, "push": [-4.5, 0, 0], **EMBER, "uneven": 0.7, "lumps": 12},
+            *each(
+                [jet((-1, 0, 0), (0.36 - 0.015 * abs(i), 0, 0.5 + 0.03 * i), 0.024, 5) for i in (-3, -1, 2, 4)],
+                **EMBER,
+            ),
+            # The wind of its flight.
+            *(
+                {"at": [x, y, z], "radius": 0.1, "push": [-3.6, 0, 0], "uneven": 1.2, "lumps": 14}
+                for x in (0.22, 0.04, -0.14, -0.32, -0.46)
+                for y in (-0.08, 0.08)
+                for z in (0.32, 0.5, 0.68)
+            ),
         ],
     },
     # Thick smoke over a fire, without a seam.

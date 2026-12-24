@@ -94,6 +94,9 @@ public:
     /// Records one command list, submits it and waits for the GPU. Throws `timeout` or `device_lost`.
     void Submit(const std::function<void(Commands&)>& record);
 
+    /// Milliseconds that the GPU needs for one command list: the shortest of several runs, because other programs use it too.
+    double Time(const std::function<void(Commands&)>& record);
+
     /// The texels of a 4- or 8-byte texture, rows packed without padding.
     std::vector<std::byte> Read(Texture& texture);
     std::vector<std::byte> Read(Buffer& buffer);

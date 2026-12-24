@@ -168,6 +168,54 @@ def sheet(name: str, columns: int, rows: int, at: Callable[[float, float], Point
     return glb(name, corners, triangles)
 
 
+def strips(name: str, ways: list[tuple[Callable[[float, float], Point], Point]], steps: int) -> bytes:
+    """Bands along u, from 0 to 1, with v from one border to the other, each with the side that it faces."""
+    corners: list[Corner] = []
+    triangles = []
+    for at, side in ways:
+        first = len(corners)
+        for step in range(steps + 1):
+            u = step / steps
+            corners += [(at(u, v), side, (u, v)) for v in (0.0, 0.5, 1.0)]
+        for step in range(steps):
+            for row in range(2):
+                a = first + step * 3 + row
+                triangles += [(a, a + 3, a + 4), (a, a + 4, a + 1)]
+    return glb(name, corners, triangles)
+
+
+def orbits(count: int, degrees: float, width: float) -> bytes:
+    """Arcs of 1 m of radius, one behind the other, u with the turn. Each is two bands, one flat and one upright, so
+    that it is seen from everywhere."""
+    ways: list[tuple[Callable[[float, float], Point], Point]] = []
+    for i in range(count):
+
+        def angle(u: float, start: float = 2 * math.pi * i / count) -> float:
+            return start + math.radians(degrees) * u
+
+        def lying(u: float, v: float, angle: Callable[[float], float] = angle) -> Point:
+            far = 1 + (v - 0.5) * width
+            return math.cos(angle(u)) * far, 0.0, math.sin(angle(u)) * far
+
+        def standing(u: float, v: float, angle: Callable[[float], float] = angle) -> Point:
+            return math.cos(angle(u)), (v - 0.5) * width, math.sin(angle(u))
+
+        ways += [(lying, (0, 1, 0)), (standing, (1, 0, 0))]
+    return strips("orbits", ways, 24)
+
+
+def dart(width: float) -> bytes:
+    """What flies, 1 m long, u along +X to its head: two bands across each other."""
+
+    def lying(u: float, v: float) -> Point:
+        return u - 1, 0.0, (v - 0.5) * width
+
+    def standing(u: float, v: float) -> Point:
+        return u - 1, (v - 0.5) * width, 0.0
+
+    return strips("dart", [(lying, (0, 1, 0)), (standing, (0, 0, 1))], 1)
+
+
 FALL, JET = 5.2, 7.0  # metres that the water falls, and metres a second at which the jet leaves
 
 
@@ -191,6 +239,8 @@ MESHES: dict[str, Callable[[], bytes]] = {
     "crystal": crystal,
     # Flat on the ground, 1 m of radius: v goes from the inner border to the outer one.
     "ring": lambda: turned("ring", 64, 4, lambda v: (0.55 + 0.45 * v, 0.0)),
+    "orbits": lambda: orbits(3, 116, 1.0),
+    "dart": lambda: dart(0.62),
     # A wall without floor, 1 m of radius and 1 m high. v goes up from 0.5, so a mask that is strong in the middle of a
     # picture is strong at the foot of the wall.
     "wall": lambda: turned("wall", 64, 8, lambda v: (1.0 - 0.12 * v * v, v), 0.5),

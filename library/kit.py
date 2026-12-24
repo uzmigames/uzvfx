@@ -22,6 +22,7 @@ class Sample:
 STAGES = {
     "scroll": "coordinates",
     "wobble": "coordinates",
+    "polar": "coordinates",
     "sample_channel": "source",
     "flipbook": "source",
     "smoke_book": "source",
@@ -30,14 +31,17 @@ STAGES = {
     "gloss": "source",
     "waves": "source",
     "lens": "source",
+    "strike": "source",
     "radial_mask": "shape",
     "mask": "shape",
     "sweep": "shape",
     "tear": "shape",
+    "tail": "shape",
     "mist": "shape",
     "erosion": "shape",
     "fresnel": "shape",
     "ramp": "color",
+    "filament": "color",
     "burn": "color",
     "rim": "color",
     "seams": "color",
@@ -47,6 +51,7 @@ STAGES = {
     "clear": "output",
     "water": "output",
     "refraction": "output",
+    "pull": "output",
 }
 
 # What the channels of each picture of library/textures hold. The ramps are not here: they are colours.
@@ -59,6 +64,7 @@ CHANNELS = {
     "foam": {"r": "edge", "g": "noise_fine"},
     "tongue": {"r": "mask"},
     "flow": {"r": "distort_x", "g": "distort_y"},
+    "bolt": {"r": "edge", "g": "mask"},
 }
 TILING = {"smoke", "flame", "flow", "foam"}
 # The relief of a piece of library/models: "boulder" is its mesh, and "boulder_relief" the picture that goes on it.
@@ -169,6 +175,12 @@ def glow(power: float = 2.0, soft: float = 12) -> Json:
         "blend": "additive",
         "layers": [use("radial_mask", stretch=[1, 1], power=power), use("soft_depth", distance=soft)],
     }
+
+
+def bolt_material(core: Sequence[float], halo: Sequence[float], opacity: Any, *, rate: float = 24) -> Json:
+    """Lightning, on a sprite about twice as high as it is wide."""
+    layers = [use("strike", book={"texture": "bolt"}, rate=rate), use("filament", core=list(core), halo=list(halo))]
+    return {"blend": "additive", "layers": [*layers, use("opacity", value=opacity), use("soft_depth", distance=6)]}
 
 
 def drop_material(least: float = 0.2) -> Json:
@@ -342,6 +354,76 @@ def book_material(
     if fire is not None:
         layers.append(use("burn", gradient={"texture": ramp}, intensity=fire, cooled=cooled))
     return {"blend": "cover", "lighting": lighting, "layers": [*layers, use("soft_depth", distance=soft)]}
+
+
+def comet_material(thickness: Any, *, fire: Any = 16, cooled: Any = 0, ramp: str = "ramp_burn") -> Json:
+    """Fire that flies, on the meshes `orbits` and `dart`: u runs to its head."""
+    layers = [
+        use(
+            "smoke_book",
+            book={"texture": "comet"},
+            light={"texture": "comet" + LIGHT},
+            mirror=0,
+            pace=1,
+            thickness=thickness,
+            relief=1.4,
+            shade=0.8,
+        ),
+        use("tail", cooled=0.82),
+        use("burn", gradient={"texture": ramp}, intensity=fire, cooled=cooled),
+        use("soft_depth", distance=12),
+    ]
+    return {"blend": "cover", "lighting": "lit", "layers": layers}
+
+
+def soot_material(gone: Any, opacity: Any) -> Json:
+    """Burnt ground, for a decal: black in the middle, torn at its border."""
+    layers = [
+        use("scroll", tile=[1.6, 1.6], speed=[0, 0]),
+        read("smoke", "noise"),
+        use("radial_mask", stretch=[1, 1], power=0.55),
+        use("erosion", threshold=gone, softness=0.5),
+        use("opacity", value=opacity),
+    ]
+    return {"blend": "alpha", "layers": layers}
+
+
+def warning_material(ramp: str, opacity: Any, light: float) -> Json:
+    """Where it will strike: a thin rim that smoulders, broken, on the ground."""
+    layers = [
+        use("scroll", tile=[2.2, 2.2], speed=[0.05, 0.03]),
+        read("smoke", "noise"),
+        use("mask", map={"texture": "rings", "channel": "edge"}, bend=0.02),
+        use("erosion", threshold=0.5, softness=0.7),
+        use("ramp", gradient={"texture": ramp}, intensity=light, offset=-0.22),
+        use("opacity", value=opacity),
+    ]
+    return {"blend": "additive", "layers": layers}
+
+
+def drawn_material(opacity: Any, *, arms: int = 7, inwards: float = 0.55, twist: float = 0.1) -> Json:
+    """Dust that is drawn over the ground to the middle, on a sprite that lies there."""
+    layers = [
+        use("polar", tile=[arms, 0.5], speed=[0, inwards], twist=twist),
+        read("smoke", "noise"),
+        use("radial_mask", stretch=[1, 1], power=0.8),
+        use("erosion", threshold=0.34, softness=0.8),
+        use("opacity", value=opacity),
+    ]
+    return {"blend": "alpha", "lighting": "lit", "layers": layers}
+
+
+def coals_material(cold: Any, light: float) -> Json:
+    """A bed of embers on the ground, hot in the middle. Raise `cold` from 0 to above 1 to put it out."""
+    layers = [
+        use("scroll", tile=[2.4, 2.4], speed=[0.012, 0.02]),
+        read("smoke", "noise_fine"),
+        use("radial_mask", stretch=[1, 1], power=0.9),
+        use("erosion", threshold=cold, softness=0.9),
+        use("ramp", gradient={"texture": "ramp_burn"}, intensity=light, offset=-0.06),
+        use("soft_depth", distance=6),
+    ]
+    return {"blend": "additive", "layers": layers}
 
 
 def carved_material(

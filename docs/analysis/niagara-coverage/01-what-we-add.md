@@ -29,7 +29,7 @@ phase1g  samples with what is there ─┬─► phase2c  birth and collision �
 | `beam` | lightning, channelled spells, chains | Beams and the ribbon renderer | `phase2d` |
 | look along the band; one band for each particle; band that is twisted, flat or a tube; splines | sword trails, tails of sparks | ribbon id, ribbon width, ribbon facing, splines | `phase2d` |
 | layers of coordinates: polar, twist, flow map, world | vortices, portals, water | material | `phase2e` |
-| layers of shape: burning edge, glow at the contact, mask | paper that burns, shields, runes | material | `phase2e` |
+| layers of shape: burning edge, glow at the contact, mask | paper that burns, shields | material | `phase2e` |
 | layers of light: normal map, six-way smoke | smoke that takes the light of the scene from the right side | material | `phase2e` |
 | flipbook with motion vectors | smooth smoke with few pictures | material | `phase2e` |
 | layers of fade: near camera, edge of view; least size on the screen | no hard plates in the face of the camera, rain that does not flicker | CameraOffset, MaintainInCameraParticleScale | `phase2e` |

@@ -95,6 +95,8 @@ def test_what_is_lit_says_how(checks: dict[str, tuple[Json, Json]]) -> None:
     beside = {name: [output["name"] for output in master["outputs"]] for name, master in masters.items()}
     assert beside.pop("MI_Lit_Cloud") == ["faces", "own_light"]
     assert beside.pop("MI_Lit_Molten") == ["faces", "dull", "shine", "own_light"]
+    assert beside.pop("MI_Lit_Pool_Mesh") == beside.pop("MI_Lit_Drop_Mesh") == ["faces", "dull", "shine"]
+    assert beside.pop("MI_Lit_Fog_Volume") == ["faces"]
     assert not any(beside.values())
     faces = masters["MI_Lit_Cloud"]["normal"]
     assert "RoundNormal(at, uv.xy, faces.xy)" in faces["code"] and faces["inputs"][-1]["is"] == "faces"
