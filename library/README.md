@@ -48,7 +48,7 @@ zig-out/models/venv/Scripts/python.exe -B -m library.models.low boulder    # bou
 5. Give it a colour: a line in [`models/skin.py`](models/skin.py) says of which surface it is, how much earth lies in its hollows and how worn its edges are. Without it the piece looks like plaster.
 
 ```powershell
-python -B -m library.models.surfaces iron            # a photograph of a surface, only when none of the nine fits
+python -B -m library.models.surfaces iron            # a photograph of a surface, only when none of the ten fits
 zig-out/models/venv/Scripts/python.exe -B -m library.models.skin boulder   # boulder_skin.png: colour, and shine in alpha
 ```
 

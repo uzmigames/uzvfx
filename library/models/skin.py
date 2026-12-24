@@ -47,6 +47,7 @@ SKINS = {
     "thorns": Skin("bark", (0.1, 0.35), worn=0.6),
     "skull": Skin("bone", (0.12, 0.45), earth=0.8, worn=0.4),
     "crater": Skin("paving", (0.35, 0.12), earth=0.9),
+    "ghoul": Skin("hide", (0.2, 0.4), earth=0.7, worn=0.35),
 }
 TILES = {"iron": Skin("iron", (0.3, 0.75))}  # not for one mesh: they repeat
 

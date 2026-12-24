@@ -62,6 +62,10 @@ SURFACES = {
         60,
         "thick frosted glacier ice: grey-white with darker clear places, white veins and healed cracks, trapped bubbles, a little grey silt. No blue tint, nearly without colour.",
     ),
+    "hide": (
+        30,
+        "the skin of a mummy out of a dry grave: thin leathery hide, grey-brown with pale ashen and dark brown patches, fine wrinkles that cross each other, pores, dry flakes, a few healed scars, some earth in the folds.",
+    ),
     "earth": (
         60,
         "earth and rubble torn out of the ground: dark brown soil, clumps, broken stone and gravel of every size from grit to four centimetres, some thin roots, dry dust.",

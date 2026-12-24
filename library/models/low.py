@@ -101,6 +101,8 @@ def placed(v: Numbers, piece: Piece) -> Numbers:
         middle = (v.min(0) + v.max(0)) / 2
         middle[1] = v[:, 1].min()
         v = v - middle
+        if piece.alive:  # the photograph is from the front, which lies along Z; a body looks along X, which is forward
+            v = v[:, [2, 1, 0]] * [1, 1, -1]
     else:
         v = v - v.mean(0)
         axes = np.linalg.svd(v[:: max(1, len(v) // 20000)], full_matrices=False)[2]

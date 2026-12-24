@@ -99,7 +99,7 @@ Until 2026-12-24 a piece had only its relief, in the one colour of its particle.
 
 | Choice | Why |
 |---|---|
-| **Nine photographs of surfaces** (iron, basalt, paving, flint, crust, bark, bone, ice, earth), drawn by Codex from [our words](../../../library/models/surfaces.py) | a high of TRELLIS.2 holds places only, and its picture shows one side |
+| **Ten photographs of surfaces** (iron, basalt, paving, flint, crust, bark, bone, ice, hide, earth), drawn by Codex from [our words](../../../library/models/surfaces.py) | a high of TRELLIS.2 holds places only, and its picture shows one side |
 | **Laid on the piece from three sides, in centimetres** | the grain has the same size on a pebble and on a crater, and there is no seam |
 | **Earth in what is low and closed, pale edges where it is high** | the relief already knows both. This is what makes it look old and used |
 | **Alpha is how it shines** | bone shines on its ridges, ice where it is clear, rust not at all |

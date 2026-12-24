@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from library.models.pieces import HEAD, PIECES
+from library.models.pieces import BODY, HEAD, PIECES
 
 HERE = Path(__file__).resolve().parent
 
@@ -35,7 +35,8 @@ def order(name: str) -> str:
 
     out, piece, start = HERE / f"{name}.jpg", PIECES[name], time.time()
     settings = {"n": 1, "size": router.SIZES[piece.aspect], "quality": "high", "background": "opaque"}
-    body = {**settings, "output_format": "png", "model": router.GPT_IMAGE, "prompt": HEAD.format(what=piece.what)}
+    words = (BODY if piece.alive else HEAD).format(what=piece.what)
+    body = {**settings, "output_format": "png", "model": router.GPT_IMAGE, "prompt": words}
     head = {"Authorization": f"Bearer {router.key('NINEROUTER_API_KEY')}", "Content-Type": "application/json"}
     url = router.key("NINEROUTER_BASE_URL").rstrip("/") + "/images/generations"
     answer = router.http("POST", url, head, json.dumps(body).encode(), timeout=600)

@@ -16,6 +16,7 @@ class Piece(NamedTuple):
     stands: bool  # its foot is the origin; otherwise the middle, with the thin end along +X
     aspect: str  # of the photograph
     what: str
+    alive: bool = False  # a body and no thing: `BODY` are the words for its picture
 
 
 HEAD = """Use case: source photograph for a photogrammetry-grade image-to-3D reconstruction.
@@ -30,6 +31,20 @@ REALISM RULES (most important):
 FORBIDDEN: stylised, cartoon, toy, miniature, clay or game-asset look; glow, fire, smoke, magic, particles; transparency and mirror reflections; decoration; smooth plastic surfaces; cracks drawn as neat lines; perfect symmetry; text.
 
 VIEW: 85 mm lens or longer, camera slightly above, about 15 degrees down, the object turned slightly so that its front and one side are visible. It is complete, fills the frame as much as it can and keeps clear of every border: at least a twentieth of the picture stays free on each side. ONE connected body, nothing loose, nothing floating, no ground, no stand. Large soft light from the upper left, open shadows, no cast shadow on the background, everything in focus."""
+
+# What a preview puts where the game has a creature.
+BODY = """Use case: source photograph for a photogrammetry-grade image-to-3D reconstruction.
+A museum-archive photograph of ONE REAL, FULL-SIZE figure made for a dark, realistic horror film, set alone on a plain light grey background.
+
+FIGURE: {what}
+
+REALISM RULES (most important):
+- true anatomy: bones, sinews and muscles where they belong, true weight on both feet; large clear forms first, then dense fine relief of the skin at every scale;
+- not quite symmetric, worn and scarred;
+- matt and dry, evenly lit, so that every hollow and every edge can be read.
+FORBIDDEN: stylised, cartoon, toy, miniature, clay or game-asset look; glow, fire, smoke, magic, particles; blood; gloss; weapons, armour, hair that floats, loose hanging pieces; text.
+
+VIEW: 85 mm lens or longer, camera at the height of the chest, straight from the front, the whole figure from head to feet. It fills the frame as much as it can and keeps clear of every border: at least a twentieth of the picture stays free on each side. ONE connected body, nothing loose, nothing floating, no ground, no stand. Large soft light from the upper left, open shadows, no cast shadow on the background, everything in focus."""
 
 PIECES = {
     "boulder": Piece(
@@ -79,5 +94,13 @@ PIECES = {
         "a ring of broken rock ground, three metres across, pushed up from below by a blow: about fourteen thick jagged slabs of "
         "different size that stand tilted outwards around a hollow middle, all grown together at the foot by rubble; higher on "
         "one side, up to seventy centimetres; seen from about 35 degrees above so that the whole ring can be read.",
+    ),
+    "ghoul": Piece(
+        1.9, 4000, 1024, True, "2:3",
+        "a gaunt ghoul, a dried-out undead man one metre ninety tall, who stands upright with his feet a shoulder's width apart, "
+        "head slightly lowered, both arms held clear of the body, about thirty degrees out, hands open with long bony "
+        "fingers slightly bent: leathery grey-brown skin drawn tight over ribs, collar bones and knees, sunken face with a "
+        "closed jaw, bald, torn stiff leather and rags wrapped tightly round hips and thighs down to the knees.",
+        alive=True,
     ),
 }  # fmt: skip
