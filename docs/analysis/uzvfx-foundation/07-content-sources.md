@@ -50,6 +50,19 @@ is seen twice between two frames.
 | Raise `steps` for what falls fast, and let jets push it all the way down | a heavy gas alone opens like a mushroom, and long steps break it into grains |
 | 4 × 4 frames of 512 for what is big and slow, 8 × 8 of 256 for a burst | sharpness against time |
 
+### Drops
+
+Water that is hit is not a gas: it flies, falls and tears into drops. With `drops`, the sources throw up to 80,000 of them. The place of each at any time is known from its throw, its weight and the air that
+holds it back, so nothing is computed step by step. They are added up in the same grid, and drawn, shaded and written as smoke is. Three sheets come from it: `splash`, the white crown; `surge`, the water that
+runs over the ground; `stream`, what follows a blade.
+
+| Rule | Why |
+|---|---|
+| Neighbours fly alike (`lumps`, `uneven`), and each strays a little (`spray`) | drops with chances of their own look like dust |
+| `stretch` near 0.8 for a crown | the last of a jet are slow, which draws it out into a spike |
+| A drop is a short streak along its way, two cells wide | single points look like noise |
+| Small ones are held back by the air twenty times more than heavy ones | mist stays where the heavy drops have gone on |
+
 - **Evidence:** `tests/test_generate.py`; the sources with a `simulation` in `library/textures/`. A sheet of 2048 takes seconds on an RTX 4090.
 - **Against:** the bytes are the same on one card only; another card may round differently. So the hash of a sheet is not checked across machines.
 - **Confidence:** high for what the tests check; the look was judged by eye.

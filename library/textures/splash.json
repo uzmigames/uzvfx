@@ -1,0 +1,22 @@
+{
+  "size": [2048, 2048],
+  "simulation": {
+    "seconds": 1,
+    "begin": 0.04,
+    "pace": 1.3,
+    "cells": 256,
+    "depth": 0.7,
+    "floor": 0.04,
+    "seed": 4,
+    "lift": -3.3,
+    "drag": 0.7,
+    "fade": 1.3,
+    "drops": {"count": 80000, "size": 0.008, "stretch": 0.85, "spray": 0.1},
+    "look": {"thickness": 260, "glow": 0, "shade": 0.3, "scatter": 0.35},
+    "sources": [
+      {"at": [0, 0, 0.05], "ring": 0.04, "radius": 0.02, "push": [0.15, 0, 1.15], "smoke": 12, "uneven": 0.8, "lumps": 34, "to": 0.05},
+      {"at": [0, 0, 0.05], "ring": 0.07, "radius": 0.02, "push": [0.36, 0, 0.85], "smoke": 11, "uneven": 0.9, "lumps": 28, "to": 0.05},
+      {"at": [0, 0, 0.05], "ring": 0.09, "radius": 0.016, "push": [0.55, 0, 0.42], "smoke": 9, "uneven": 0.8, "lumps": 24, "to": 0.04}
+    ]
+  }
+}

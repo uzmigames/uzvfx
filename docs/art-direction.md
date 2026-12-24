@@ -23,7 +23,7 @@ Readability of the preparation and of the blow counts more than spectacle.
 
 ## Rhythm of a large spell
 
-Found by looking at realistic effects frame by frame, and used in the four spells below.
+Found by looking at realistic effects frame by frame, and used in the spells below.
 
 | Phase | Seconds | What is seen |
 |---|---|---|
@@ -38,6 +38,7 @@ Found by looking at realistic effects frame by frame, and used in the four spell
 | `cinder-lance` | fire that tears into smoke, stones, coals | orange |
 | `storm-judgement` | thin strands of lightning, drawn dust, slabs, rubble | pale blue, then amber in the crater |
 | `meteor-strike` | burning rock, crater, smoke | dark orange |
+| `tide-cleave` | clear water, white crown, puddle | none: white and grey |
 | `void-collapse` | dust that spirals in, bent light, a wave of dust | grey-violet |
 
 ## The set

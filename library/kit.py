@@ -376,6 +376,25 @@ def comet_material(thickness: Any, *, fire: Any = 16, cooled: Any = 0, ramp: str
     return {"blend": "cover", "lighting": "lit", "layers": layers}
 
 
+def stream_material(thickness: Any, *, shade: float = 0.9) -> Json:
+    """White water that runs to its head, on the meshes `orbits`, `arc` and `dart`."""
+    layers = [
+        use(
+            "smoke_book",
+            book={"texture": "stream"},
+            light={"texture": "stream" + LIGHT},
+            mirror=0,
+            pace=1,
+            thickness=thickness,
+            relief=1.5,
+            shade=shade,
+        ),
+        use("tail", cooled=0),
+        use("soft_depth", distance=8),
+    ]
+    return {"blend": "cover", "lighting": "lit", "layers": layers}
+
+
 def soot_material(gone: Any, opacity: Any) -> Json:
     """Burnt ground, for a decal: black in the middle, torn at its border."""
     layers = [

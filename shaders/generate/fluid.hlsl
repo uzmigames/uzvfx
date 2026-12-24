@@ -13,13 +13,14 @@ struct Settings {
     float burn_smoke, expansion, ignition, thickness;
     float glow, softness, reach, gather;
     uint picture, rays, seed, top;     // `top`: seen from above, with y up in the picture
+    uint points; float stretch, spray, grain;
 };
 struct Source {
     float3 at; float radius;
     float3 push; float outward;
     float smoke, heat, fuel, uneven;
     float from, to, cells, flat_;
-    float ring, spin, unused_a, unused_b;
+    float ring, spin; uint first_drop, points;
 };
 struct Constants { uint settings, sources, a, b, c, d, out_a, out_b, first, second; float sign; };
 ConstantBuffer<Constants> c : register(b0);
@@ -327,6 +328,79 @@ float3 Force(StructuredBuffer<float4> field, StructuredBuffer<float4> curl, Sett
     if ((int)id.z == ground) v.xy *= exp(-s.step * 20);
     if ((int)id.z < ground) v = 0;
     to[index] = float4(v, 0);
+}
+
+// The way of a drop is known without any steps: it is thrown, falls by `lift`, and air holds the small ones back. All of a
+// source leave together or one after the other; neighbours fly alike, so a jet tears into strands and these into drops.
+// A drop is a short streak of points along its way. out_a: what they hide, and their movement, both 65536 times as large,
+// so that they can be added up.
+static const uint kPoints = 48;  // of a drop, as in simulate.cpp
+[numthreads(64, 1, 1)] void ThrowCS(uint3 id : SV_DispatchThreadID) {
+    Settings s = Set();
+    if (id.x >= s.points) return;
+    StructuredBuffer<Source> sources = ResourceDescriptorHeap[c.sources];
+    RWStructuredBuffer<int4> to = ResourceDescriptorHeap[c.out_a];
+    uint k = 0;
+    while (k + 1 < s.sources && id.x >= sources[k].first_drop + sources[k].points) ++k;
+    Source from = sources[k];
+    uint seed = s.seed + k * 101, drop = (id.x - from.first_drop) / kPoints;
+    float3 a = (Dice(int3(drop, 1, k), s.seed) + 1) / 2, b = (Dice(int3(drop, 2, k), s.seed) + 1) / 2, e = Dice(int3(drop, 3, k), s.seed);
+
+    float height = 2 * a.x - 1, turn = 6.2831853 * a.y;
+    float3 way = float3(sqrt(1 - height * height) * float2(cos(turn), sin(turn)), height), off = way * pow(a.z, 1 / 3.0), push = from.push;
+    float around = 6.2831853 * b.x;
+    float3 middle = 0;
+    if (from.ring > 0) {
+        // On a ring x of the push is outwards, and y around.
+        float3 out_ = float3(cos(around), sin(around), 0), along = float3(-out_.y, out_.x, 0);
+        middle = out_ * from.ring;
+        off = out_ * off.x + along * off.y + float3(0, 0, off.z);
+        push = out_ * push.x + along * push.y + float3(0, 0, push.z);
+    }
+    off.z *= from.flat_;
+    float3 place = middle + off * from.radius, lump = (place + float3(0, 0, length(from.push) * (from.to - from.from) * b.y)) * from.cells + float3(0, 0, k * 7.7);
+    // What leaves later is thrown a little differently, so a stream has lumps along its way.
+    float3 wide = Rough(lump, seed), fine = Rough(lump * 3.1 + float3(0, 0, b.y * 4), seed + 9);
+    float3 thrown = (push + from.outward * off * from.radius) * exp(from.uneven * wide.x);  // a few much farther than the rest
+    thrown *= 1 - s.stretch * b.y;
+    thrown += length(thrown) * (from.uneven * (0.12 * wide.zyx + 0.1 * fine) + s.spray * e * e * e);
+
+    // Some are a hundred times as heavy as others: these fly on, and the mist stays behind.
+    float small = b.z * b.z * b.z, held = s.drag * (0.25 + 5 * small) + 1e-3, flown = s.time - from.from - (from.to - from.from) * b.y;
+    if (flown < 0) return;
+    float left = exp(-held * flown);
+    float3 own = Dice(int3(id.x, 4, k), s.seed), fall = float3(0, 0, s.lift / held), v = (thrown - fall) * left + fall, p = from.at + place + (thrown - fall) * (1 - left) / held + fall * flown;
+    float thick = s.grain * (1.6 - 1.35 * b.z);
+    p += own * abs(own) * thick + v / max(length(v), 1e-3) * own.y * own.z * thick * 6;
+    if (p.z < s.floor_height) return;
+    p = float3(p.x + 0.5, p.y + 0.5 * s.size.y * s.cell, p.z) / s.cell - 0.5;
+    int3 low = (int3)floor(p);
+    float3 f = p - low;
+    float much = from.smoke * saturate(1 + 4 * from.uneven * wide.z) * exp(-s.fade * flown) * (1 - 0.7 * small) * 65536;
+    for (uint i = 0; i < 8; ++i) {
+        int3 o = int3(i & 1, i >> 1 & 1, i >> 2), at = low + o;
+        if (!Inside(s, at)) continue;
+        float3 w = select(o != 0, f, 1 - f);
+        int4 gives = (int4)round(float4(v, 1) * (w.x * w.y * w.z * much));
+        uint index = At(s, at);
+        InterlockedAdd(to[index].x, gives.x);
+        InterlockedAdd(to[index].y, gives.y);
+        InterlockedAdd(to[index].z, gives.z);
+        InterlockedAdd(to[index].w, gives.w);
+    }
+}
+
+// Makes of the sums in out_a the smoke in out_b and the velocity in the buffer `first`, and empties them.
+[numthreads(8, 8, 4)] void GatherCS(uint3 id : SV_DispatchThreadID) {
+    Settings s = Set();
+    if (any(id >= s.size)) return;
+    RWStructuredBuffer<int4> sums = ResourceDescriptorHeap[c.out_a];
+    RWStructuredBuffer<float4> middle = ResourceDescriptorHeap[c.out_b], flow = ResourceDescriptorHeap[c.first];
+    uint index = At(s, id);
+    int4 sum = sums[index];
+    sums[index] = 0;
+    middle[index] = float4(sum.w / 65536.0, 0, 0, 0);
+    flow[index] = sum.w > 0 ? float4((float3)sum.xyz / sum.w, 0) : 0;
 }
 
 // Light that goes through the smoke from four sides of the picture: each run starts one layer further. a middle

@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <memory>
 
 namespace uzvfx::generate {
 
@@ -22,6 +23,7 @@ constexpr char kFluid[] = {
 };
 constexpr int kPressureRounds = 34;
 constexpr uint32_t kRays = 2;
+constexpr uint32_t kPoints = 48;  // of a drop
 
 /// `Settings` of fluid.hlsl.
 struct Settings {
@@ -33,6 +35,8 @@ struct Settings {
     float burnSmoke = 0, expansion = 0, ignition = 0, thickness = 0;
     float glow = 0, softness = 0, unusedA = 0, gather = 0;
     uint32_t picture = 0, rays = kRays, seed = 0, top = 0;
+    uint32_t points = 0;
+    float stretch = 0, spray = 0, grain = 0;
 };
 /// `Source` of fluid.hlsl.
 struct Source {
@@ -42,7 +46,8 @@ struct Source {
     float outward = 0;
     float smoke = 0, heat = 0, fuel = 0, uneven = 0;
     float from = 0, to = 0, cells = 0, flat = 1;
-    float ring = 0, spin = 0, unused[2] = {};
+    float ring = 0, spin = 0;
+    uint32_t firstDrop = 0, points = 0;
 };
 /// `Constants` of fluid.hlsl.
 struct Constants {
@@ -102,6 +107,11 @@ Settings SettingsOf(const Object& from) {
     s.softness = Number(look, "scatter", 0.5f);
     s.gather = Number(look, "shade", 0.6f);
     s.seed = Whole(from, "seed", 0);
+    const Object& drops = Section(from, "drops");
+    s.points = drops.empty() ? 0 : Whole(drops, "count", 0) * kPoints;
+    s.grain = Number(drops, "size", 0.006f);
+    s.stretch = Number(drops, "stretch", 0.6f);
+    s.spray = Number(drops, "spray", 0.15f);
     return s;
 }
 
@@ -128,41 +138,22 @@ std::vector<Source> SourcesOf(const Object& from) {
     return sources;
 }
 
-/// The grid: everything that changes from one step to the next.
-class Fluid {
+/// What fills the picture, on a grid, and how it is drawn.
+class Grid {
 public:
-    Fluid(Device& device, Shaders& shaders, const Object& from) : m_device(device), m_settings(SettingsOf(from)), m_sources(SourcesOf(from)), m_stepsPerSecond(Whole(from, "steps", 90)) {
+    Grid(Device& device, Shaders& shaders, const Object& from) : m_device(device), m_settings(SettingsOf(from)), m_sources(SourcesOf(from)), m_shaders(shaders) {
         m_settings.sources = static_cast<uint32_t>(m_sources.size());
-        m_sourceBuffer = &device.CreateBuffer("sources", std::as_bytes(std::span(m_sources)), sizeof(Source), BufferUsage::StructuredBuffer);
-        const uint64_t cells = uint64_t{m_settings.size[0]} * m_settings.size[1] * m_settings.size[2];
-        const auto make = [&](const char* name, uint32_t stride) { return &device.CreateBuffer(name, cells * stride, stride, BufferUsage::StructuredBuffer | BufferUsage::UnorderedAccess); };
-        for (Buffer*& buffer : m_middle) buffer = make("middle", 16);
-        for (Buffer*& buffer : m_flow) buffer = make("flow", 16);
-        m_curl = make("curl", 16);
-        m_light = make("light", 16);
-        m_swell = make("swell", 4);
-        m_excess = make("excess", 4);
-        m_pressure = make("pressure", 4);
-        const auto pipeline = [&](const char* entry) { return CreateComputePipeline(device, entry, shaders.Create(device, {"fluid.hlsl", {kFluid, sizeof(kFluid)}, entry, Stage::Compute})); };
-        m_move = pipeline("MoveCS");
-        m_sharpen = pipeline("SharpenCS");
-        m_moveFlow = pipeline("MoveFlowCS");
-        m_sharpenFlow = pipeline("SharpenFlowCS");
-        m_burn = pipeline("BurnCS");
-        m_turn = pipeline("CurlCS");
-        m_push = pipeline("PushCS");
-        m_measure = pipeline("ExcessCS");
-        m_solve = pipeline("PressureCS");
-        m_project = pipeline("ProjectCS");
-        m_shade = pipeline("ShadeCS");
-        m_draw = pipeline("DrawCS");
+        m_middle[0] = Make("middle", 16);
+        m_flow[0] = Make("flow", 16);
+        m_light = Make("light", 16);
+        m_shade = Pipeline("ShadeCS");
+        m_draw = Pipeline("DrawCS");
     }
+    Grid(const Grid&) = delete;
+    Grid& operator=(const Grid&) = delete;
+    virtual ~Grid() = default;
 
-    void GoTo(double time) {
-        const int steps = std::max(0, static_cast<int>(std::ceil((time - m_time) * m_stepsPerSecond - 1e-6)));
-        const double step = steps ? (time - m_time) / steps : 0;
-        for (int i = 0; i < steps; ++i) Step(step);
-    }
+    virtual void GoTo(double time) = 0;
 
     /// `number` is the place of the picture in `pictures`.
     void Draw(Buffer& pictures, uint32_t number, uint32_t size) {
@@ -192,13 +183,108 @@ public:
         });
     }
 
-private:
+protected:
+    Buffer* Make(const char* name, uint32_t stride) {
+        const uint64_t cells = uint64_t{m_settings.size[0]} * m_settings.size[1] * m_settings.size[2];
+        return &m_device.CreateBuffer(name, cells * stride, stride, BufferUsage::StructuredBuffer | BufferUsage::UnorderedAccess);
+    }
+    void KeepSources() { m_sourceBuffer = &m_device.CreateBuffer("sources", std::as_bytes(std::span(m_sources)), sizeof(Source), BufferUsage::StructuredBuffer); }
+    uz::RHIPipelineHandle Pipeline(const char* entry) { return CreateComputePipeline(m_device, entry, m_shaders.Create(m_device, {"fluid.hlsl", {kFluid, sizeof(kFluid)}, entry, Stage::Compute})); }
     uint32_t Groups(uint32_t axis, uint32_t threads) const { return (m_settings.size[axis] + threads - 1) / threads; }
     uint32_t Upload() {
         Buffer& buffer = m_device.CreateBuffer("settings", std::as_bytes(std::span(&m_settings, 1)), sizeof(Settings), BufferUsage::StructuredBuffer);
         return m_device.Rhi().GetBufferSRVIndex(buffer.handle);
     }
 
+    Device& m_device;
+    Settings m_settings;
+    std::vector<Source> m_sources;
+    Buffer *m_sourceBuffer = nullptr, *m_middle[4] = {}, *m_flow[4] = {};
+
+private:
+    Shaders& m_shaders;
+    Buffer* m_light = nullptr;
+    uz::RHIPipelineHandle m_shade, m_draw;
+};
+
+/// Drops of something liquid, each thrown by itself.
+class Drops : public Grid {
+public:
+    Drops(Device& device, Shaders& shaders, const Object& from) : Grid(device, shaders, from) {
+        // As many for a source as it is large, and together they fill it with its `smoke`.
+        std::vector<double> volumes;
+        double all = 0;
+        for (Source& source : m_sources) {
+            const double r = source.radius, across = r * r * source.flat;
+            volumes.push_back(source.ring > 0 ? 2 * 9.8696 * source.ring * across : 4.18879 * r * across);
+            all += volumes.back() * source.smoke;
+            if (source.to > 1e8f) source.to = source.from;
+        }
+        uint32_t next = 0;
+        for (size_t i = 0; i < m_sources.size(); ++i) {
+            Source& source = m_sources[i];
+            source.firstDrop = next;
+            source.points = i + 1 < m_sources.size() ? static_cast<uint32_t>(m_settings.points / kPoints * (all > 0 ? volumes[i] * source.smoke / all : 0)) * kPoints : m_settings.points - next;
+            next += source.points;
+            source.smoke = static_cast<float>(source.smoke * volumes[i] / std::max(1u, source.points) / std::pow(double{m_settings.cell}, 3));
+        }
+        KeepSources();
+        m_sums = Make("sums", 16);
+        m_throw = Pipeline("ThrowCS");
+        m_gather = Pipeline("GatherCS");
+    }
+
+    void GoTo(double time) override {
+        m_settings.time = static_cast<float>(time);
+        Group group(m_device);
+        group.Fill([&] {
+            const uint32_t settings = Upload();
+            m_device.Submit([&](Commands& commands) {
+                const auto gather = [&] { commands.Dispatch(m_gather, Constants{.settings = settings, .outA = commands.Write(*m_sums), .outB = commands.Write(*m_middle[0]), .first = commands.Write(*m_flow[0])}, Groups(0, 8), Groups(1, 8), Groups(2, 4)); };
+                gather();  // which empties the sums
+                commands.Dispatch(m_throw, Constants{.settings = settings, .sources = commands.Read(*m_sourceBuffer), .outA = commands.Write(*m_sums)}, (m_settings.points + 63) / 64);
+                gather();
+            });
+        });
+    }
+
+private:
+    Buffer* m_sums = nullptr;
+    uz::RHIPipelineHandle m_throw, m_gather;
+};
+
+/// Smoke and fire: everything changes from one step to the next.
+class Fluid : public Grid {
+public:
+    Fluid(Device& device, Shaders& shaders, const Object& from) : Grid(device, shaders, from), m_stepsPerSecond(Whole(from, "steps", 90)) {
+        KeepSources();
+        for (size_t i = 1; i < 4; ++i) {
+            m_middle[i] = Make("middle", 16);
+            m_flow[i] = Make("flow", 16);
+        }
+        m_curl = Make("curl", 16);
+        m_swell = Make("swell", 4);
+        m_excess = Make("excess", 4);
+        m_pressure = Make("pressure", 4);
+        m_move = Pipeline("MoveCS");
+        m_sharpen = Pipeline("SharpenCS");
+        m_moveFlow = Pipeline("MoveFlowCS");
+        m_sharpenFlow = Pipeline("SharpenFlowCS");
+        m_burn = Pipeline("BurnCS");
+        m_turn = Pipeline("CurlCS");
+        m_push = Pipeline("PushCS");
+        m_measure = Pipeline("ExcessCS");
+        m_solve = Pipeline("PressureCS");
+        m_project = Pipeline("ProjectCS");
+    }
+
+    void GoTo(double time) override {
+        const int steps = std::max(0, static_cast<int>(std::ceil((time - m_time) * m_stepsPerSecond - 1e-6)));
+        const double step = steps ? (time - m_time) / steps : 0;
+        for (int i = 0; i < steps; ++i) Step(step);
+    }
+
+private:
     void Step(double step) {
         m_settings.step = static_cast<float>(step);
         m_settings.time = static_cast<float>(m_time);
@@ -239,13 +325,9 @@ private:
         m_time += step;
     }
 
-    Device& m_device;
-    Settings m_settings;
-    std::vector<Source> m_sources;
     double m_stepsPerSecond, m_time = 0;
-    Buffer *m_sourceBuffer = nullptr, *m_middle[4] = {}, *m_flow[4] = {};
-    Buffer *m_curl = nullptr, *m_light = nullptr, *m_swell = nullptr, *m_excess = nullptr, *m_pressure = nullptr;
-    uz::RHIPipelineHandle m_move, m_sharpen, m_moveFlow, m_sharpenFlow, m_burn, m_turn, m_push, m_measure, m_solve, m_project, m_shade, m_draw;
+    Buffer *m_curl = nullptr, *m_swell = nullptr, *m_excess = nullptr, *m_pressure = nullptr;
+    uz::RHIPipelineHandle m_move, m_sharpen, m_moveFlow, m_sharpenFlow, m_burn, m_turn, m_push, m_measure, m_solve, m_project;
 };
 
 /// What is not there takes the movement and the light of what is nearest to it: when a frame moves towards the next, its
@@ -342,11 +424,11 @@ Sheet Simulate(Device& device, Shaders& shaders, const Value& source) {
     std::vector<Pixel> pixels(size_t{side} * side * (frames + more));
     Group group(device);
     group.Fill([&] {
-        Fluid fluid(device, shaders, from);
+        const std::unique_ptr<Grid> grid = from.contains("drops") ? std::unique_ptr<Grid>(std::make_unique<Drops>(device, shaders, from)) : std::make_unique<Fluid>(device, shaders, from);
         Buffer& pictures = device.CreateBuffer("pictures", pixels.size() * sizeof(Pixel), sizeof(Pixel), BufferUsage::StructuredBuffer | BufferUsage::UnorderedAccess | BufferUsage::CopySrc);
         for (uint32_t i = 0; i < frames + more; ++i) {
-            fluid.GoTo(moment(i));
-            fluid.Draw(pictures, i, side);
+            grid->GoTo(moment(i));
+            grid->Draw(pictures, i, side);
         }
         const std::vector<std::byte> bytes = device.Read(pictures);
         std::memcpy(pixels.data(), bytes.data(), bytes.size());

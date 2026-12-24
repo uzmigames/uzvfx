@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import json
 import struct
+from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from typing import Any
 
 import pytest
 
@@ -18,10 +21,23 @@ from tests.program import ROOT, report
 OUT = ROOT / "zig-out" / "library"
 
 
+@pytest.fixture(scope="module")
+def reviews(request: pytest.FixtureRequest) -> Iterator[dict[str, Future[dict[str, Any]]]]:
+    """Of the samples that this run asks for. They are built one after the other, because they share files, and reviewed
+    four at a time, which takes as long as one."""
+    asked = [getattr(item, "callspec", None) for item in request.session.items]
+    names = [call.params["name"] for call in asked if call and "name" in call.params]
+    with ThreadPoolExecutor(4) as pool:
+        yield {
+            name: pool.submit(report, "review", build.build(name, OUT), "--out", OUT / f"{name}.ours")
+            for name in build.names()
+            if name in names
+        }
+
+
 @pytest.mark.parametrize("name", build.names())
-def test_a_sample_passes_the_review(name: str) -> None:
-    result = report("review", build.build(name, OUT), "--out", OUT / f"{name}.ours")
-    assert result["errors"] == []
+def test_a_sample_passes_the_review(name: str, reviews: dict[str, Future[dict[str, Any]]]) -> None:
+    assert reviews[name].result()["errors"] == []
 
 
 def test_the_same_source_gives_the_same_bytes() -> None:

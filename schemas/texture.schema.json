@@ -75,6 +75,15 @@
                 "expansion": {"type": "number", "minimum": 0, "maximum": 100, "default": 0}, "ignition": {"type": "number", "minimum": 0, "maximum": 10, "default": 0.1, "description": "Heat at which it burns."}
               }
             },
+            "drops": {
+              "description": "What is thrown is not gas but drops: water, blood, earth. The sources throw them, with their `smoke` as how full they are, all at once or, with `to`, one after the other. On a `ring`, x of `push` is outwards and y around. They fall by `lift`, which is negative, and `drag` holds the small ones back. Nothing of fire, wind and eddies is used.",
+              "type": "object", "additionalProperties": false, "required": ["count"],
+              "properties": {
+                "count": {"type": "integer", "minimum": 100, "maximum": 80000}, "size": {"type": "number", "minimum": 0.001, "maximum": 0.1, "default": 0.006, "description": "Of the largest."},
+                "stretch": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.6, "description": "How much slower the last ones of a jet are than the first: long strands."},
+                "spray": {"type": "number", "minimum": 0, "maximum": 2, "default": 0.15, "description": "How far each strays from the others, as a share of its speed."}
+              }
+            },
             "look": {
               "type": "object", "additionalProperties": false,
               "properties": {

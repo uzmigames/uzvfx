@@ -174,6 +174,29 @@ def test_smoke_and_fire_rise_and_say_which_way(tmp_path: Path) -> None:
     assert light[4][2][row + sum(seen) // len(seen)] < light[4][2][row + seen[0]]
 
 
+def test_drops_are_thrown_and_fall_back(tmp_path: Path) -> None:
+    jet = {"at": [0, 0, 0.12], "radius": 0.06, "smoke": 4, "push": [0, 0, 2]}
+    thrown = {"sources": [jet], "lift": -5, "floor": 0.1, "seconds": 0.9, "drops": {"count": 4000}}
+    _, body, _ = simulated(tmp_path, **thrown)
+    cover = [frame[1] for frame in body]
+    heights = [height(frame) for frame in cover[:6]]
+    top = heights.index(max(heights))
+    assert 1 < top < 5 and heights[top] > heights[0] + 0.1, "up, and down again"
+    assert not any(any(frame[32 * 31 :]) for frame in cover), "nothing under the floor"
+    assert sum(cover[7]) < sum(cover[3]) / 4, "what has fallen is gone"
+    # In the picture 128 stands still; less is up and more is down.
+    way = [sum(d * c for d, c in zip(body[i][3], cover[i], strict=True)) / sum(cover[i]) for i in (0, top + 1)]
+    assert way[0] < 126 and way[1] > 129
+    # On a ring they fly outwards, and what leaves later is not there yet.
+    ring = {"at": [0, 0, 0.3], "ring": 0.1, "radius": 0.05, "smoke": 4, "push": [1, 0, 0], "uneven": 0}
+    _, body, _ = simulated(
+        tmp_path, **(thrown | {"sources": [ring | {"from": 0.2, "to": 0.21}], "view": "top", "lift": 0})
+    )
+    assert not any(body[0][1]) and any(body[3][1])
+    wide = [max(abs(i % 32 - 15.5) for i, c in enumerate(body[f][1]) if c > 40) for f in (2, 4)]
+    assert wide[1] > wide[0] + 3
+
+
 def test_a_simulation_can_loop_be_seen_from_above_and_stand_on_a_floor(tmp_path: Path) -> None:
     result, body, _ = simulated(tmp_path, begin=0.5, overlap=0.35)
     assert result["loop"]

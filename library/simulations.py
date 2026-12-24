@@ -152,6 +152,110 @@ SIMULATIONS: dict[str, Json] = {
             }
         ],
     },
+    # Water that is hit: a crown of spikes, white with foam, which falls back.
+    "splash": {
+        "seconds": 1,
+        "begin": 0.04,
+        "pace": 1.3,
+        "cells": 256,
+        "depth": 0.7,
+        "floor": 0.04,
+        "seed": 4,
+        "lift": -3.3,
+        "drag": 0.7,
+        "fade": 1.3,
+        "drops": {"count": 80000, "size": 0.008, "stretch": 0.85, "spray": 0.1},
+        "look": {"thickness": 260, "glow": 0, "shade": 0.3, "scatter": 0.35},
+        "sources": [
+            # The jet in its middle, the crown, and what flies low.
+            {
+                "at": [0, 0, 0.05],
+                "ring": 0.04,
+                "radius": 0.02,
+                "push": [0.15, 0, 1.15],
+                "smoke": 12,
+                "uneven": 0.8,
+                "lumps": 34,
+                "to": 0.05,
+            },
+            {
+                "at": [0, 0, 0.05],
+                "ring": 0.07,
+                "radius": 0.02,
+                "push": [0.36, 0, 0.85],
+                "smoke": 11,
+                "uneven": 0.9,
+                "lumps": 28,
+                "to": 0.05,
+            },
+            {
+                "at": [0, 0, 0.05],
+                "ring": 0.09,
+                "radius": 0.016,
+                "push": [0.55, 0, 0.42],
+                "smoke": 9,
+                "uneven": 0.8,
+                "lumps": 24,
+                "to": 0.04,
+            },
+        ],
+    },
+    # Water that runs sideways and tears, without a seam, with its head at the right: what follows a blade.
+    "stream": {
+        "columns": 4,
+        "rows": 4,
+        "seconds": 0.5,
+        "begin": 0.9,
+        "overlap": 0.12,
+        "cells": 256,
+        "depth": 0.4,
+        "seed": 21,
+        "lift": 0,
+        "drag": 1.2,
+        "fade": 1.2,
+        "drops": {"count": 80000, "size": 0.008, "stretch": 0.35, "spray": 0.05},
+        "look": {"thickness": 200, "glow": 0, "shade": 0.3, "scatter": 0.35},
+        "sources": [
+            {
+                "at": [0.44, 0, z],
+                "radius": 0.05,
+                "push": [-1.9, 0, way],
+                "to": 1.6,
+                "smoke": full,
+                "uneven": 0.6,
+                "lumps": 13,
+            }
+            for z, way, full in ((0.42, -0.12, 9), (0.5, 0, 12), (0.58, 0.12, 9), (0.34, -0.2, 3), (0.66, 0.2, 3))
+        ],
+    },
+    # Water that a blow drives over the ground, from above: a wall that thins out, tears into fingers and stops.
+    "surge": {
+        "view": "top",
+        "seconds": 1.1,
+        "begin": 0.03,
+        "pace": 1.7,
+        "cells": 256,
+        "depth": 0.25,
+        "seed": 8,
+        "lift": 0,
+        "drag": 5,
+        "fade": 2,
+        "drops": {"count": 60000, "size": 0.011, "stretch": 0.25, "spray": 0.03},
+        "look": {"thickness": 200, "glow": 0, "shade": 0.3, "scatter": 0.3},
+        "sources": [
+            {
+                "at": [0, 0, 0.1],
+                "ring": ring,
+                "radius": 0.02,
+                "push": [speed, 0, 0],
+                "smoke": full,
+                "uneven": 0.8,
+                "lumps": lumps,
+                "to": 0.04,
+            }
+            for ring, speed, full, lumps in ((0.06, 0.5, 4, 44), (0.08, 0.66, 4, 38), (0.1, 0.8, 3, 30))
+        ],
+    },
     # Fire that is torn away sideways, without a seam: what burns and flies, with its head at the right.
     "comet": {
         "columns": 4,

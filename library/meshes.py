@@ -216,6 +216,23 @@ def dart(width: float) -> bytes:
     return strips("dart", [(lying, (0, 1, 0)), (standing, (0, 0, 1))], 1)
 
 
+def swing(begin: float, end: float, inner: float, wide: float) -> bytes:
+    """The way of a blade in the upright plane, from `begin` to `end` degrees above forward, u with the blow: one band
+    in the plane, from `inner` to 1, and one across it."""
+
+    def place(u: float, far: float, side: float) -> Point:
+        angle = math.radians(begin + (end - begin) * u)
+        return math.cos(angle) * far, math.sin(angle) * far, side
+
+    def along(u: float, v: float) -> Point:
+        return place(u, inner + (1 - inner) * v, 0)
+
+    def across(u: float, v: float) -> Point:
+        return place(u, 0.5 + 0.5 * inner, (v - 0.5) * wide)
+
+    return strips("swing", [(along, (0, 0, 1)), (across, (0, 1, 0))], 40)
+
+
 FALL, JET = 5.2, 7.0  # metres that the water falls, and metres a second at which the jet leaves
 
 
@@ -241,6 +258,8 @@ MESHES: dict[str, Callable[[], bytes]] = {
     "ring": lambda: turned("ring", 64, 4, lambda v: (0.55 + 0.45 * v, 0.0)),
     "orbits": lambda: orbits(3, 116, 1.0),
     "dart": lambda: dart(0.62),
+    "arc": lambda: orbits(1, 150, 0.85),
+    "swing": lambda: swing(212, -36, 0.55, 0.4),
     # A wall without floor, 1 m of radius and 1 m high. v goes up from 0.5, so a mask that is strong in the middle of a
     # picture is strong at the foot of the wall.
     "wall": lambda: turned("wall", 64, 8, lambda v: (1.0 - 0.12 * v * v, v), 0.5),
