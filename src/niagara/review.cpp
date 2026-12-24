@@ -150,10 +150,25 @@ Object Shots(const render::Effect& effect, const Plan& plan, const Object& repor
         const std::string& event = json::AsText(json::AsObject(system).at("event"));
         // A loop goes on until the game ends it; the preview does so where its first event comes.
         const bool ends = effect.loop && event.empty() && !events.empty();
-        systems.emplace_back(Object{{"name", json::AsObject(system).at("name")}, {"starts", event.empty() ? json::Value(int64_t{0}) : events.at(event)}, {"stops", ends ? json::Value(first + period) : json::Value()}});
+        const json::Value* over = json::Find(json::AsObject(system), "over");
+        systems.emplace_back(Object{{"name", json::AsObject(system).at("name")}, {"over", over ? *over : json::Value()}, {"starts", event.empty() ? json::Value(int64_t{0}) : events.at(event)}, {"stops", ends ? json::Value(first + period) : json::Value()}});
     }
+    // What the preview sets, by step.
+    Object given;
+    for (size_t p = 0; p < effect.parameters.size(); ++p) {
+        if (effect.parameters[p].preview.keys.empty()) continue;
+        Array values;
+        for (int64_t i = 0; i <= last + kGrace; ++i) {
+            const double clock = static_cast<double>(i) / static_cast<double>(period);
+            values.emplace_back(double{effect.Given(p, static_cast<float>(effect.loop ? clock - std::floor(clock) : std::min(clock, 1.0)))[0]});
+        }
+        given[effect.parameters[p].id] = std::move(values);
+    }
+    const json::Value* body = json::Find(plan.document, "body");
     const bool endless = effect.loop && events.empty();
     return {{"systems", std::move(systems)},
+            {"given", std::move(given)},
+            {"body", body ? *body : json::Value()},
             {"frames", std::move(frames)},
             {"peak", step(static_cast<size_t>(std::get<int64_t>(report.at("peak_frame").data)))},
             {"ends", endless ? json::Value() : json::Value(last + kGrace)},

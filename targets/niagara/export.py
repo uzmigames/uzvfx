@@ -3,8 +3,9 @@
     python export.py PLAN.json PROJECT.uproject --files FOLDER [--folder /Game/VFX] [--engine FOLDER]
 
 `uzvfx export` starts it, with the files of the package in FOLDER. Writes one JSON object: passed, problems, systems,
-new_masters and masters_in_project, because each master is one more set of shaders that the game compiles and loads. An
-export that fails leaves the systems, materials, textures and meshes that were there.
+over (by system the material that the game puts over the character), new_masters and masters_in_project, because each
+master is one more set of shaders that the game compiles and loads. An export that fails leaves the systems, materials,
+textures and meshes that were there.
 """
 
 from __future__ import annotations
@@ -91,7 +92,8 @@ def make_masters(project: Path, wanted: Json) -> list[str]:
 
 def mesh_faults(wanted: Json, found: Json) -> list[str]:
     """Apart from `differences`, because Unreal rounds positions."""
-    counts = [key for key in ("materials", "triangles") if found[key] != wanted[key]]
+    # Unreal does not say how many triangles a skeletal mesh has.
+    counts = [key for key in ("materials", "triangles") if key in found and found[key] != wanted[key]]
     out = [f"{found[key]} {key} and not {wanted[key]}" for key in counts]
     size = max(b - a for a, b in zip(wanted["min"], wanted["max"], strict=True))
     margin = max(MESH_MARGIN, MESH_SHARE * size)
@@ -112,9 +114,11 @@ def export(plan: Json, project: Path, files: Path, folder: str) -> Json:
     masters = job.pop("masters")
     made_masters = make_masters(project, masters)
     kinds = ("textures", "meshes", "materials", "systems")
+    names = [asset["name"] for kind in kinds for asset in job[kind]]
+    names += [f"{mesh['name']}_Skeleton" for mesh in job["meshes"] if "skeletal" in mesh]
     with ExitStack() as old:
-        for asset in (asset for kind in kinds for asset in job[kind]):
-            old.enter_context(host.replacing(project, f"{job['folder']}/{asset['name']}"))
+        for name in names:
+            old.enter_context(host.replacing(project, f"{job['folder']}/{name}"))
         built = step("build", project, job)["systems"]
         problems = [f for made, answer in zip(job["systems"], built, strict=True) for f in faults(made["name"], answer)]
         read = step("read", project, job)
@@ -128,6 +132,7 @@ def export(plan: Json, project: Path, files: Path, folder: str) -> Json:
             raise ExportError(problems)
     return {
         "systems": [f"{job['folder']}/{system['name']}" for system in job["systems"]],
+        "over": job["over"],
         "new_masters": made_masters,
         "masters_in_project": len(list(host.content_file(project, masters["folder"]).with_suffix("").glob("*.uasset"))),
     }

@@ -33,6 +33,14 @@ struct MaterialUse {
     std::vector<PerParticle> given;
 };
 
+/// What lies over the body that carries the effect.
+struct Cover {
+    const render::Emitter* emitter = nullptr;
+    double start = 0;     ///< Of its particle, in seconds of its system.
+    bool again = false;   ///< The system is a loop, and begins after `period` seconds.
+    double period = 0;
+};
+
 class Materials {
 public:
     /// `effect` and `files` must live as long as this. `name` is that of the effect in Unreal.
@@ -41,12 +49,24 @@ public:
     /// Throws `package::PackageError` when Unreal has no room for all that the material wants from a particle.
     const MaterialUse& Of(size_t material, render::Renderer::Kind kind);
 
+    /// For a mesh of the game and not of a particle: all `covers` of a system in one material, because Unreal has room for
+    /// one over a mesh; or the material of a body itself. It takes its clock, and what the game sets, as parameters.
+    /// `name`: what tells it from others. Returns its instance.
+    std::string Worn(const std::string& name, const std::vector<Cover>& covers);
+
     /// Adds `masters`, `materials` and `textures`: those of all uses so far.
     void Write(json::Object& plan) const;
 
 private:
     enum class Host { Surface, Smoke, Ribbon, Decal, Volume };
+    struct Draft;
+    /// Whether one of its layers reads or writes this field.
+    bool HasLayerWith(const render::Material& material, const char* field) const;
     MaterialUse Make(const render::Material& material, Host host);
+    template <class Function>
+    void Layers(Draft& draft, const render::Material& material, const std::string& prefix, const Function& given);
+    std::string Read(Draft& draft, const render::Setting& setting, int numbers, const std::string& name) const;
+    void Keep(json::Object master, const char* kind, const std::string& instance, Draft& draft);
 
     const render::Effect& m_effect;
     const package::Files& m_files;

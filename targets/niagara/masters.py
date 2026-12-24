@@ -14,7 +14,10 @@ from job import Json, main_over_frames
 
 EDIT = unreal.MaterialEditingLibrary
 ASSETS = unreal.EditorAssetLibrary
-USAGES = ("NIAGARA_SPRITES", "NIAGARA_RIBBONS", "NIAGARA_MESH_PARTICLES")
+USAGES = {
+    False: ("NIAGARA_SPRITES", "NIAGARA_RIBBONS", "NIAGARA_MESH_PARTICLES"),
+    True: ("SKELETAL_MESH", "MORPH_TARGETS", "CLOTHING"),  # over the mesh of a character
+}
 BOX = {"box_pixel": "WorldPosition", "box_camera": "CameraPositionWS"}  # in the box of a decal or a volume
 # Where the picture on its floor runs, and up: in the world, and as long as the box is for one of its units.
 BOX_WAYS = {"box_across": (0, 1, 0), "box_along": (-1, 0, 0), "box_up": (0, 0, 1)}
@@ -40,7 +43,9 @@ def node_of(material: Any, entry: Json, y: int, layers: Any) -> tuple[Any, str]:
     if kind == "dynamic":
         return make("DynamicParameter", "RGBA", parameter_index=entry["index"], param_names=entry["names"])
     if kind == "number":
-        return make("VectorParameter", "RGBA", parameter_name=entry["name"])
+        return make("VectorParameter", "RGBA", parameter_name=entry.get("parameter", entry["name"]))
+    if kind == "scalar":
+        return make("ScalarParameter", parameter_name=entry["parameter"])
     if kind == "texture":
         types = unreal.MaterialSamplerType
         sampler = types.SAMPLERTYPE_COLOR if entry["srgb"] else types.SAMPLERTYPE_LINEAR_COLOR
@@ -54,6 +59,7 @@ def node_of(material: Any, entry: Json, y: int, layers: Any) -> tuple[Any, str]:
         "opacity": ("ParticleColor", "A"),
         "view_depth": ("PixelDepth", ""),
         "scene_depth": ("SceneDepth", ""),
+        "time": ("Time", ""),
         "vertex_normal": ("VertexNormalWS", ""),
         "view": ("CameraVectorWS", ""),
     }
@@ -139,7 +145,7 @@ def make_master(path: str, recipe: Json) -> Any:
             "disable_depth_test": recipe["decal"] or recipe["volume"],
         }
     )
-    for usage in USAGES:
+    for usage in USAGES["worn" in recipe]:
         EDIT.set_base_material_usage(material, getattr(unreal.MaterialUsage, f"MATUSAGE_{usage}"))
     kinds = unreal.CustomMaterialOutputType
     more = tuple(recipe["outputs"])

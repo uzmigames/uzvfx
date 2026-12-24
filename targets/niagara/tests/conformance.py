@@ -34,6 +34,8 @@ ONCE = [1, 2, 7, 20, 33, 50, 60, 62]
 FRAMES = {
     "conformance": ONCE,
     "conformance-born": ONCE,
+    "conformance-share": ONCE,
+    "conformance-surface": ONCE,
     "conformance-loop": [1, 2, 15, 29, 30, 31, 32, 45, 60, 61, 91],
 }
 # The uneven steps jump over the end of the effect and over the seam of the loop.
@@ -57,6 +59,8 @@ MOMENT = 0.1 / 60
 # Always one particle, and never two: the next one of the loop comes when the last one goes.
 RELAY = "pulse"
 LOCAL = [name for name, e in EMITTERS.items() if e["space"] == "local"]
+# Born where Unreal's own dice say. The larger one of them has the smaller error of chance.
+ANYWHERE = {name: 3 / math.sqrt(e["spawn"]["count"]) for name, e in EMITTERS.items() if name.startswith("husk")}
 YAW, LOCATION = 90.0, [500.0, -300.0, 40.0]
 DEPTH, STRETCH, LIGHT = 20, 0.1, [1, 0.5, 0.2]  # as the fixture has them
 Numbers = list[float]
@@ -176,9 +180,32 @@ def apart(name: str, attribute: str, ours: Any, theirs: Any) -> float:
     return max(abs(x - y) for x, y in zip(a, b, strict=True)) / size
 
 
+def crowd(ours: list[Any], theirs: list[Any]) -> float:
+    """How far the middle and the spread of all are from ours along each axis, in shares of the largest."""
+    if not ours or not theirs:
+        return float(len(ours) != len(theirs))
+
+    def told(values: list[Any]) -> list[tuple[float, float]]:
+        columns = list(zip(*map(flat, values), strict=True))
+        middles = [sum(column) / len(column) for column in columns]
+        return [
+            (m, math.sqrt(sum((v - m) ** 2 for v in column) / len(column)))
+            for m, column in zip(middles, columns, strict=True)
+        ]
+
+    a, b = told(ours), told(theirs)
+    size = max(max(abs(middle), spread) for middle, spread in a)
+    return max(abs(x - y) for one, other in zip(a, b, strict=True) for x, y in zip(one, other, strict=True)) / size
+
+
 def compare(name: str, ours: list[Json], theirs: dict[str, list[Any]]) -> dict[str, float]:
     """For each attribute how far Niagara is from us, particle by particle in the order of their birth."""
     wanted = {p["number"]: expected(name, p) for p in ours}
+    if name in ANYWHERE:
+        away = {"count": float(abs(len(wanted) - len(theirs["UniqueID"])))}
+        for attribute in ("Position", "Velocity") if "Position" in theirs else ():
+            away[f"crowd {attribute}"] = crowd([p[attribute] for p in wanted.values()], theirs[attribute])
+        return away
     there = {number: i for i, number in enumerate(theirs["UniqueID"])}
     both_have = wanted.keys() & there.keys()
     alone = [(p["Age"], p["Lifetime"]) for number, p in wanted.items() if number not in both_have]
@@ -266,6 +293,7 @@ def verdict(worst: dict[str, dict[str, float]], names: KeysView[str], evidence: 
     failed = 0
     for name, record in sorted(worst.items()):
         limits = dict.fromkeys(record, ONE) | {"uneven window": WINDOW}
+        limits |= {attribute: ANYWHERE[name] for attribute in record if attribute.startswith("crowd")}
         beyond = [attribute for attribute, value in record.items() if value > limits[attribute]]
         failed += bool(beyond)
         print("FAILED" if beyond else "ok    ", f"{name:11}", "  ".join(f"{a} {v:g}" for a, v in record.items()))

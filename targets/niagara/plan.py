@@ -34,6 +34,7 @@ CURVES = {
     "/Script/Niagara.NiagaraDataInterfaceCurve": ("curve",),
     "/Script/Niagara.NiagaraDataInterfaceVectorCurve": ("xCurve", "yCurve", "zCurve"),
 }
+MESHES = "/Script/Niagara.NiagaraDataInterfaceStaticMesh"
 INTERPOLATIONS = {"smooth": "RCIM_Cubic", "linear": "RCIM_Linear", "step": "RCIM_Constant"}
 
 
@@ -138,6 +139,11 @@ class Translator:
             if wanted not in CURVES:
                 raise PlanError(f"{names[-1]} is a {wanted} and not a curve")
             return [write(names, curve(CURVES[wanted], value["value"]))]
+        if kind == "mesh":
+            if wanted != MESHES:
+                raise PlanError(f"{names[-1]} is a {wanted} and not a mesh")
+            chosen = {"sourceMode": "DefaultMeshOnly", "defaultMesh": self.asset(value["value"])}
+            return [write(names, typed(DATA + "DataInterface", {"propertyValues": json.dumps(chosen)}))]
         if TYPES[kind] != wanted:
             raise PlanError(f"{names[-1]} is a {wanted} and not a {kind}")
         if "value" in value:
@@ -286,6 +292,7 @@ def recipe(plan: Json, catalogue: Json, folder: str) -> Json:
             for material in plan["materials"]
         ],
         "systems": [translator.system(system) for system in plan["systems"]],
+        "over": {f"{place}/{s['name']}": f"{place}/{s['over']}" for s in plan["systems"] if "over" in s},
     }
 
 

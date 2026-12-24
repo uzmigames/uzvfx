@@ -20,7 +20,13 @@ from review import review  # noqa: E402
 Json = dict[str, Any]
 SHADERS = HERE.parents[1] / "shaders" / "review"
 PLAN: Json = {"folder": "Attacks/Slash", "textures": [{"file": "a.png"}], "meshes": [], "systems": []}
-SHOTS: Json = {"systems": [{"name": "NS_Slash", "starts": 0, "stops": None}], "frames": [0, 15], "ends": 90}
+SHOTS: Json = {
+    "systems": [{"name": "NS_Slash", "over": None, "starts": 0, "stops": None}],
+    "given": {},
+    "body": None,
+    "frames": [0, 15],
+    "ends": 90,
+}
 SYSTEM = "/Game/VFX/Attacks/Slash/NS_Slash"
 
 
@@ -54,9 +60,24 @@ def take(folder: Path) -> Json:
 def test_the_job_says_where_the_systems_are_and_of_which_state(unreal: Unreal, tmp_path: Path) -> None:
     assert take(tmp_path) == {"passed": True, "problems": [], "warnings": [], "active": []}
     job = unreal.jobs[0]
-    assert job["systems"] == [{"name": "NS_Slash", "starts": 0, "stops": None, "path": SYSTEM}]
+    assert job["systems"] == [{**SHOTS["systems"][0], "path": SYSTEM}] and job["body"] is None
     assert job["frames"] == [0, 15] and Path(job["pictures"]) == tmp_path / "pictures"
     assert {"tag": job["tag"], "mark": job["mark"]} == mark_of(PLAN, tmp_path)
+
+
+def test_the_job_says_what_stands_there_and_what_lies_over_it(unreal: Unreal, tmp_path: Path) -> None:
+    folder = SYSTEM.rsplit("/", 1)[0]
+    plan = {**PLAN, "systems": [{"name": "NS_Slash", "over": "MI_Slash_Over", "emitters": []}]}
+    shots = {
+        **SHOTS,
+        "systems": [{**SHOTS["systems"][0], "over": "MI_Slash_Over"}],
+        "body": {"mesh": "SM_Slash_Ghoul", "material": "MI_Slash_Body"},
+    }
+    (tmp_path / "a.png").write_bytes(b"pixels")
+    review(plan, tmp_path / "Game.uproject", tmp_path, "/Game/VFX", shots, tmp_path / "pictures")
+    job = unreal.jobs[0]
+    assert job["systems"][0]["over"] == f"{folder}/MI_Slash_Over"
+    assert job["body"] == {"mesh": f"{folder}/SM_Slash_Ghoul", "material": f"{folder}/MI_Slash_Body"}
 
 
 def test_the_job_says_whether_a_picture_can_be_the_same_twice(

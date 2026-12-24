@@ -124,9 +124,18 @@ both, and a part in between. `none` and `all` say at which values, so `{"paramet
 
 | Emitter | In our preview | In the engine |
 |---|---|---|
-| with `stand_in` | drawn: the body, a lamp, a fire that the spell crosses | left out |
+| with `stand_in` | drawn: the body, a lamp, a fire that the spell crosses | left out; `uzvfx export --stand-ins` brings them too, for the photographs of the review |
 | that draws the `carrier` mesh, without `stand_in` | a cover over the body: char, rime, veins, blood | the overlay material of the character. So it is `local`, unmoved, and `alpha`, `additive` or `cover` |
 | born on the shape `surface` of it | flames, drops, boils that come out of the skin | born on the character |
+
+In Unreal the game attaches the system to the skeletal mesh component of the character: Niagara finds the skin there. The mesh needs `Allow CPU Access`, and `Support Uniformly Distributed Sampling` if its triangles
+differ much in size. No system can put a material over a character, so `uzvfx export` names it by system in `over`, and the game does three things with a dynamic instance of it:
+
+1. It sets `Began` to the time of the game in seconds, or `Seconds` at each moment by a clock of its own.
+2. It gives the instance to `SetOverlayMaterial` of the mesh component, and takes it away when the state is over.
+3. It sets the parameters of the effect, such as `amount`, in the instance as in the system.
+
+A mesh has room for one overlay, so all covers of a system are one material. Two states at once need two components, or the game chooses the stronger one.
 
 **What the words mean**, exactly, is in the descriptions of [`schemas/effect.schema.json`](../../../schemas/effect.schema.json): which way a rotation turns, where the top of a decal points, what `drag` and
 `curl_noise` measure. Our renderer follows them, and `tests/test_preview_parts.py` checks the directions in the picture; an exporter has to give the same.

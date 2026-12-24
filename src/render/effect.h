@@ -88,6 +88,7 @@ struct Shape {
     std::array<uint32_t, 3> count{1, 1, 1};
     Setting from{}, to{};
     std::shared_ptr<const Surface> surface{};
+    size_t mesh = 0;  ///< Of the surface.
 };
 
 struct Velocity {

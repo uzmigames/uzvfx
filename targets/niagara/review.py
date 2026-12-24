@@ -29,9 +29,11 @@ def complaints(log: str, folder: str) -> list[str]:
 
 def review(plan: Json, project: Path, files: Path, folder: str, shots: Json, pictures: Path) -> Json:
     place = f"{folder.rstrip('/')}/{plan['folder']}"
-    systems = [{**system, "path": f"{place}/{system['name']}"} for system in shots["systems"]]
+    over = {None: None} | {s["over"]: f"{place}/{s['over']}" for s in plan["systems"] if "over" in s}
+    systems = [{**s, "path": f"{place}/{s['name']}", "over": over[s["over"]]} for s in shots["systems"]]
+    body = shots["body"] and {part: f"{place}/{name}" for part, name in shots["body"].items()}
     targets = {emitter["properties"]["simTarget"] for system in plan["systems"] for emitter in system["emitters"]}
-    job = {**shots, **mark_of(plan, files), "systems": systems, "pictures": pictures.resolve().as_posix()}
+    job = {**shots, **mark_of(plan, files), "systems": systems, "body": body, "pictures": pictures.resolve().as_posix()}
     job["on_gpu"] = "GPUComputeSim" in targets
     answer = step("review", project, job)
     problems = answer["problems"]

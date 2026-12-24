@@ -10,6 +10,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <functional>
 #include <optional>
 #include <string_view>
 
@@ -33,7 +34,7 @@ constexpr float kCandela = 10000;   ///< Niagara wants light over cm², the form
 
 constexpr char kEmitterBirth[] = "EmitterSpawnScript", kEmitterUpdate[] = "EmitterUpdateScript", kBirth[] = "ParticleSpawnScript", kLife[] = "ParticleUpdateScript";
 constexpr char kClock[] = "Emitter.LoopedAge", kFirstStep[] = "Emitter.UZV.FirstStep", kStepStart[] = "Emitter.UZV.StepStart";
-constexpr char kPhase[] = "Emitter.UZV.Phase", kPhaseAtBirth[] = "Particles.UZV.Phase", kOffset[] = "Particles.UZV.Offset", kOwner[] = "Particles.UZV.Owner";
+constexpr char kPhase[] = "Emitter.UZV.Phase", kPhaseAtBirth[] = "Particles.UZV.Phase", kOffset[] = "Particles.UZV.Offset", kFacing[] = "Particles.UZV.Facing", kOwner[] = "Particles.UZV.Owner";
 constexpr char kOrientation[] = "Particles.UZV.Orientation", kSpun[] = "Particles.UZV.Spun", kTurning[] = "Particles.UZV.Turning";
 // Who asks for chance, times the first number of `kMix`: this turn of the emitter, a particle, and the emitter itself.
 constexpr char kTurn[] = "Emitter.UZV.Turn", kIdentity[] = "Particles.UZV.Identity", kSeed[] = "Emitter.UZV.Seed";
@@ -248,10 +249,11 @@ struct Clock {
 /// times as the leader has children, and moves like it without being seen. At its moment it becomes itself.
 class EmitterWriter {
 public:
-    EmitterWriter(const render::Effect& effect, const Emitter& emitter, const Group& group, const Clock& clock, const std::set<std::string>& colors, std::set<std::string>& features)
+    /// `surface`: the name in Unreal of a mesh to be born on.
+    EmitterWriter(const render::Effect& effect, const Emitter& emitter, const Group& group, const Clock& clock, const std::set<std::string>& colors, std::set<std::string>& features, std::function<std::string(size_t)> surface)
         : m_effect(effect), m_emitter(emitter), m_leader(emitter.from ? &effect.emitters[emitter.from->leader] : nullptr), m_source(m_leader ? *m_leader : emitter), m_group(group), m_clock(clock),
-          m_colors(colors), m_features(features) {
-        if (m_leader) m_actor = m_own = {&emitter, kIdentity, kOffset, kOwnStep, "Particles.NormalizedAge", kBorn};
+          m_colors(colors), m_features(features), m_surface(std::move(surface)) {
+        if (m_leader) m_actor = m_own = {&emitter, kIdentity, kOffset, kFacing, kOwnStep, "Particles.NormalizedAge", kBorn};
     }
 
     /// The modules of the emitter, in order.
@@ -297,7 +299,7 @@ private:
     /// Whose birth and movement is being written.
     struct Actor {
         const Emitter* emitter;
-        const char *identity, *offset, *step, *age;  ///< Parameters. The age goes from 0 to 1.
+        const char *identity, *offset, *facing, *step, *age;  ///< Parameters. `facing`: of the surface that it is born on. The age goes from 0 to 1.
         const char* moves;  ///< Not 0 while the particle is this one; empty for always.
     };
 
@@ -429,7 +431,8 @@ private:
     /// Where in the shape, from its centre.
     std::string InShape() {
         const Shape& shape = m_actor.emitter->shape;
-        static constexpr const char* kFeatures[] = {"shape.point", "shape.disc", "shape.sphere", "shape.box", "shape.line", "shape.cylinder", "shape.cone", "shape.torus", "shape.grid", "shape.surface"};
+        static constexpr const char* kFeatures[] = {"shape.point", "shape.disc", "shape.sphere", "shape.box", "shape.line", "shape.cylinder", "shape.cone", "shape.torus", "shape.grid", ""};
+        if (shape.kind == Shape::Kind::Surface) return OnSurface(shape.mesh);
         Use(kFeatures[static_cast<size_t>(shape.kind)]);
         if (shape.kind == Shape::Kind::Point) return "";
         if (shape.kind == Shape::Kind::Grid) {
@@ -467,6 +470,26 @@ private:
         return from + " + (" + to + " - " + from + ") * " + chance + ".x";
     }
 
+    /// Epic's module finds a place on the mesh. Without another choice it takes that of the character to which the effect is
+    /// attached. What it finds stands in the space of the simulation, and is wanted in that of the effect.
+    std::string OnSurface(size_t mesh) {
+        const bool body = m_effect.meshes[mesh].carrier;
+        const std::string name = body ? "SkeletalMeshLocation" : "StaticMeshLocation";
+        Array inputs;
+        if (body) {
+            Use("shape.surface.carrier");
+            inputs = {Give("Mesh Sampling Type", Option("Surface (Triangles)")), Give("Orientation Sampling", Option("Output")), Give("Use Sampled Mesh Attribute as Ribbon ID", Bool(false))};
+        } else {
+            Use("shape.surface");
+            inputs = {Give("Static Mesh", Of("mesh", m_surface(mesh))), Give("Orientation Sampling", Option("Output"))};
+        }
+        m_birthModules.emplace_back(EpicModule(kBirth, name.c_str(), std::move(inputs)));
+        const auto local = [](const char* type, const char* how, const char* what, Object value) { return Dynamic(type, how, {Give(what, std::move(value)), Give("Source Space", Option("Simulation")), Give("Destination Space", Option("Local"))}); };
+        const std::string place = std::string(m_actor.offset) + "Place", normal = "Particles." + name + (++m_names[name] > 1 ? "001" : "") + ".SampledNormal";
+        m_birthModules.emplace_back(Set(kBirth, {Give(place, local("position", "TransformPosition", "Position", Link("position", "Particles.Position"))), Give(m_actor.facing, local("vector", "TransformVector", "Vector", Link("vector", normal)))}));
+        return place;
+    }
+
     /// The velocities at birth: each as a module, or all of them in `sum`.
     void AddVelocities(std::string* sum = nullptr) {
         const auto add = [&](Object velocity, const std::string& text) {
@@ -485,7 +508,7 @@ private:
             if (part.outward) {
                 Use("velocity.outward");
                 // From the middle of a point every direction is outward.
-                direction = emitter.shape.kind == Shape::Kind::Point ? within({0, 0, 1}, render::kPi, "Anywhere", render::kAnywhereSlot) : Direction(m_actor.offset);
+                direction = emitter.shape.kind == Shape::Kind::Point ? within({0, 0, 1}, render::kPi, "Anywhere", render::kAnywhereSlot) : Direction(emitter.shape.kind == Shape::Kind::Surface ? m_actor.facing : m_actor.offset);
             } else {
                 Use("velocity.cone");
                 if (part.angle <= 0 && IsFixed(part.speed)) {
@@ -673,7 +696,7 @@ private:
         product += (product.empty() ? "" : " * ") + Term(setting, components, name, When::Life);
     }
 
-    static Actor LeadActor(const Emitter* leader) { return {leader, kLeadIdentity, "Particles.UZV.LeadOffset", kLeadStep, kLeadShare, kLeads}; }
+    static Actor LeadActor(const Emitter* leader) { return {leader, kLeadIdentity, "Particles.UZV.LeadOffset", "Particles.UZV.LeadFacing", kLeadStep, kLeadShare, kLeads}; }
 
     void LifeOfParticle() {
         if (!m_source.shares.empty()) (m_leader ? m_leading : m_lifeModules).emplace_back(EpicModule(kLife, "KillParticles", {Give("Kill Particles", Expression("bool", std::string(kStays) + " < 0.5"))}));
@@ -931,7 +954,8 @@ private:
     const Clock& m_clock;
     const std::set<std::string>& m_colors;
     std::set<std::string>& m_features;
-    Actor m_own{&m_emitter, kIdentity, kOffset, kStep, "Particles.NormalizedAge", ""}, m_actor = m_own;
+    std::function<std::string(size_t)> m_surface;
+    Actor m_own{&m_emitter, kIdentity, kOffset, kFacing, kStep, "Particles.NormalizedAge", ""}, m_actor = m_own;
     std::array<bool, 6> m_has{};
     std::map<std::string, int> m_names;
     bool m_ratePhase = false, m_birthPhase = false;  ///< Which of the two a curve reads.
@@ -951,8 +975,8 @@ namespace {
 
 class Writer {
 public:
-    Writer(const package::Files& files, const package::Validation& checked)
-        : m_files(files), m_source(AsObject(checked.effect)), m_manifest(AsObject(checked.manifest)), m_id(AsText(m_manifest.at("id"))), m_name(UnrealName(std::string_view(m_id).substr(m_id.find('/') + 1))),
+    Writer(const package::Files& files, const package::Validation& checked, bool standIns)
+        : m_files(files), m_standIns(standIns), m_source(AsObject(checked.effect)), m_manifest(AsObject(checked.manifest)), m_id(AsText(m_manifest.at("id"))), m_name(UnrealName(std::string_view(m_id).substr(m_id.find('/') + 1))),
           m_effect(render::Load(checked, files)), m_materials(m_effect, files, m_name) {
         for (const auto& [name, value] : Section(m_source, "parameters")) {
             if (AsText(AsObject(value).at("type")) == "color") m_colors.insert(name);
@@ -970,17 +994,29 @@ public:
 
     Plan Write() {
         Array systems;
+        const auto add = [&](const std::string& name, const std::string& event, double period) {
+            const auto stands = [&](const Emitter& emitter) { return emitter.standIn && !IsBody(emitter) && m_effect.phases[emitter.phase].event == event; };
+            systems.emplace_back(System(name, event, period, false));
+            if (m_standIns && std::any_of(m_effect.emitters.begin(), m_effect.emitters.end(), stands)) systems.emplace_back(System(name + "_StandIn", event, period, true));
+        };
         const auto timed = [](const render::Phase& phase) { return phase.event.empty(); };
-        if (std::any_of(m_effect.phases.begin(), m_effect.phases.end(), timed)) systems.emplace_back(System("NS_" + m_name, "", m_effect.duration));
+        if (std::any_of(m_effect.phases.begin(), m_effect.phases.end(), timed)) add("NS_" + m_name, "", m_effect.duration);
         std::set<std::string> done;
         for (const render::Phase& phase : m_effect.phases) {
             if (phase.event.empty() || !done.insert(phase.event).second) continue;
             m_out.features.insert("phase.event");
             double longest = 0;
             for (const render::Phase& other : m_effect.phases) longest = std::max(longest, other.event == phase.event ? other.duration : 0);
-            systems.emplace_back(System("NS_" + m_name + "_" + UnrealName(phase.event), phase.event, longest));
+            add("NS_" + m_name + "_" + UnrealName(phase.event), phase.event, longest);
         }
         m_out.document = {{"format", kFormat}, {"engine", "5.9"}, {"id", m_id}, {"folder", package::Shelf(m_manifest) + "/" + m_name}, {"systems", std::move(systems)}};
+        const auto body = std::find_if(m_effect.emitters.begin(), m_effect.emitters.end(), [&](const Emitter& emitter) { return emitter.standIn && IsBody(emitter); });
+        if (m_standIns && body != m_effect.emitters.end()) {
+            const size_t mesh = body->renderers[0].mesh;
+            Object skin{{"material", m_materials.Worn("Body", {Cover{.emitter = &*body}})}, {"mesh", MeshOf(mesh).first}};
+            m_meshes.at(mesh)["skeletal"] = true;
+            m_out.document["body"] = std::move(skin);
+        }
         m_materials.Write(m_out.document);
         Array meshes;
         for (const auto& [place, mesh] : m_meshes) meshes.emplace_back(mesh);
@@ -995,9 +1031,14 @@ private:
         return {{"min", corner(m_effect.boundsMin)}, {"max", corner(m_effect.boundsMax)}, {"isValid", true}};
     }
 
-    /// The timed phases together, or those of one event.
-    Object System(const std::string& name, const std::string& event, double period) {
+    /// Whether it draws the mesh that stands for the character that carries the effect. The validator allows no other
+    /// renderer beside a cover.
+    bool IsBody(const Emitter& emitter) const { return emitter.renderers[0].kind == Renderer::Kind::Mesh && m_effect.meshes[emitter.renderers[0].mesh].carrier; }
+
+    /// The timed phases together, or those of one event; of the stand-ins or of all others.
+    Object System(const std::string& name, const std::string& event, double period, bool standIns) {
         Array users, emitters;
+        std::vector<Cover> covers;
         for (const auto& [id, value] : Section(m_source, "parameters")) {
             const Object& parameter = AsObject(value);
             const std::string& type = AsText(parameter.at("type"));
@@ -1013,13 +1054,12 @@ private:
             const Emitter& emitter = m_effect.emitters[i];
             const render::Phase& phase = m_effect.phases[emitter.phase];
             m_order += static_cast<int64_t>(emitter.renderers.size());
-            if (phase.event != event || emitter.standIn) continue;
-            // The validator allows no other renderer beside a cover.
-            if (emitter.renderers[0].kind == Renderer::Kind::Mesh && m_effect.meshes[emitter.renderers[0].mesh].carrier) {
-                m_out.features.insert("renderer.cover");
+            if (phase.event != event || emitter.standIn != standIns) continue;
+            const Clock clock{event.empty() && m_effect.loop, period, phase.start};
+            if (IsBody(emitter)) {
+                if (!standIns) covers.push_back({&emitter, phase.start + emitter.delay, clock.loop, period});
                 continue;
             }
-            const Clock clock{event.empty() && m_effect.loop, period, phase.start};
             for (const Group& group : GroupsOf(emitter, m_materials, m_instead)) {
                 // Not a number: Unreal takes flash_2 for flash with a number of its own, and mixes up the two.
                 std::string own = emitter.id;
@@ -1027,15 +1067,24 @@ private:
                 emitters.emplace_back(WriteEmitter(own, emitter, group, clock));
             }
         }
-        return {{"name", name},
-                {"event", event},
-                {"users", std::move(users)},
-                {"properties", Object{{"bDeterminism", true}, {"randomSeed", m_source.at("seed")}, {"bFixedBounds", true}, {"fixedBounds", BoundsOfEffect()}}},
-                {"emitters", std::move(emitters)}};
+        Object system{{"name", name},
+                      {"event", event},
+                      {"users", std::move(users)},
+                      {"properties", Object{{"bDeterminism", true}, {"randomSeed", m_source.at("seed")}, {"bFixedBounds", true}, {"fixedBounds", BoundsOfEffect()}}},
+                      {"emitters", std::move(emitters)}};
+        if (!covers.empty()) {
+            m_out.features.insert("renderer.cover");
+            system["over"] = m_materials.Worn(event.empty() ? "Over" : UnrealName(event) + "_Over", covers);
+        }
+        return system;
     }
 
     Object WriteEmitter(const std::string& name, const Emitter& emitter, const Group& group, const Clock& clock) {
-        EmitterWriter writer(m_effect, emitter, group, clock, m_colors, m_out.features);
+        EmitterWriter writer(m_effect, emitter, group, clock, m_colors, m_out.features, [&](size_t mesh) {
+            const std::string surface = MeshOf(mesh).first;
+            m_meshes.at(mesh)["sampled"] = true;
+            return surface;
+        });
         const bool ribbon = std::any_of(group.draws.begin(), group.draws.end(), [&](const Draw& draw) { return emitter.renderers[draw.renderer].kind == Renderer::Kind::Ribbon; });
         // Only the CPU can feed lights, and decals are few.
         const bool gpu = !group.alone && !ribbon && writer.Alive() > kMostOnCpu;
@@ -1156,6 +1205,7 @@ private:
     static constexpr const char* kTiers[] = {"low", "medium", "high"};
 
     const package::Files& m_files;
+    const bool m_standIns;
     const Object& m_source;
     const Object& m_manifest;
     std::string m_id, m_name;
@@ -1188,7 +1238,8 @@ const std::map<std::string, Capability>& Capabilities() {
         {"shape.cone", {Support::Full, ""}},
         {"shape.torus", {Support::Full, ""}},
         {"shape.grid", {Support::Full, ""}},
-        {"shape.surface", {Support::Missing, "needs the surface of a mesh or of the character, which the exporter does not ask for yet: all are born at one point"}},
+        {"shape.surface", {Support::Full, ""}},
+        {"shape.surface.carrier", {Support::Approximate, "is the skin of the character that the system is attached to: a skeletal mesh whose data the CPU may read. More is born where it has more triangles, and what comes from a particle that was born there has another place of its own"}},
         {"velocity.cone", {Support::Full, ""}},
         {"velocity.outward", {Support::Full, ""}},
         {"init.start_frame", {Support::Full, ""}},
@@ -1210,7 +1261,7 @@ const std::map<std::string, Capability>& Capabilities() {
         {"renderer.decal", {Support::Full, ""}},
         {"renderer.light", {Support::Full, ""}},
         {"renderer.volume", {Support::Full, ""}},
-        {"renderer.cover", {Support::Missing, "is the overlay material of the character, which the exporter does not write yet"}},
+        {"renderer.cover", {Support::Approximate, "is a material that the game puts over the character, because no system can: see `over` in the report. What is random in it is the same each time, and between none and all of a share it is fainter"}},
         {"material", {Support::Full, ""}},
         {"mesh", {Support::Full, ""}},
         {"importance", {Support::Missing, "needs effect types, which belong to the project"}},
@@ -1221,6 +1272,6 @@ const std::map<std::string, Capability>& Capabilities() {
     return kAll;
 }
 
-Plan MakePlan(const package::Files& files, const package::Validation& checked) { return Writer(files, checked).Write(); }
+Plan MakePlan(const package::Files& files, const package::Validation& checked, bool standIns) { return Writer(files, checked, standIns).Write(); }
 
 }  // namespace uzvfx::niagara

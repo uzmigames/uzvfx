@@ -39,14 +39,29 @@ def on_a_creature(folder: Path) -> Path:
         body = {**copy.deepcopy(emitters["coals"]), "id": "body", "stand_in": True}
         effect["materials"]["skin"] = effect["materials"]["coals"] | {"blend": "additive"}
         emitters["coals"].update(init={}, simulate=[])
+        emitters["coals"].update(share=[{"parameter": "intensity"}])
         emitters["coals"]["render"][0]["material"] = "skin"
         emitters["embers"]["share"] = [{"parameter": "intensity"}]
-        emitters["embers"]["init"]["shape"] = {"kind": "surface", "mesh": "coal_bed"}
+        emitters["embers"]["init"].update(
+            shape={"kind": "surface", "mesh": "coal_bed"}, velocity=[{"kind": "outward", "speed": 50}]
+        )
         emitters["smoke"]["share"] = [{"parameter": "intensity", "none": 2, "all": 1}]
         effect["emitters"].append(body)
 
     change(folder, "manifest.json", carry)
     change(folder, "effect.json", burn)
+    return folder
+
+
+def on_a_mesh(folder: Path) -> Path:
+    """The brazier, with embers that are born all over the bed of coals."""
+
+    def spread(effect: Json) -> None:
+        embers = next(emitter for emitter in effect["emitters"] if emitter["id"] == "embers")
+        embers["init"]["shape"] = {"kind": "surface", "mesh": "coal_bed"}
+
+    shutil.copytree(BRAZIER, folder)
+    change(folder, "effect.json", spread)
     return folder
 
 
@@ -60,8 +75,10 @@ def checks(tmp_path_factory: pytest.TempPathFactory) -> dict[str, tuple[Json, Js
         "lit": lit.write(folder / "lit"),
         "conformance": conformance.write(folder / "conformance"),
         "conformance-born": conformance.write(folder / "conformance-born", "conformance-born"),
+        "conformance-share": conformance.write(folder / "conformance-share", "conformance-share"),
         "conformance-loop": conformance.write(folder / "conformance-loop", "conformance-loop"),
         "on-a-creature": on_a_creature(folder / "on-a-creature"),
+        "on-a-mesh": on_a_mesh(folder / "on-a-mesh"),
     }
     out = {}
     for name, effect in effects.items():
@@ -180,11 +197,67 @@ def test_what_the_game_sets_thins_the_births(checks: dict[str, tuple[Json, Json]
 
 
 def test_what_the_game_already_has_is_left_out(checks: dict[str, tuple[Json, Json]]) -> None:
-    """The body only stands in for the character; what covers it needs the material of that one."""
+    """The body only stands in for the character. No system can cover that one: the game puts a material over it."""
     answer, plan = checks["on-a-creature"]
+    assert len(plan["systems"]) == 1 and "body" not in plan
     names = {emitter["name"] for emitter in plan["systems"][0]["emitters"]}
     assert "embers" in names and not names & {"body", "coals"}
-    assert {"renderer.cover", "shape.surface"} <= {entry["feature"] for entry in answer["missing"]}
+    assert not any("CoalBed" in mesh["name"] for mesh in plan["meshes"])
+    assert {"renderer.cover", "shape.surface.carrier"} <= {entry["feature"] for entry in answer["approximated"]}
+
+
+def test_what_covers_a_character_is_one_material(checks: dict[str, tuple[Json, Json]]) -> None:
+    """It has no particle, so what a particle would bring comes from parameters: the clock, and what the game sets."""
+    plan = checks["on-a-creature"][1]
+    over = next(m for m in plan["materials"] if m["name"] == plan["systems"][0]["over"])
+    assert over["scalars"] == {"Began": 0, "Seconds": -1, "Random": 0.5, "intensity": 1}
+    master = next(m for m in plan["masters"] if m["name"] == over["master"])
+    assert master["worn"] and master["blend"] == "AlphaComposite"
+    assert {"time", "scalar"} <= {entry["is"] for entry in master["inputs"]}
+    assert not {"color", "opacity", "age", "random", "dynamic"} & {entry["is"] for entry in master["inputs"]}
+    assert "saturate((set_Intensity - 0.0) * 1.0)" in master["code"]
+
+
+def test_what_leaves_the_skin_is_born_on_the_character(checks: dict[str, tuple[Json, Json]]) -> None:
+    """Epic's module finds the skeletal mesh that the system is attached to, and `outward` is where the skin faces."""
+    embers = next(e for e in checks["on-a-creature"][1]["systems"][0]["emitters"] if e["name"] == "embers")
+    kinds = [module.get("module") for module in embers["modules"]]
+    assert kinds.index("SkeletalMeshLocation") < kinds.index("InitializeParticle")
+    chosen = dict(next(m for m in embers["modules"] if m.get("module") == "SkeletalMeshLocation")["inputs"])
+    assert chosen["Mesh Sampling Type"]["value"] == "Surface (Triangles)" and "Skeletal Mesh" not in chosen
+    speeds = [m["inputs"] for m in embers["modules"] if m.get("module") == "AddVelocity"]
+    assert len(speeds) == 1 and "Particles.UZV.Facing" in json.dumps(speeds)
+
+
+def test_a_mesh_of_the_effect_can_be_born_on(checks: dict[str, tuple[Json, Json]]) -> None:
+    answer, plan = checks["on-a-mesh"]
+    assert "shape.surface" in answer["supported"]
+    assert [mesh.get("sampled") for mesh in plan["meshes"]] == [True]
+    made = recipe(plan, CATALOGUE, "/Game/VFX")
+    text = json.dumps(made["systems"])
+    assert plan["meshes"][0]["name"] in text and "DefaultMeshOnly" in text
+
+
+def test_the_photographs_have_what_only_the_preview_shows(tmp_path: Path) -> None:
+    file = tmp_path / "plan.json"
+
+    def lamp(effect: Json) -> None:
+        glow = next(emitter for emitter in effect["emitters"] if emitter["render"][0]["kind"] == "light")
+        effect["emitters"].append({**copy.deepcopy(glow), "id": "lamp", "stand_in": True})
+        effect["materials"]["coals"]["blend"] = "solid"
+
+    creature = on_a_creature(tmp_path / "effect")
+    change(creature, "effect.json", lamp)
+    report("check", creature, "--target", "niagara", "--stand-ins", "--plan", file)
+    plan = json.loads(file.read_text("utf8"))
+    main, stands = plan["systems"]
+    assert stands["name"] == main["name"] + "_StandIn" and [e["name"] for e in stands["emitters"]] == ["lamp"]
+    assert "over" in main and "over" not in stands
+    body = next(mesh for mesh in plan["meshes"] if mesh["name"] == plan["body"]["mesh"])
+    assert body["skeletal"]
+    skin = next(m for m in plan["materials"] if m["name"] == plan["body"]["material"])
+    assert next(m for m in plan["masters"] if m["name"] == skin["master"])["blend"] == "Opaque"
+    recipe(plan, CATALOGUE, "/Game/VFX")
 
 
 def test_what_is_random_in_a_ribbon_is_the_same_all_along(checks: dict[str, tuple[Json, Json]]) -> None:

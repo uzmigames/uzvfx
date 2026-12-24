@@ -2,7 +2,7 @@
 
 The job has "step" ("build" or "read"), "files" (the folder of the package's files) and the recipe. Building and reading
 are two processes, so that what is read comes from the file. Each call of the toolset opens the whole system anew, so
-the number of calls is what costs.
+an emitter is made on a bench: a system with nothing else in it, which is never saved.
 """
 
 from __future__ import annotations
@@ -63,13 +63,27 @@ def build_emitter(system: Json, recipe: Json) -> None:
         put("System.SetRendererData", "rendererData", renderer["properties"], rendererRef=place)
 
 
+def finished(bench: str, name: str) -> Json:
+    """The emitter on the bench, as a template. It keeps nothing of the bench: Unreal copies one without heirs."""
+    found = [f"{bench}.{bench.rsplit('/', 1)[-1]}:{name}{end}" for end in ("", "_0", "_1")]
+    for path in found:
+        if unreal.find_object(None, path):
+            return {"refPath": path}
+    raise RuntimeError(f"{name} is none of {found}")
+
+
 def build(path: str, recipe: Json, mark: tuple[str, str]) -> Json:
-    create_system(path)
-    system = ref(path)
-    if recipe["users"]:
-        call("System.AddUserVariables", system=system, variablesToAdd=recipe["users"])
+    bench = f"{path}_Bench"
+    system, small = ref(path), ref(bench)
+    for one, place in ((path, system), (bench, small)):
+        create_system(one)
+        if recipe["users"]:
+            call("System.AddUserVariables", system=place, variablesToAdd=recipe["users"])
     for emitter in recipe["emitters"]:
-        build_emitter(system, emitter)
+        name = emitter["name"]
+        build_emitter(small, emitter)
+        call("System.AddEmitter", system=system, emitterName=name, templateEmitter=finished(bench, name))
+        call("System.RemoveEmitter", emitterRef={"system": small, "emitterName": name})
     put("System.SetSystemData", "systemData", recipe["properties"], system=system)
     unreal.EditorAssetLibrary.set_metadata_tag(unreal.load_asset(path), *mark)
     save(path)

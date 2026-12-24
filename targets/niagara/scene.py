@@ -190,14 +190,46 @@ class Eye:
         DRAW.export_render_target(world(), self.screen, str(file.parent), file.name)
 
 
-class Player:
-    """The systems of an effect, each from the step at which it starts."""
+class Body:
+    """What stands for the character that carries the effect, and what lies over it. A game does the same, for no system
+    can. It is there while the first system runs."""
 
-    def __init__(self, systems: list[Json], place: Any = (0, 0, 0)) -> None:
+    def __init__(self, body: Json, systems: list[Json], place: Any) -> None:
         self.systems = systems
+        self.component = spawn(unreal.SkeletalMeshActor, place).skeletal_mesh_component
+        self.component.set_skinned_asset_and_update(ASSETS.load_asset(body["mesh"]))
+        for slot in range(self.component.get_num_materials()):
+            self.component.set_material(slot, ASSETS.load_asset(body["material"]))
+        make = unreal.MaterialLibrary.create_dynamic_material_instance
+        self.over = [make(world(), ASSETS.load_asset(s["over"])) if s["over"] else None for s in systems]
+
+    def go(self, step: int, given: dict[str, float]) -> None:
+        """The last system that has begun and covers the body does so."""
+        on = None
+        for system, over in zip(self.systems, self.over, strict=True):
+            if over and system["starts"] <= step and (system["stops"] is None or step < system["stops"]):
+                on = over
+                on.set_scalar_parameter_value("Seconds", (step - system["starts"]) / 60)
+                for name, value in given.items():
+                    on.set_scalar_parameter_value(name, value)
+        self.component.set_overlay_material(on)
+        stops = self.systems[0]["stops"]
+        self.component.set_visibility(stops is None or step < stops)
+
+
+class Player:
+    """The systems of an effect, each from the step at which it starts, and the body that carries them if it has one."""
+
+    def __init__(self, job: Json, place: Any = (0, 0, 0)) -> None:
+        self.systems, self.given = job["systems"], job["given"]
+        self.body = Body(job["body"], self.systems, place) if job["body"] else None
         self.components = []
-        for system in systems:
-            component = spawn(unreal.NiagaraActor, place).get_component_by_class(unreal.NiagaraComponent)
+        for system in self.systems:
+            actor = spawn(unreal.NiagaraActor, place)
+            if self.body:
+                keep = unreal.AttachmentRule.KEEP_WORLD
+                actor.attach_to_component(self.body.component, "", keep, keep, keep, False)
+            component = actor.get_component_by_class(unreal.NiagaraComponent)
             component.set_asset(ASSETS.load_asset(system["path"]))
             component.set_force_solo(True)
             self.components.append(component)
@@ -206,7 +238,23 @@ class Player:
     def restart(self) -> None:
         for component in self.components:
             component.set_visibility(False)
+        if self.body:
+            self.body.component.set_visibility(False)
         self.done = [0] * len(self.systems)
+
+    def at(self, step: int) -> dict[str, float]:
+        """What the preview has set at a step."""
+        return {name: values[min(step, len(values) - 1)] for name, values in self.given.items()}
+
+    def advance(self, i: int, steps: int) -> None:
+        component = self.components[i]
+        if not self.given:
+            component.advance_simulation(steps, 1 / 60)
+            return
+        for step in range(steps):
+            for name, value in self.at(self.systems[i]["starts"] + self.done[i] + step + 1).items():
+                component.set_variable_float(name, value)
+            component.advance_simulation(1, 1 / 60)
 
     def wakes(self) -> bool:
         """Starts every system. One that is not compiled yet does not."""
@@ -218,6 +266,8 @@ class Player:
 
     def go(self, step: int) -> None:
         """Forward to a step, and hold there."""
+        if self.body:
+            self.body.go(step, self.at(step))
         for i, (system, component) in enumerate(zip(self.systems, self.components, strict=True)):
             stop = system["stops"]
             due = (step if stop is None else min(step, stop)) - system["starts"]
@@ -228,7 +278,7 @@ class Player:
                 component.set_visibility(True)
                 component.reinitialize_system()
             if missing > 0:
-                component.advance_simulation(missing, 1 / 60)
+                self.advance(i, missing)
                 self.done[i] += missing
             if stop is not None and step > stop:
                 component.deactivate()
@@ -269,7 +319,12 @@ def run(job: Json) -> Generator[None, None, Json]:
             return {"problems": [f"{system['path']} is not in the project; export the effect first"]}
         made = ASSETS.get_metadata_tag(ASSETS.load_asset(system["path"]), job["tag"])
         if str(made) != job["mark"]:
-            return {"problems": [f"{system['path']} was made from another state of the effect; export it again"]}
+            return {
+                "problems": [
+                    f"{system['path']} was made from another state of the effect, or without its stand-ins; export it"
+                    " again with --stand-ins"
+                ]
+            }
     for setting in SETTINGS:
         unreal.SystemLibrary.execute_console_command(world(), setting)
     out = Path(job["pictures"])
@@ -283,7 +338,7 @@ def run(job: Json) -> Generator[None, None, Json]:
     yield from wait(60)
     (out / "alone.bin").write_bytes(close.linear())
 
-    player = Player(job["systems"])
+    player = Player(job)
     yield from film(close, player, job["frames"], out, job["on_gpu"])
     active: list[str] = []
     if job["ends"] is not None:
@@ -296,7 +351,7 @@ def run(job: Json) -> Generator[None, None, Json]:
     player.go(job["peak"])
     yield from wait(3)
     game.show(out / "game.png")
-    others = [Player(job["systems"], (job["apart"] * i, 0, 0)) for i in range(-(COPIES // 2), COPIES // 2 + 1) if i]
+    others = [Player(job, (job["apart"] * i, 0, 0)) for i in range(-(COPIES // 2), COPIES // 2 + 1) if i]
     for other in others:
         other.go(job["peak"])
     yield from wait(10)

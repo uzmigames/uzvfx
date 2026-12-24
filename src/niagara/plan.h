@@ -31,7 +31,9 @@ struct Plan {
     std::set<std::string> features;  ///< That the effect uses; each is in `Capabilities`.
 };
 
-/// `checked` must have passed. Throws `package::PackageError` for a material that Unreal has no room for.
-Plan MakePlan(const package::Files& files, const package::Validation& checked);
+/// `checked` must have passed. `standIns`: also what the game has already and only the preview shows, for the photographs:
+/// systems of their own, and the body that carries the effect. Throws `package::PackageError` for a material that Unreal
+/// has no room for.
+Plan MakePlan(const package::Files& files, const package::Validation& checked, bool standIns = false);
 
 }  // namespace uzvfx::niagara

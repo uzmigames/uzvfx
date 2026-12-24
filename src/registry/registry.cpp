@@ -295,10 +295,10 @@ void Describe(Object& report, const niagara::Plan& plan) {
 }
 
 /// The plan of the effect, or none and the reason in the outcome.
-std::optional<niagara::Plan> PlanOf(Checked& checked) {
+std::optional<niagara::Plan> PlanOf(Checked& checked, bool standIns = false) {
     if (!checked.outcome.passed) return {};
     try {
-        niagara::Plan plan = niagara::MakePlan(checked.package.files, checked.validation);
+        niagara::Plan plan = niagara::MakePlan(checked.package.files, checked.validation, standIns);
         Describe(checked.outcome.report, plan);
         return plan;
     } catch (const package::PackageError& error) {
@@ -311,7 +311,7 @@ std::optional<niagara::Plan> PlanOf(Checked& checked) {
 Outcome Check(const Arguments& arguments) {
     WantNiagara(arguments);
     Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
-    const std::optional<niagara::Plan> plan = PlanOf(checked);
+    const std::optional<niagara::Plan> plan = PlanOf(checked, arguments.Has("stand-ins"));
     if (plan && arguments.Has("plan")) WriteFile(PathFromUtf8(arguments.Text("plan")), json::WriteReadable(plan->document));
     return std::move(checked.outcome);
 }
@@ -323,12 +323,12 @@ niagara::Destination DestinationOf(const Arguments& arguments) {
 Outcome Export(const Arguments& arguments) {
     WantNiagara(arguments);
     Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
-    const std::optional<niagara::Plan> plan = PlanOf(checked);
+    const std::optional<niagara::Plan> plan = PlanOf(checked, arguments.Has("stand-ins"));
     if (!plan) return std::move(checked.outcome);
     Object& report = checked.outcome.report;
     const Object answer = niagara::Export(*plan, checked.package.files, DestinationOf(arguments));
     checked.outcome.passed = std::get<bool>(answer.at("passed").data);
-    for (const char* key : {"systems", "new_masters", "masters_in_project"}) {
+    for (const char* key : {"systems", "over", "new_masters", "masters_in_project"}) {
         if (const Value* found = json::Find(answer, key)) report[key] = *found;
     }
     Array errors;
@@ -342,7 +342,7 @@ Outcome Review(const Arguments& arguments) {
     if (engine) WantNiagara(arguments);
     if (engine && !arguments.Has("project")) throw InputError("--project: the one that has the exported effect");
     Checked checked = ReadAndCheck(PathFromUtf8(arguments.Text("input")));
-    const std::optional<niagara::Plan> plan = engine ? PlanOf(checked) : std::nullopt;
+    const std::optional<niagara::Plan> plan = engine ? PlanOf(checked, true) : std::nullopt;
     if (!checked.outcome.passed) return std::move(checked.outcome);
     const fs::path out = PathFromUtf8(arguments.Text("out"));
     MakeFolder(out);
@@ -377,6 +377,7 @@ Outcome Selftest(const Arguments& arguments) {
 const std::vector<Operation>& Operations() {
     using Kind = Parameter::Kind;
     static const Parameter kInput = {"input", Kind::Input, "a .uzvc file, or its folder form", true};
+    static const Parameter kStandIns = {"stand-ins", Kind::Flag, "also what only the preview shows, such as the body that carries the effect; the review in an engine needs it"};
     static const std::vector<Operation> kOperations = {
         {"validate", "Checks every rule of the format, and names the field that breaks one.", {kInput}, Validate},
         {"pack",
@@ -417,7 +418,7 @@ const std::vector<Operation>& Operations() {
          Publish},
         {"check",
          "Tells what an engine makes of an effect: supported, approximated or missing. Opens no engine.",
-         {kInput, {"target", Kind::Text, "niagara", true}, {"plan", Kind::Path, "a file for the plan that the exporter would build"}},
+         {kInput, {"target", Kind::Text, "niagara", true}, {"plan", Kind::Path, "a file for the plan that the exporter would build"}, kStandIns},
          Check},
         {"export",
          "Builds an effect inside an engine, reads it back and compares. If anything is wrong, what was there stays.",
@@ -425,6 +426,7 @@ const std::vector<Operation>& Operations() {
           {"target", Kind::Text, "niagara", true},
           {"project", Kind::Path, "a .uproject with the plugins ToolsetRegistry and NiagaraToolsets; not open in an editor", true},
           {"folder", Kind::Text, "of the content; /Game/VFX by default"},
+          kStandIns,
           {"engine", Kind::Path, "the folder of Unreal 5.9; else the environment variable UZVFX_UNREAL"}},
          Export},
         {"selftest",

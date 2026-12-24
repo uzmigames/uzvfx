@@ -169,7 +169,7 @@ Exit codes: 0 passed, 1 invalid input, 2 a check failed. Every command prints a 
 | `uzvfx publish <folder or .uzvc> --to <folder>` | Draws the effect and writes `<Category>/<Name>/` there: the `.uzvc`, `preview.png` and `sheet.png`. Nothing changes when the effect is broken |
 | `uzvfx generate <source.json> --out <file.png>` | A texture: tiling noise, masks, cracks, lightning, ramps, flow maps, simulated smoke, fire and drops ([source](schemas/texture.schema.json)) |
 | `uzvfx check <folder or .uzvc> --target niagara [--plan <file>]` | What Niagara gets as it is, approximated or not at all, without opening Unreal |
-| `uzvfx export <folder or .uzvc> --target niagara --project <.uproject> [--folder /Game/VFX] [--engine <folder>]` | Systems in the Unreal project, read back and compared. The engine can also come from `UZVFX_UNREAL` |
+| `uzvfx export <folder or .uzvc> --target niagara --project <.uproject> [--folder /Game/VFX] [--engine <folder>]` | Systems in the Unreal project, read back and compared. The engine can also come from `UZVFX_UNREAL`. `over` in the answer names the material that the game puts over a character; `--stand-ins` exports also what only the preview shows |
 | `uzvfx selftest [--out <folder>] [--validate] [--no-cache]` | Device, shaders, blend modes, drawing and read-back. `--validate` turns the D3D12 debug layer on, and any message fails the test |
 
 The window is another program, so that `uzvfx` stays without one:

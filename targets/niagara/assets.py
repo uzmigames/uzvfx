@@ -33,8 +33,8 @@ def save(asset: Any) -> None:
         raise RuntimeError(f"not saved: {asset.get_path_name()}")
 
 
-def bring(file: Path, folder: str, name: str, **how: Any) -> Any:
-    """Imports one file as one asset."""
+def bring(file: Path, folder: str, name: str, beside: tuple[str, ...] = (), **how: Any) -> Any:
+    """Imports one file as one asset, and those that have to come with it."""
     task = unreal.AssetImportTask()
     task.set_editor_properties(
         {
@@ -49,9 +49,9 @@ def bring(file: Path, folder: str, name: str, **how: Any) -> Any:
     )
     TOOLS.import_asset_tasks([task])
     made = [str(path) for path in task.get_editor_property("imported_object_paths")]
-    if made != [f"{folder}/{name}.{name}"]:
+    if sorted(made) != sorted(f"{folder}/{one}.{one}" for one in (name, *beside)):
         raise RuntimeError(f"{file.name}: the import gave {made or 'nothing'}")
-    return load(made[0])
+    return load(f"{folder}/{name}")
 
 
 def build_texture(folder: str, recipe: Json, files: Path) -> None:
@@ -84,13 +84,16 @@ def read_texture(path: str) -> Json:
     }
 
 
-def mesh_pipeline() -> Any:
-    """One static mesh with the nodes of the file applied, as our renderer reads it, and nothing beside it."""
+def mesh_pipeline(skeletal: bool) -> Any:
+    """One mesh with the nodes of the file applied, as our renderer reads it, and nothing beside it. If it is skeletal,
+    it has a single bone."""
     pipeline = unreal.InterchangeGenericAssetsPipeline()
     pipeline.set_editor_properties({"use_source_name_for_asset": False, "scene_name_sub_folder": False})
     pipeline.get_editor_property("common_meshes_properties").set_editor_properties(
         {
-            "force_all_mesh_as_type": unreal.InterchangeForceMeshType.IFMT_STATIC_MESH,
+            "force_all_mesh_as_type": unreal.InterchangeForceMeshType.IFMT_SKELETAL_MESH
+            if skeletal
+            else unreal.InterchangeForceMeshType.IFMT_STATIC_MESH,
             "bake_meshes": True,
             "recompute_normals": False,
             "use_full_precision_u_vs": True,
@@ -101,6 +104,7 @@ def mesh_pipeline() -> Any:
             "combine_static_meshes_behavior": unreal.InterchangeCombineStaticMeshesBehavior.ALL,
             "collision": False,
             "build_nanite": False,
+            "create_physics_asset": False,
             "generate_lightmap_u_vs": False,
         }
     )
@@ -112,15 +116,31 @@ def mesh_pipeline() -> Any:
 
 
 def build_mesh(folder: str, recipe: Json, files: Path) -> None:
-    pipeline = mesh_pipeline()
+    pipeline = mesh_pipeline("skeletal" in recipe)
     pipeline.set_editor_property("asset_name", recipe["name"])
     stack = unreal.InterchangePipelineStackOverride()
     stack.add_pipeline(pipeline)
-    save(bring(files / recipe["file"], folder, recipe["name"], options=stack))
+    bones = (f"{recipe['name']}_Skeleton",) if "skeletal" in recipe else ()
+    mesh = bring(files / recipe["file"], folder, recipe["name"], bones, options=stack)
+    for name in bones:
+        save(load(f"{folder}/{name}"))
+    if "sampled" in recipe:
+        # Particles are born on it: evenly over its surface, also where the CPU does it.
+        mesh.set_editor_properties({"allow_cpu_access": True, "support_uniformly_distributed_sampling": True})
+    save(mesh)
 
 
 def read_mesh(path: str) -> Json:
     mesh = load(path)
+    if isinstance(mesh, unreal.SkeletalMesh):
+        bounds = mesh.get_bounds()
+        low, high = bounds.origin - bounds.box_extent, bounds.origin + bounds.box_extent
+        return {
+            "name": mesh.get_name(),
+            "materials": len(mesh.get_editor_property("materials")),
+            "min": [low.x, low.y, low.z],
+            "max": [high.x, high.y, high.z],
+        }
     box = mesh.get_bounding_box()
     return {
         "name": mesh.get_name(),
@@ -137,6 +157,8 @@ def build_instance(folder: str, recipe: Json) -> None:
     EDIT.set_material_instance_parent(instance, load(recipe["master"]))
     for name, numbers in recipe["vectors"].items():
         EDIT.set_material_instance_vector_parameter_value(instance, name, unreal.LinearColor(*numbers))
+    for name, number in recipe.get("scalars", {}).items():
+        EDIT.set_material_instance_scalar_parameter_value(instance, name, number)
     for name, texture in recipe["textures"].items():
         EDIT.set_material_instance_texture_parameter_value(instance, name, load(texture))
     save(instance)
@@ -157,6 +179,10 @@ def read_instance(path: str) -> Json:
         "name": instance.get_name(),
         "master": instance.get_editor_property("parent").get_path_name(),
         "vectors": {str(name): numbers(name) for name in EDIT.get_vector_parameter_names(instance)},
+        "scalars": {
+            str(name): EDIT.get_material_instance_scalar_parameter_value(instance, name)
+            for name in EDIT.get_scalar_parameter_names(instance)
+        },
         "textures": {str(name): texture(name) for name in EDIT.get_texture_parameter_names(instance)},
     }
 

@@ -1,9 +1,9 @@
-"""Two effects to compare an engine with our simulator: each emitter has one thing to show.
+"""Effects to compare an engine with our simulator: each emitter has one thing to show.
 
     python -m tests.fixtures.conformance <folder>
 
 They are made from the files of the variety. In the first one the timed phases and each event become a system of their
-own; the second one is a loop. Emitters whose name ends in _many have so many particles that the GPU simulates them.
+own; the last one is a loop. Emitters whose name ends in _many have so many particles that the GPU simulates them.
 """
 
 from __future__ import annotations
@@ -16,6 +16,8 @@ from typing import Any
 from tests.fixtures import variety
 
 MANY = 400
+SOME, OTHERS = [{"parameter": "heat"}], [{"parameter": "heat", "none": 1, "all": 0.2}]  # 0.6 and 0.5
+NONE = [{"parameter": "heat", "none": 1, "all": 2}]
 DRIFT = 200
 
 
@@ -321,7 +323,10 @@ def effect() -> dict[str, Any]:
         **base,
         "duration": 1,
         "bounds": {"min": [-1500, -1500, -1500], "max": [1500, 1500, 1500]},
-        "parameters": {"tint": {"type": "color", "default": [2, 0.5, 0.25]}},
+        "parameters": {
+            "tint": {"type": "color", "default": [2, 0.5, 0.25]},
+            "heat": {"type": "float", "default": 0.6, "min": 0, "max": 2},
+        },
         "attachments": {"hand": {"position": [10, 20, 90]}},
         "curves": {
             **base["curves"],
@@ -347,6 +352,42 @@ def born() -> dict[str, Any]:
     """On its own, because the time that Unreal takes to build a system grows with the square of its emitters."""
     whole = effect()
     return {**whole, "phases": whole["phases"][:1], "emitters": families()}
+
+
+def surfaces() -> dict[str, Any]:
+    """Born all over a mesh. Unreal throws its own dice for the place, so only where most of them are is compared."""
+    whole = effect()
+    born = {
+        "shape": {"kind": "surface", "mesh": "coal_bed"},
+        "position": [0, 0, 30],
+        "velocity": [{"kind": "outward", "speed": 80}],
+    }
+    return {
+        **whole,
+        "phases": whole["phases"][:1],
+        "emitters": [
+            emitter("husk_many", "main", spawn={"count": 3000}, init=born),
+            emitter("husk", "main", space="local", spawn={"count": 90}, init=born),
+        ],
+    }
+
+
+def thinned() -> dict[str, Any]:
+    """Of these only a part is born, as the game has set it."""
+    whole, aside = effect(), {"kind": "cone", "direction": [1, 0, 1], "angle": 50, "speed": {"random": [40, 120]}}
+    drops: dict[str, Any] = {"life": {"random": [0.3, 0.6]}, "init": {"velocity": [aside]}}
+    return {
+        **whole,
+        "phases": whole["phases"][:1],
+        "emitters": [
+            emitter("sleet", "main", share=SOME, spawn={"count": 24}, **drops),
+            emitter("slush", "main", spawn={"from": "sleet", "at": "death", "count": 2}, life=0.3),
+            emitter("hoar", "main", spawn={"count": 6}, **drops),
+            emitter("shred", "main", share=SOME, spawn={"from": "hoar", "at": "path", "rate": 29}, life=0.3),
+            emitter("trickle", "main", share=OTHERS, spawn={"rate": 47}, life=0.3),
+            emitter("nothing", "main", share=NONE, spawn={"rate": 47}, life=0.3),
+        ],
+    }
 
 
 def loop() -> dict[str, Any]:
@@ -381,11 +422,18 @@ def loop() -> dict[str, Any]:
                 init={"position": {"curve": "sweep"}, "velocity": [upward(200)]},
             ),
             emitter("tail", "main", spawn={"from": "comet", "at": "path", "rate": 31}, life=0.2),
+            emitter("flurry", "main", share=SOME, spawn={"rate": 53}, life=0.2),
         ],
     }
 
 
-EFFECTS = {"conformance": effect, "conformance-born": born, "conformance-loop": loop}
+EFFECTS = {
+    "conformance": effect,
+    "conformance-born": born,
+    "conformance-share": thinned,
+    "conformance-surface": surfaces,
+    "conformance-loop": loop,
+}
 
 
 def write(folder: Path, name: str = "conformance") -> Path:

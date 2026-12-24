@@ -302,7 +302,10 @@ private:
         const Object& shape = Section(init, "shape");
         if (!shape.empty()) {
             emitter.shape.kind = Among<Shape::Kind>(AsText(shape.at("kind")), {"point", "disc", "sphere", "box", "line", "cylinder", "cone", "torus", "grid", "surface"});
-            if (emitter.shape.kind == Shape::Kind::Surface) emitter.shape.surface = SurfaceOf(AsText(shape.at("mesh")));
+            if (emitter.shape.kind == Shape::Kind::Surface) {
+                emitter.shape.surface = SurfaceOf(AsText(shape.at("mesh")));
+                emitter.shape.mesh = IndexOf(m_out.meshes, AsText(shape.at("mesh")));
+            }
             emitter.shape.radius = Number(shape, "radius", 0);
             emitter.shape.innerRadius = Number(shape, "inner_radius", 0);
             emitter.shape.tubeRadius = Number(shape, "tube_radius", 0);

@@ -59,6 +59,8 @@ class Unreal:
             return host.Outcome(0, 1, {"error": None, **found}, log)
         for asset in (asset for kind in KINDS for asset in found[kind]):
             self.save(f"{job['folder']}/{asset['name']}")
+            if "skeletal" in asset:
+                self.save(f"{job['folder']}/{asset['name']}_Skeleton")
         built = [{"compile": self.compile} for _ in found["systems"]]
         return host.Outcome(0, 1, {"error": None, "systems": built}, log)
 
@@ -105,6 +107,17 @@ def test_a_good_export_takes_the_place_of_the_old_one(unreal: Unreal, plan: Json
     assert again == {**made, "new_masters": []}
     assert unreal.steps[3:] == ["build", "read"]
     assert not list((unreal.project.parent / "Saved").rglob("*.uasset")), "nothing old is left aside"
+
+
+def test_the_body_comes_with_its_bones_and_its_cover_is_named(unreal: Unreal, plan: Json) -> None:
+    """What lies over a character is a material that the game has to find. The bones are one more file to replace."""
+    worn = copy.deepcopy(plan)
+    worn["systems"][0]["over"] = plan["materials"][0]["name"]
+    worn["meshes"][0]["skeletal"] = True
+    unreal.edit = lambda found: found["meshes"][0].pop("triangles")
+    made = export(unreal, worn)
+    assert made["over"] == {SYSTEM: f"{FOLDER}/{plan['materials'][0]['name']}"}
+    assert export(unreal, worn)["systems"] == [SYSTEM]
 
 
 def lose_a_module(found: Json) -> None:
