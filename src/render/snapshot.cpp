@@ -55,16 +55,25 @@ Camera GameCamera(float aspect) { return Toward({0, 0, 90}, kGameDistance, aspec
 
 Vec3 FigurePlace(Vec3 boundsMin) { return {boundsMin.x - 45, 0, 0}; }
 
-void Box::Add(Vec3 center, Vec3 reach) {
-    const Vec3 low = center - reach, high = center + reach;
-    min = {std::min(min.x, low.x), std::min(min.y, low.y), std::min(min.z, low.z)};
-    max = {std::max(max.x, high.x), std::max(max.y, high.y), std::max(max.z, high.z)};
+/// The axes of a mesh in the effect.
+static Axes AxesOf(const Renderer& renderer, const Particle& particle) {
+    Axes axes = Turn(particle.orientation);
+    // Around its own up axis, so before the orientation.
+    const float spun = particle.spun * kPi / 180, s = std::sin(spun), k = std::cos(spun);
+    axes = {axes.x * k + axes.y * s, axes.y * k - axes.x * s, axes.z};
+    if (renderer.facing != Renderer::Facing::Velocity) return axes;
+    Axes along;
+    along.x = Normalize(particle.velocity, {1, 0, 0});
+    along.y = Normalize(Cross({0, 0, 1}, along.x), {0, 1, 0});
+    along.z = Cross(along.x, along.y);
+    const auto carry = [&](Vec3 v) { return along.x * v.x + along.y * v.y + along.z * v.z; };
+    return {carry(axes.x), carry(axes.y), carry(axes.z)};
 }
 
-void Box::Add(const Box& other) {
-    if (other.IsEmpty()) return;
-    Add(other.min, {});
-    Add(other.max, {});
+/// A place of the mesh in the effect.
+static Vec3 OnMesh(const Renderer& renderer, const Particle& particle, Vec3 place) {
+    const Axes axes = AxesOf(renderer, particle);
+    return particle.position + (axes.x * place.x + axes.y * place.y + axes.z * place.z) * Scale(particle);
 }
 
 /// As `SpriteVS`, the decals and the volumes of shaders/review/draw.hlsl place it.
@@ -96,31 +105,40 @@ static void AddSprite(Box& box, const Renderer& renderer, const Particle& partic
     box.Add(particle.position, {reach, reach, reach});
 }
 
-Box Extent(const Effect& effect, const Simulation& simulation, const std::vector<float>& reach) {
+Box Extent(const Effect& effect, const Simulation& simulation, const std::vector<Size>& sizes, bool creature) {
     Box box;
     for (size_t i = 0; i < effect.emitters.size(); ++i) {
         for (const Renderer& renderer : effect.emitters[i].renderers) {
             if (renderer.kind == Renderer::Kind::Light) continue;
             for (const Particle& particle : simulation.Emitters()[i].particles) {
-                const auto around = [&](Vec3 center, float size) { box.Add(center, {size, size, size}); };
-                if (renderer.kind == Renderer::Kind::Ribbon) around(particle.position, Width(particle) / 2);
-                else if (renderer.kind == Renderer::Kind::Mesh) around(particle.position, Scale(particle) * reach[renderer.mesh]);
-                else AddSprite(box, renderer, particle);
+                if (creature && (renderer.kind != Renderer::Kind::Mesh || !effect.meshes[renderer.mesh].carrier)) continue;
+                const float half = Width(particle) / 2;
+                if (renderer.kind == Renderer::Kind::Ribbon) box.Add(particle.position, {half, half, half});
+                else if (renderer.kind == Renderer::Kind::Mesh) {
+                    const auto& [size, reach] = sizes[renderer.mesh];
+                    const float far = Scale(particle) * reach;
+                    for (int corner = 0; corner < 8; ++corner) {
+                        const Vec3 to = OnMesh(renderer, particle, {corner & 1 ? size.max.x : size.min.x, corner & 2 ? size.max.y : size.min.y, corner & 4 ? size.max.z : size.min.z}) - particle.position;
+                        box.Add(particle.position + Vec3{std::clamp(to.x, -far, far), std::clamp(to.y, -far, far), std::clamp(to.z, -far, far)}, {});
+                    }
+                } else {
+                    AddSprite(box, renderer, particle);
+                }
             }
         }
     }
     return box;
 }
 
-void AddBalls(const Effect& effect, const Simulation& simulation, const std::vector<float>& reach, std::vector<Ball>& balls) {
+void AddBalls(const Effect& effect, const Simulation& simulation, const std::vector<Size>& sizes, std::vector<Ball>& balls) {
     for (size_t i = 0; i < effect.emitters.size(); ++i) {
         for (const Renderer& renderer : effect.emitters[i].renderers) {
             if (renderer.kind == Renderer::Kind::Light) continue;
             for (const Particle& particle : simulation.Emitters()[i].particles) {
-                const float size = renderer.kind == Renderer::Kind::Ribbon ? Width(particle) / 2
-                                 : renderer.kind == Renderer::Kind::Mesh   ? Scale(particle) * reach[renderer.mesh]
-                                                                           : std::max(Width(particle), Height(particle)) / 2;
-                balls.push_back({particle.position, size, size * size * std::clamp(particle.opacity * particle.opacityFactor, 0.0f, 1.0f)});
+                const bool mesh = renderer.kind == Renderer::Kind::Mesh;
+                const Vec3 low = mesh ? sizes[renderer.mesh].box.min : Vec3{}, high = mesh ? sizes[renderer.mesh].box.max : Vec3{};
+                const float size = renderer.kind == Renderer::Kind::Ribbon ? Width(particle) / 2 : mesh ? Scale(particle) * Length(high - low) / 2 : std::max(Width(particle), Height(particle)) / 2;
+                balls.push_back({mesh ? OnMesh(renderer, particle, (low + high) * 0.5f) : particle.position, size, size * size * std::clamp(particle.opacity * particle.opacityFactor, 0.0f, 1.0f)});
             }
         }
     }
@@ -138,8 +156,9 @@ void Recorder::Take(const Simulation& simulation) {
     Snapshot& snapshot = snapshots.emplace_back();
     snapshot.time = simulation.Time();
     snapshot.alive = simulation.Alive();
-    snapshot.box = Extent(m_effect, simulation, m_reach);
+    snapshot.box = Extent(m_effect, simulation, m_sizes);
     snapshot.firstLight = static_cast<uint32_t>(lights.size());
+    const float clock = simulation.Clock();
     for (size_t e = 0; e < m_effect.emitters.size(); ++e) {
         const Emitter& emitter = m_effect.emitters[e];
         const std::vector<Particle>& alive = simulation.Emitters()[e].particles;
@@ -149,9 +168,9 @@ void Recorder::Take(const Simulation& simulation) {
             const bool ribbon = renderer.kind == Renderer::Kind::Ribbon;
             if (renderer.kind == Renderer::Kind::Light) {
                 for (const Particle& particle : alive) {
-                    const float age = particle.Age(), strength = std::max(0.0f, renderer.intensity.Number(age, particle.identity));
-                    const Vec3 color = renderer.color.Vector(age, particle.identity) * Now(particle, particle.color) * strength;
-                    lights.push_back({particle.position, std::max(renderer.radius.Number(age, particle.identity), 0.01f), color, static_cast<uint32_t>(e) | (renderer.onSmoke ? 0 : kNotOnSmoke)});
+                    const float age = particle.Age(), strength = std::max(0.0f, m_effect.Number(renderer.intensity, age, particle.identity, clock));
+                    const Vec3 color = m_effect.Vector(renderer.color, age, particle.identity, clock) * Now(particle, particle.color) * strength;
+                    lights.push_back({particle.position, std::max(m_effect.Number(renderer.radius, age, particle.identity, clock), 0.01f), color, static_cast<uint32_t>(e) | (renderer.onSmoke ? 0 : kNotOnSmoke)});
                 }
                 continue;
             }
@@ -184,25 +203,14 @@ void Recorder::Take(const Simulation& simulation) {
                 out.scale = Scale(*particle);
                 out.startFrame = particle->startFrame;
                 if (renderer.kind == Renderer::Kind::Mesh) {
-                    Axes axes = Turn(particle->orientation);
-                    // Around its own up axis, so before the orientation.
-                    const float spun = particle->spun * kPi / 180, s = std::sin(spun), k = std::cos(spun);
-                    axes = {axes.x * k + axes.y * s, axes.y * k - axes.x * s, axes.z};
-                    if (renderer.facing == Renderer::Facing::Velocity) {
-                        Axes along;
-                        along.x = Normalize(particle->velocity, {1, 0, 0});
-                        along.y = Normalize(Cross({0, 0, 1}, along.x), {0, 1, 0});
-                        along.z = Cross(along.x, along.y);
-                        const auto carry = [&](Vec3 v) { return along.x * v.x + along.y * v.y + along.z * v.z; };
-                        axes = {carry(axes.x), carry(axes.y), carry(axes.z)};
-                    }
+                    const Axes axes = AxesOf(renderer, *particle);
                     out.axisX = axes.x;
                     out.axisY = axes.y;
                     out.axisZ = axes.z;
                 }
                 for (const Layer& layer : material.layers) {
                     for (const LayerInput& input : layer.inputs) {
-                        if (input.numbers > 0) inputs.push_back(input.value.At(age, identity));
+                        if (input.numbers > 0) inputs.push_back(m_effect.Read(input.value, age, identity, clock));
                     }
                 }
             }

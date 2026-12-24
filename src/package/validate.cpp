@@ -311,6 +311,15 @@ private:
             if (AsText(parameter.at("type")) != "float") continue;
             const double least = AsNumber(parameter.at("min")), most = AsNumber(parameter.at("max")), standard = AsNumber(parameter.at("default"));
             if (!(least < most && least <= standard && standard <= most)) Error(kEffect, Step("/parameters", name), "needs min < max, and a default between them");
+            const Value* preview = Find(parameter, "preview");
+            const Value* curve = preview ? Find(Section(*m_effect, "curves"), AsText(*preview)) : nullptr;
+            const Array none;
+            for (const Value& key : curve ? AsArray(AsObject(*curve).at("keys")) : none) {
+                const double given = AsNumber(AsArray(key)[1]);
+                if (given >= least && given <= most) continue;
+                Error(kEffect, Step("/parameters", name) + "/preview", "the curve '" + AsText(*preview) + "' goes to " + Plain(given) + ", which is not between min and max");
+                break;
+            }
         }
         for (const auto& [name, value] : Section(*m_effect, "curves")) CheckCurve(name, AsObject(value));
         CheckPhases();
@@ -423,9 +432,18 @@ private:
             const Object& emitter = AsObject(emitters[i]);
             const std::string path = Step("/emitters", i), &id = AsText(emitter.at("id"));
             if (!ids.insert(id).second) Error(kEffect, path + "/id", "'" + id + "' is used twice");
-            passes += AsArray(emitter.at("render")).size();
             CheckSpawn(path + "/spawn", emitter);
-            total += Most(emitter);
+            if (!IsStandIn(emitter)) {
+                passes += AsArray(emitter.at("render")).size();
+                total += Most(emitter);
+                CheckCover(path, emitter);
+            }
+            const Value* shares = Find(emitter, "share");
+            for (size_t s = 0; shares && s < AsArray(*shares).size(); ++s) {
+                const Object& share = AsObject(AsArray(*shares)[s]);
+                const Value *none = Find(share, "none"), *all = Find(share, "all");
+                if ((none ? AsNumber(*none) : 0) == (all ? AsNumber(*all) : 1)) Error(kEffect, Step(path + "/share", s), "none and all are the same value");
+            }
             CheckShape(path + "/init", Section(emitter, "init"));
             for (size_t r = 0; r < AsArray(emitter.at("render")).size(); ++r) {
                 const Object& renderer = AsObject(AsArray(emitter.at("render"))[r]);
@@ -467,6 +485,37 @@ private:
         return Largest(spawn.at("rate")) * (loop ? life : std::min(life, window));
     }
 
+    static bool IsStandIn(const Object& emitter) {
+        const Value* is = Find(emitter, "stand_in");
+        return is && std::get<bool>(is->data);
+    }
+
+    /// What is drawn on the mesh of the carrier lies over the character in the game, so it can only be where that is.
+    void CheckCover(const std::string& path, const Object& emitter) {
+        size_t covers = 0;
+        const Array& renderers = AsArray(emitter.at("render"));
+        for (size_t r = 0; r < renderers.size(); ++r) {
+            const Object& renderer = AsObject(renderers[r]);
+            const Value* mesh = Find(renderer, "mesh");
+            const Value* carrier = mesh ? Find(*m_assets.at(AsText(*mesh)), "carrier") : nullptr;
+            if (!carrier || !std::get<bool>(carrier->data)) continue;
+            ++covers;
+            const std::string& blend = AsText(AsObject(Section(*m_effect, "materials").at(AsText(renderer.at("material")))).at("blend"));
+            if (blend == "solid" || blend == "masked") Error(kEffect, Step(path + "/render", r) + "/material", "covers the character that carries the effect and cannot be " + blend + "; use alpha, additive or cover, or make the emitter a stand_in");
+        }
+        if (covers == 0) return;
+        if (covers < renderers.size()) Error(kEffect, path + "/render", "a cover of the character needs an emitter of its own");
+        if (AsText(emitter.at("space")) != "local") Error(kEffect, path + "/space", "a cover moves with its character, so it must be local");
+        for (const char* key : {"shape", "position", "velocity", "scale", "orientation"}) {
+            if (Section(emitter, "init").contains(key)) Error(kEffect, path + "/init/" + key, "a cover lies on its character and cannot be placed");
+        }
+        const Value* modules = Find(emitter, "simulate");
+        for (size_t m = 0; modules && m < AsArray(*modules).size(); ++m) {
+            const std::string& module = AsText(AsObject(AsArray(*modules)[m]).at("module"));
+            if (module != "scale_opacity" && module != "scale_color") Error(kEffect, Step(path + "/simulate", m), "a cover lies on its character and cannot be moved");
+        }
+    }
+
     /// Checks what is asked of the emitter that these particles come from.
     void CheckLeader(const std::string& path, const Object& emitter, const Object& spawn) {
         const std::string &name = AsText(spawn.at("from")), &at = AsText(spawn.at("at")), from = path + "/from";
@@ -478,6 +527,7 @@ private:
         for (const char* key : {"phase", "space"}) {
             if (leader.at(key) != emitter.at(key)) Error(kEffect, from, "'" + name + "' has another " + key + "; both need the same");
         }
+        if (IsStandIn(leader) && !IsStandIn(emitter)) Error(kEffect, from, "'" + name + "' only stands in for something and is not in the game");
         const Value* modules = Find(leader, "simulate");
         const auto collides = [](const Value& module) { return AsText(AsObject(module).at("module")) == "collide"; };
         if (at == "hit" && !(modules && std::any_of(AsArray(*modules).begin(), AsArray(*modules).end(), collides))) Error(kEffect, from, "'" + name + "' never hits anything: it has no module 'collide'");

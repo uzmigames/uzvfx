@@ -50,14 +50,14 @@ Assets LoadAssets(const Effect& effect, const package::Files& files) {
     size_t vertices = 0;
     for (const MeshAsset& mesh : effect.meshes) {
         const Triangles& added = assets.meshes.emplace_back(LoadMesh(mesh, files));
-        assets.reach.push_back(added.reach);
+        assets.sizes.push_back(added.size);
         vertices += std::max(added.vertices.size(), added.indices.size() / 3);
         if (vertices > kMostVertices) throw package::PackageError(mesh.file, "brings the meshes above " + std::to_string(kMostVertices / 1'000'000) + " million vertices");
     }
     return assets;
 }
 
-Course RunThrough(const Effect& effect, int64_t particles, const std::vector<float>& reach) {
+Course RunThrough(const Effect& effect, int64_t particles, const std::vector<Size>& sizes) {
     Course course;
     double life = 0;
     for (const Emitter& emitter : effect.emitters) life = std::max(life, double{emitter.life.Largest()});
@@ -87,15 +87,18 @@ Course RunThrough(const Effect& effect, int64_t particles, const std::vector<flo
     const bool endless = effect.loop && !events;
     const auto every = static_cast<int64_t>(alive * whole * Simulation::kStepsPerSecond / kMostBalls) + 1;
     std::vector<Ball> balls;
+    Box creature;
     while (endless ? simulation.Steps() < course.last : !simulation.Finished()) {
         simulation.Step();
-        course.box.Add(Extent(effect, simulation, reach));
-        if (simulation.Steps() % every == 0) AddBalls(effect, simulation, reach, balls);
+        course.box.Add(Extent(effect, simulation, sizes));
+        if (effect.OnCreature()) creature.Add(Extent(effect, simulation, sizes, true));
+        if (simulation.Steps() % every == 0) AddBalls(effect, simulation, sizes, balls);
         course.alive.push_back(static_cast<uint32_t>(simulation.Alive()));
         course.most = std::max(course.most, simulation.Alive());
     }
     course.last = simulation.Steps();
     course.body = Body(balls);
+    course.body.Add(creature);
     course.lost = simulation.Lost();
     course.tail = endless ? 0 : simulation.Time() - simulation.End();
     for (size_t i = 0; i < effect.phases.size(); ++i) {

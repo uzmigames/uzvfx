@@ -167,7 +167,7 @@ void App::SetView(View view, bool at_once) {
     const render::Effect& effect = m_scene->opened->effect;
     const float aspect = m_picture ? Aspect(*m_picture) : 16.0f / 9;
     const render::Box& body = m_scene->opened->course.body;
-    m_goal = view == View::Hero ? HeroView(IsAround(effect, body) ? Part(body) : body, aspect) : view == View::Review ? ReviewView(effect.boundsMin, effect.boundsMax, aspect) : GameView();
+    m_goal = view == View::Hero ? HeroView(IsAround(effect, body) ? Part(body) : body, aspect, effect.OnCreature()) : view == View::Review ? ReviewView(effect.boundsMin, effect.boundsMax, aspect) : GameView();
     if (at_once) m_orbit = m_goal;
 }
 
@@ -188,8 +188,9 @@ void App::Render(Texture& picture, const std::function<void(Commands&)>& then) {
             const Opened& opened = *m_scene->opened;
             shown.stand = IsAround(opened.effect, opened.course.body) ? Part(opened.course.body).min * 0.5f + Part(opened.course.body).max * 0.5f : Beside(opened.course.body);
             shown.stand->z = 0;
+            shown.figure &= !opened.effect.OnCreature();  // that one shows how large things are
             shot = {0, m_orbit.Look(Aspect(picture)), {0, 0, kMeasured, kMeasured}, m_scene->emitters};
-            recorder.emplace(opened.effect, opened.assets.reach, shot.camera.forward);
+            recorder.emplace(opened.effect, opened.assets.sizes, shot.camera.forward);
             recorder->Take(m_scene->player.Now());
             m_scene->renderer->Load(*recorder);
             if (panels && (!m_seen || (!Measured() && m_clock - m_measuredAt > kMeasureEvery))) {

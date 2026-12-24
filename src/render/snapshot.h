@@ -73,13 +73,6 @@ struct Draw {
     uint32_t instances = 0;  ///< Particles, or segments of a ribbon.
 };
 
-struct Box {
-    Vec3 min{1e30f, 1e30f, 1e30f}, max{-1e30f, -1e30f, -1e30f};
-    bool IsEmpty() const { return min.x > max.x; }
-    void Add(Vec3 center, Vec3 reach);
-    void Add(const Box& other);
-};
-
 struct Snapshot {
     double time = 0;
     size_t alive = 0;
@@ -88,8 +81,8 @@ struct Snapshot {
     uint32_t firstLight = 0, lights = 0;
 };
 
-/// The space that the particles take. `reach` has the size of each mesh.
-Box Extent(const Effect& effect, const Simulation& simulation, const std::vector<float>& reach);
+/// The space that the particles take, or only the creature that carries the effect. `sizes` are those of the meshes.
+Box Extent(const Effect& effect, const Simulation& simulation, const std::vector<Size>& sizes, bool creature = false);
 
 /// A particle as a ball, and how much of the picture it may paint.
 struct Ball {
@@ -97,14 +90,14 @@ struct Ball {
     float reach = 0, weight = 0;
 };
 /// Those of all particles that are drawn.
-void AddBalls(const Effect& effect, const Simulation& simulation, const std::vector<float>& reach, std::vector<Ball>& balls);
+void AddBalls(const Effect& effect, const Simulation& simulation, const std::vector<Size>& sizes, std::vector<Ball>& balls);
 
 /// Numbers that a particle carries for a material: one entry per input that is not a texture.
 uint32_t InputsPerParticle(const Material& material);
 
 class Recorder {
 public:
-    Recorder(const Effect& effect, std::vector<float> reach, Vec3 forward) : m_effect(effect), m_reach(std::move(reach)), m_forward(forward) {}
+    Recorder(const Effect& effect, std::vector<Size> sizes, Vec3 forward) : m_effect(effect), m_sizes(std::move(sizes)), m_forward(forward) {}
     /// The simulation may be of another copy of the effect, with other random numbers.
     /// Throws `PackageError` when all moments together take too much memory.
     void Take(const Simulation& simulation);
@@ -119,7 +112,7 @@ private:
     void AddRibbon(const Emitter& emitter, const Renderer& renderer, const std::vector<const Particle*>& order, Draw& draw);
 
     const Effect& m_effect;
-    std::vector<float> m_reach;
+    std::vector<Size> m_sizes;
     Vec3 m_forward;
     size_t m_bytes = 0;
 };

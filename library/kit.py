@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -19,6 +20,41 @@ class Sample:
     group: str = ""  # of Spells: Lightning, Fire, Ice, Chaos, Light or Poison
 
 
+def gathered(
+    name: str,
+    tags: list[str],
+    duration: float,
+    seed: int,
+    bounds: tuple[Sequence[float], Sequence[float]],
+    phases: list[Json],
+    emitters: list[Json],
+    curves: Json,
+    materials: Json,
+    *,
+    category: str = "Spells",
+    group: str = "",
+    loop: bool = False,
+    parameters: Json | None = None,
+) -> Sample:
+    """A sample with only those of the materials and curves of its theme that it uses."""
+    used = {renderer["material"] for each in emitters for renderer in each["render"] if "material" in renderer}
+    chosen = {key: value for key, value in materials.items() if key in used}
+    words = json.dumps([emitters, chosen])
+    plays = {given.get("preview") for given in (parameters or {}).values()}
+    effect = {
+        "duration": duration,
+        "loop": loop,
+        "seed": seed,
+        "bounds": {"min": list(bounds[0]), "max": list(bounds[1])},
+        **({"parameters": parameters} if parameters else {}),
+        "curves": {key: value for key, value in curves.items() if json.dumps(curve(key)) in words or key in plays},
+        "phases": phases,
+        "emitters": emitters,
+        "materials": chosen,
+    }
+    return Sample(name, category, tags, effect, importance="gameplay", group=group)
+
+
 # The stage of each layer of shaders/layers. Its function and inputs are read from the file.
 STAGES = {
     "scroll": "coordinates",
@@ -34,6 +70,9 @@ STAGES = {
     "waves": "source",
     "lens": "source",
     "strike": "source",
+    "wrap": "source",
+    "relief": "source",
+    "crawl": "source",
     "radial_mask": "shape",
     "mask": "shape",
     "sweep": "shape",
@@ -42,12 +81,17 @@ STAGES = {
     "tail": "shape",
     "mist": "shape",
     "erosion": "shape",
+    "spread": "shape",
+    "bleed": "shape",
     "fresnel": "shape",
     "ramp": "color",
     "filament": "color",
     "burn": "color",
     "rim": "color",
     "seams": "color",
+    "smoulder": "color",
+    "rime": "color",
+    "fester": "color",
     "opacity": "fade",
     "soft_depth": "fade",
     "coverage": "output",
@@ -64,6 +108,8 @@ CHANNELS = {
     "rings": {"r": "mask", "g": "edge", "b": "density"},
     "cracks": {"r": "edge", "g": "mask", "b": "density"},
     "drop": {"r": "mask"},
+    "hide": {"r": "noise", "g": "edge", "b": "height", "a": "noise_fine"},
+    "veins": {"r": "noise", "g": "edge", "b": "mask", "a": "noise_fine"},
     "foam": {"r": "edge", "g": "noise_fine"},
     "tongue": {"r": "mask"},
     "flow": {"r": "distort_x", "g": "distort_y"},
@@ -71,13 +117,15 @@ CHANNELS = {
     "arc": {"r": "edge", "g": "mask"},
     "web": {"r": "edge", "g": "mask"},
 }
-TILING = {"smoke", "flame", "flow", "foam"}
+TILING = {"smoke", "flame", "flow", "foam", "hide", "veins"}
 # The relief of a piece of library/models: "boulder" is its mesh, and "boulder_relief" the picture that goes on it.
 RELIEF = "_relief"
 RELIEF_CHANNELS = {"r": "normal_x", "g": "normal_y", "b": "light", "a": "height"}
 # Its colour, and how it shines: "boulder_skin". "iron_skin" repeats, and is not of one piece.
 SKIN = "_skin"
 SKIN_CHANNELS = {"r": "red", "g": "green", "b": "blue", "a": "alpha"}
+# Meshes that stand for the creature that carries an effect.
+CARRIERS = {"ghoul"}
 # The two sheets of a simulation: "fireball" and, with this at its end, how it is lit.
 LIGHT = "_light"
 SHEETS = {
@@ -114,8 +162,15 @@ def linear(*keys: Sequence[float]) -> Json:
     return {"interpolation": "linear", "keys": [list(key) for key in keys]}
 
 
-def number(default: float, low: float, high: float, description: str) -> Json:
-    return {"type": "float", "default": default, "min": low, "max": high, "description": description}
+def number(default: float, low: float, high: float, description: str, preview: str = "") -> Json:
+    """A parameter. `preview` names a curve that the preview plays as the game would set it."""
+    plays = {"preview": preview} if preview else {}
+    return {"type": "float", "default": default, "min": low, "max": high, **plays, "description": description}
+
+
+def share(name: str, none: float = 0, all_: float = 1) -> Json:
+    """None of the particles where the parameter is `none`, and all of them where it is `all_`."""
+    return {"parameter": name, "none": none, "all": all_}
 
 
 def cone(direction: Sequence[float], angle: float, speed: Any) -> Json:
@@ -154,11 +209,15 @@ def emitter(
     simulate: list[Json] | None = None,
     space: str = "world",
     importance: str = "cosmetic",
+    shares: list[Json] | None = None,
+    stand_in: bool = False,
 ) -> Json:
     return {
         "id": name,
         "phase": phase,
         "importance": importance,
+        **({"share": shares} if shares else {}),
+        **({"stand_in": True} if stand_in else {}),
         "space": space,
         "spawn": spawn,
         "life": life,

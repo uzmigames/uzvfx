@@ -16,7 +16,7 @@ namespace uzvfx::render {
 struct Assets {
     std::vector<Picture> pictures;
     std::vector<Triangles> meshes;
-    std::vector<float> reach;  ///< Of each mesh.
+    std::vector<Size> sizes;  ///< Of each mesh.
 };
 
 /// Throws `PackageError` when a file cannot be read, or when all of them take too much memory.
@@ -36,6 +36,6 @@ struct Course {
 };
 
 /// `particles` is the estimate of the validation.
-Course RunThrough(const Effect& effect, int64_t particles, const std::vector<float>& reach);
+Course RunThrough(const Effect& effect, int64_t particles, const std::vector<Size>& sizes);
 
 }  // namespace uzvfx::render

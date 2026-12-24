@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from library.kit import (
+    CARRIERS,
     CHANNELS,
     LIGHT,
     RELIEF,
@@ -179,7 +180,8 @@ def build(name: str, out: Path) -> Path:
         model = LIBRARY / "models" / f"{used}.glb"
         own = {"license": "own", "source": "library/meshes.py", "tool": "python"}
         origin, data = (of_model(used), model.read_bytes()) if model.exists() else (own, MESHES[used]())
-        add({"id": used, "kind": "mesh", "file": f"models/{used}.glb", "origin": origin}, data)
+        carrier = {"carrier": True} if used in CARRIERS else {}
+        add({"id": used, "kind": "mesh", "file": f"models/{used}.glb", **carrier, "origin": origin}, data)
     manifest = {
         "format": "uzvc",
         "version": 1,

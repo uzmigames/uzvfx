@@ -34,6 +34,8 @@ struct Layer {
     float scene_depth;  // of the solid scene behind it, in centimetres
     float3 position;    // of this pixel, from the camera, in centimetres
     float3 view;        // from the surface to the camera
+    float3 own_position;  // of a mesh: this place as its file has it, in centimetres, before anything moves it; else 0. What
+    float3 own_normal;    // is painted by it stays on a body that moves, and needs no coordinates. And where it faces there
     // Of a renderer `volume`, a box that is looked into: where the line of sight goes in, and where it goes out or meets the
     // solid scene. x and y are as in uv0, and z is 0 at the bottom and 1 at the top.
     float3 enter, leave;

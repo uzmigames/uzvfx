@@ -485,7 +485,9 @@ void App::Parameters() {
         return;
     }
     bool changed = false;
+    size_t place = 0;
     for (auto& [id, value] : std::get<json::Object>(found->second.data)) {
+        const size_t mine = place++;  // the effect keeps them in the same order
         json::Object& parameter = std::get<json::Object>(value.data);
         const std::string& type = json::AsText(parameter.at("type"));
         json::Value& now = parameter.at("default");
@@ -494,9 +496,12 @@ void App::Parameters() {
         if (const json::Value* description = json::Find(parameter, "description")) ImGui::SetItemTooltip("%s", json::AsText(*description).c_str());
         ImGui::SetNextItemWidth(-1);
         if (type == "float") {
-            auto number = static_cast<float>(json::AsNumber(now));
+            // A curve moves it by itself, until someone takes hold of it.
+            const bool moves = parameter.contains("preview");
+            auto number = moves ? m_scene->opened->effect.Given(mine, m_scene->player.Now().Clock())[0] : static_cast<float>(json::AsNumber(now));
             if (ImGui::SliderFloat("##value", &number, static_cast<float>(json::AsNumber(parameter.at("min"))), static_cast<float>(json::AsNumber(parameter.at("max"))), "%.3g")) {
                 now = double{number};
+                parameter.erase("preview");
                 changed = true;
             }
         } else {
@@ -518,7 +523,7 @@ void App::Parameters() {
 }
 
 void App::Reload() {
-    m_scene->opened->effect = render::Load(m_scene->opened->checked);
+    m_scene->opened->effect = render::Load(m_scene->opened->checked, m_scene->opened->package.files);
     m_seen.reset();
 }
 

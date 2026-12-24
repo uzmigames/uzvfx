@@ -48,4 +48,26 @@ inline Axes Turn(Vec3 rollPitchYaw) {
     return {{cp * cy, cp * sy, sp}, {sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp}, {-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp}};
 }
 
+struct Box {
+    Vec3 min{1e30f, 1e30f, 1e30f}, max{-1e30f, -1e30f, -1e30f};
+
+    bool IsEmpty() const { return min.x > max.x; }
+    void Add(Vec3 center, Vec3 reach) {
+        const Vec3 low = center - reach, high = center + reach;
+        min = {std::fmin(min.x, low.x), std::fmin(min.y, low.y), std::fmin(min.z, low.z)};
+        max = {std::fmax(max.x, high.x), std::fmax(max.y, high.y), std::fmax(max.z, high.z)};
+    }
+    void Add(const Box& other) {
+        if (other.IsEmpty()) return;
+        Add(other.min, {});
+        Add(other.max, {});
+    }
+};
+
+/// How large a mesh is around its origin: a tall one fits its box better, and a ring that turns its ball.
+struct Size {
+    Box box;
+    float reach = 0;  ///< Farthest vertex from the origin.
+};
+
 }  // namespace uzvfx::render

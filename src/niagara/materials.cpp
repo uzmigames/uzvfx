@@ -149,6 +149,8 @@ l.uv = l.uv0 = l.enter.xy;
     if (host == Host::Volume) code += "l.position *= near;\n";
     else code += "l.enter = l.leave = l.extent = l.across = l.along = 0;\n";
     field("view", "view", "float3(0, 0, 1)");
+    field("own_position", host == Host::Surface ? "own_position" : "", "0");
+    field("own_normal", host == Host::Surface ? "own_normal" : "", "float3(0, 0, 1)");
     code += "l.normal = normalize(l.normal);\n";
     if (material.twoSided) code += "if (dot(l.normal, l.view) < 0) l.normal = -l.normal;\n";
 

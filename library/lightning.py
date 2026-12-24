@@ -7,7 +7,6 @@ into the stone, coals in them, smoke.
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Sequence
 from typing import Any
@@ -24,6 +23,7 @@ from library.kit import (
     do,
     emitter,
     floor,
+    gathered,
     glow,
     linear,
     outward,
@@ -258,19 +258,6 @@ def spell(
     loop: bool = False,
 ) -> Sample:
     """A sample of this theme, with those of the materials and curves above that it uses."""
-    every = {**MATERIALS, **(materials or {})}
-    used = {renderer["material"] for each in emitters for renderer in each["render"] if "material" in renderer}
-    chosen = {key: every[key] for key in every if key in used}
-    words = json.dumps([emitters, chosen])
-    known = {**CURVES, **(curves or {})}
-    effect = {
-        "duration": duration,
-        "loop": loop,
-        "seed": seed,
-        "bounds": {"min": list(bounds[0]), "max": list(bounds[1])},
-        "curves": {key: known[key] for key in known if json.dumps(curve(key)) in words},
-        "phases": phases,
-        "emitters": emitters,
-        "materials": chosen,
-    }
-    return Sample(name, "Spells", ["lightning", *tags], effect, importance="gameplay", group="Lightning")
+    known, every = {**CURVES, **(curves or {})}, {**MATERIALS, **(materials or {})}
+    tags = ["lightning", *tags]
+    return gathered(name, tags, duration, seed, bounds, phases, emitters, known, every, group="Lightning", loop=loop)

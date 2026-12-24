@@ -55,6 +55,8 @@ public:
     void EndLoop();
     int64_t Steps() const { return m_steps; }
     double Time() const { return static_cast<double>(m_steps) / kStepsPerSecond; }
+    /// How far the effect is, from 0 to 1; a loop begins again, and its events come at 1.
+    float Clock() const { return ClockAt(Time()); }
     const std::vector<EmitterState>& Emitters() const { return m_emitters; }
     size_t Alive() const;
     const Effect& Of() const { return m_effect; }
@@ -72,7 +74,8 @@ private:
     void Emit(const Emitter& emitter, EmitterState& state, double phaseStart, double from, double to, uint32_t cycle);
     /// The children that the particles of the leader give birth to in this step.
     void Follow(const Emitter& emitter, EmitterState& state, double now);
-    static Particle Born(const Emitter& emitter, uint32_t number, float phase);
+    Particle Born(const Emitter& emitter, uint32_t number, float phase, float clock) const;
+    float ClockAt(double seconds) const;
     /// `late`: seconds since its birth.
     void Add(const Emitter& emitter, EmitterState& state, Particle particle, double late, double now) const;
     void Advance(const Emitter& emitter, Particle& particle, double seconds, double now) const;

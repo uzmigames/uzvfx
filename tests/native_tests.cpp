@@ -490,7 +490,7 @@ void TestBirths() {
 
 /// What the renderer gets of the particle after a quarter of a second.
 render::Recorder Recorded(const render::Effect& effect, int steps = 15) {
-    render::Recorder recorder(effect, {10}, {0, -1, 0});
+    render::Recorder recorder(effect, {{{{-10, -10, -10}, {10, 10, 10}}, 10}}, {0, -1, 0});
     render::Simulation simulation(effect);
     for (int i = 0; i < steps; ++i) simulation.Step();
     recorder.Take(simulation);
@@ -536,6 +536,82 @@ void TestShapes() {
     const auto grid = Places({.kind = Kind::Grid, .size = {40, 30, 0}, .count = {4, 3, 1}});
     CHECK(grid.size() == 2000 && Length(grid[0] - Vec3{-15, -10, 0}) < kNear && Length(grid[1] - Vec3{-5, -10, 0}) < kNear);
     CHECK(Length(grid[4] - Vec3{-15, 0, 0}) < kNear && Length(grid[12] - grid[0]) < kNear);
+}
+
+/// 1000 particles of which the parameter, at `value`, lets only a share be born: how many there are after one step.
+size_t BornAt(float value, float none = 0, float all = 1) {
+    render::Effect effect = OneParticle();
+    effect.parameters = {{"fire", {value}, {}}};
+    effect.emitters[0].amount = Fixed(1000);
+    effect.emitters[0].shares = {{0, none, all}};
+    render::Simulation simulation(effect);
+    simulation.Step();
+    return simulation.Alive();
+}
+
+void TestShares() {
+    CHECK(BornAt(0) == 0 && BornAt(1) == 1000 && BornAt(0, 1, 0) == 1000 && BornAt(1, 1, 0) == 0);
+    CHECK(BornAt(0.25f, 0.5f, 1) == 0 && BornAt(3, 1, 2) == 1000);
+    CHECK(std::abs(static_cast<int>(BornAt(0.3f)) - 300) < 45 && std::abs(static_cast<int>(BornAt(0.3f, 1, 0)) - 700) < 45);
+
+    // The game sets the parameter while the effect plays: here to 1 at half of it. Two shares are multiplied.
+    render::Effect effect = OneParticle();
+    render::Emitter& emitter = effect.emitters[0];
+    emitter.continuous = true;
+    emitter.amount = Fixed(60);
+    emitter.window = 1;
+    emitter.width = {.from = {0}, .to = {1}, .curve = {}, .variable = "fire", .parameter = 0};
+    effect.parameters = {{"fire", {0}, {render::Curve::Interpolation::Linear, {{0, {0}}, {0.49f, {0}}, {0.51f, {1}}, {1, {1}}}}}, {"ice", {1}, {}}};
+    emitter.shares = {{0, 0, 1}, {1, 0, 1}};
+    render::Simulation later(effect);
+    while (later.Steps() < 28) later.Step();
+    CHECK(later.Alive() == 0);
+    while (later.Steps() < 59) later.Step();
+    CHECK(later.Alive() >= 26 && later.Alive() <= 30);
+    CHECK(later.Emitters()[0].particles.back().width == 1);
+    effect.parameters[1].value = {0};
+    render::Simulation none(effect);
+    while (none.Steps() < 59) none.Step();
+    CHECK(none.Alive() == 0);
+
+    // A child asks when it is born itself, and not when its leader was.
+    effect = OneParticle();
+    effect.parameters = {{"fire", {0}, {render::Curve::Interpolation::Step, {{0, {0}}, {0.5f, {1}}, {1, {1}}}}}};
+    effect.emitters[0].life = Fixed(1);
+    render::Emitter child = effect.emitters[0];
+    child.id = "child";
+    child.life = Fixed(5);
+    child.shares = {{0, 0, 1}};
+    child.from = {.leader = 0, .at = render::Origin::At::Path, .count = 64, .rate = 60};
+    effect.emitters.push_back(child);
+    render::Simulation follows(effect);
+    while (follows.Steps() < 29) follows.Step();
+    CHECK(follows.Emitters()[1].particles.empty());
+    while (follows.Steps() < 59) follows.Step();
+    CHECK(follows.Emitters()[1].particles.size() >= 27 && follows.Emitters()[1].particles.size() <= 31);
+}
+
+/// Born on a mesh: more where it is larger, and what goes outward leaves along its normal.
+void TestSurface() {
+    const Vec3 up{0, 0, 1}, side{1, 0, 0};
+    auto surface = std::make_shared<render::Surface>();
+    // Flat, half of 30 x 20 cm at a height of 5; and upright, a third as large, at 100 along X.
+    surface->triangles = {{{Vec3{0, 0, 5}, Vec3{30, 0, 5}, Vec3{0, 20, 5}}, {up, up, up}, 0.75f}, {{Vec3{100, 0, 0}, Vec3{100, 10, 0}, Vec3{100, 0, 20}}, {side, side, side}, 1}};
+    render::Effect effect = OneParticle();
+    effect.emitters[0].amount = Fixed(2000);
+    effect.emitters[0].position = Fixed(0, 0, 3);
+    effect.emitters[0].shape = {.kind = render::Shape::Kind::Surface, .surface = surface};
+    effect.emitters[0].velocity = {{true, {}, 0, Fixed(60)}};
+    render::Simulation simulation(effect);
+    simulation.Step();
+    int flat = 0, wrong = 0;
+    for (const render::Particle& p : simulation.Emitters()[0].particles) {
+        const bool first = Near(p.velocity, {0, 0, 60}, 0.01f) && p.position.x >= -0.01f && p.position.y >= -0.01f && p.position.x / 30 + p.position.y / 20 < 1.001f && p.position.z > 7.9f && p.position.z < 9.1f;
+        const bool second = Near(p.velocity, {60, 0, 0}, 0.01f) && p.position.x > 99.9f && p.position.x < 101.1f && p.position.y / 10 + (p.position.z - 3) / 20 < 1.001f;
+        flat += first;
+        wrong += !first && !second;
+    }
+    CHECK(wrong == 0 && std::abs(flat - 1500) < 80);
 }
 
 /// A loop of half a second that gives birth to 60 a second, and then an event that gives birth to one more.
@@ -671,6 +747,24 @@ void TestSnapshot() {
     sprite = {.color = {}, .intensity = {}, .radius = {}};
     const float corner = std::hypot(20.0f, 20.0f);
     CHECK(close(Recorded(effect, 0 + 1).snapshots[0].box, Vec3{100 + 400 / 60.0f, 0, 0} - Vec3{corner, corner, corner}, Vec3{100 + 400 / 60.0f, 0, 0} + Vec3{corner, corner, corner}));
+
+    // Of a mesh it is the smaller of its box and its ball: the box of what stands, and the ball of what is round.
+    emitter.velocity.clear();
+    emitter.orientation = Fixed(0);
+    emitter.scale = Fixed(2);
+    sprite = {.kind = Renderer::Kind::Mesh, .color = {}, .intensity = {}, .radius = {}};
+    const auto around = [&](const render::Size& size) {
+        render::Recorder recorder(effect, {size}, {0, -1, 0});
+        render::Simulation simulation(effect);
+        simulation.Step();
+        recorder.Take(simulation);
+        return recorder.snapshots[0].box;
+    };
+    CHECK(close(around({{{-10, -20, 0}, {10, 20, 100}}, 102}), {80, -40, 0}, {120, 40, 200}));
+    emitter.orientation = Fixed(0, 0, 45);
+    CHECK(close(around({{{-50, -50, 0}, {50, 50, 0}}, 50}), {0, -100, 0}, {200, 100, 0}));
+    emitter.orientation = Fixed(0);
+    emitter.scale = Fixed(1);
 
     // A ribbon with tiles still knows how far along it a place is.
     emitter.continuous = true;
@@ -883,7 +977,7 @@ void TestTimeout() {
 render::Effect LoadChecked(const package::Package& package) {
     const package::Validation checked = package::Validate(package.files);
     if (!checked.passed()) throw std::runtime_error("the effect is not valid: " + checked.errors.front().path + " " + checked.errors.front().message);
-    return render::Load(checked);
+    return render::Load(checked, package.files);
 }
 
 /// The light of an effect after `steps` steps, as `SceneRenderer::Draw` gives it, and beside it the number `random` of the
@@ -899,12 +993,12 @@ int Picture(const fs::path& input, int steps, const fs::path& camera, const fs::
 
     std::vector<render::Picture> pictures;
     std::vector<render::Triangles> meshes;
-    std::vector<float> reach;
+    std::vector<render::Size> sizes;
     for (const render::TextureAsset& texture : effect.textures) pictures.push_back(render::LoadPicture(texture, package.files));
-    for (const render::MeshAsset& mesh : effect.meshes) reach.push_back(meshes.emplace_back(render::LoadMesh(mesh, package.files)).reach);
+    for (const render::MeshAsset& mesh : effect.meshes) sizes.push_back(meshes.emplace_back(render::LoadMesh(mesh, package.files)).size);
     render::Simulation simulation(effect);
     while (simulation.Steps() < steps) simulation.Step();
-    render::Recorder recorder(effect, reach, view.forward);
+    render::Recorder recorder(effect, sizes, view.forward);
     recorder.Take(simulation);
 
     CoreLog log(fs::path(out).replace_extension("log"));
@@ -931,10 +1025,10 @@ int Show(const fs::path& input, double second, const std::string& set, const std
     const package::Validation checked = package::Validate(package.files);
     const render::Effect effect = LoadChecked(package);
     const render::Assets assets = render::LoadAssets(effect, package.files);
-    const render::Course course = render::RunThrough(effect, checked.particles, assets.reach);
+    const render::Course course = render::RunThrough(effect, checked.particles, assets.sizes);
     view::Player player(effect, course);
     player.Seek(course.first + std::llround(second * render::Simulation::kStepsPerSecond));
-    const view::Orbit orbit = camera == "game" ? view::GameView() : camera == "review" ? view::ReviewView(effect.boundsMin, effect.boundsMax, kAspect) : view::HeroView(course.body, kAspect);
+    const view::Orbit orbit = camera == "game" ? view::GameView() : camera == "review" ? view::ReviewView(effect.boundsMin, effect.boundsMax, kAspect) : view::HeroView(course.body, kAspect, effect.OnCreature());
     const render::Shot shot{0, orbit.Look(kAspect), {}};
     const render::Look look{.set = set == "day" ? render::Look::Set::Day : set == "review" ? render::Look::Set::Review : render::Look::Set::Night, .overdraw = set == "overdraw"};
 
@@ -949,7 +1043,7 @@ int Show(const fs::path& input, double second, const std::string& set, const std
         for (int i = 0; i < 3; ++i) {  // as in a window: one picture after another, each with buffers of its own
             Group frame(device);
             frame.Fill([&] {
-                render::Recorder recorder(effect, assets.reach, shot.camera.forward);
+                render::Recorder recorder(effect, assets.sizes, shot.camera.forward);
                 recorder.Take(player.Now());
                 renderer.Load(recorder);
                 const auto start = std::chrono::steady_clock::now();
@@ -1027,6 +1121,8 @@ int main(int count, char** arguments) {
     TestCurlNoise();
     TestBirths();
     TestShapes();
+    TestShares();
+    TestSurface();
     TestPlayer();
     TestBody();
     TestOrbit();

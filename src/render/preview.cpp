@@ -90,19 +90,19 @@ std::string ShortName(const std::string& id) { return id.starts_with("layer.") ?
 class Previewer {
 public:
     Previewer(const package::Package& package, const package::Validation& checked, const PreviewOptions& options)
-        : m_files(package.files), m_checked(checked), m_options(options), m_effect(Load(checked)) {}
+        : m_files(package.files), m_checked(checked), m_options(options), m_effect(Load(checked, package.files)) {}
 
     /// Fills `report`, and `errors` and `warnings` in it.
     void Run(Object& report, Object& times, package::Files& out) {
         const auto start = Clock::now();
-        const auto [pictures, meshes, reach] = LoadAssets(m_effect, m_files);
+        const auto [pictures, meshes, sizes] = LoadAssets(m_effect, m_files);
         Time(times, "assets", start);
 
         auto stage = Clock::now();
-        const Course course = RunThrough(m_effect, m_checked.particles, reach);
+        const Course course = RunThrough(m_effect, m_checked.particles, sizes);
         if (!course.problem.empty()) throw package::PackageError("effect.json", course.problem);
         const Camera close = CloseCamera(m_effect.boundsMin, m_effect.boundsMax, 1);
-        Recorder recorder(m_effect, reach, close.forward);
+        Recorder recorder(m_effect, sizes, close.forward);
         Record(m_effect, course, recorder);
         Time(times, "simulation", stage);
 
@@ -137,7 +137,7 @@ public:
             for (size_t i = 0; i < frames; ++i) taken.push_back({i, close, cell});
             renderer.Draw(kSheetCell, kSheetCell, taken, [&](size_t shot, const std::vector<std::byte>& light) { m_options.light(0, shot, light); });
 
-            Recorder again(m_effect, reach, close.forward);
+            Recorder again(m_effect, sizes, close.forward);
             for (uint32_t chance = 1; chance <= kChances; ++chance) {
                 Effect other = m_effect;
                 for (Emitter& emitter : other.emitters) emitter.seed = Mix(emitter.seed, chance);
@@ -149,7 +149,7 @@ public:
             drawn.Load(again);
             drawn.Draw(kSheetCell, kSheetCell, taken, [&](size_t shot, const std::vector<std::byte>& light) { m_options.light(static_cast<uint32_t>(shot / frames) + 1, shot % frames + 1, light); });
         }
-        if (m_options.judge) Judge(device, shaders, pictures, meshes, reach, course, close, report);
+        if (m_options.judge) Judge(device, shaders, pictures, meshes, sizes, course, close, report);
         if (m_options.cost) report["cost"] = CostOf(renderer, frames);
         if (m_options.breakdown) drawings["breakdown.png"] = TakeApart(renderer, peak, close, report);
         Time(times, "drawing", stage);
@@ -211,12 +211,12 @@ private:
 
     /// One run, or one period of a loop with the step into the next one. Of a long one only pairs of neighbours, because
     /// nothing else shows a jump.
-    void Judge(Device& device, Shaders& shaders, const std::vector<Picture>& pictures, const std::vector<Triangles>& meshes, const std::vector<float>& reach, const Course& course, const Camera& camera,
+    void Judge(Device& device, Shaders& shaders, const std::vector<Picture>& pictures, const std::vector<Triangles>& meshes, const std::vector<Size>& sizes, const Course& course, const Camera& camera,
                Object& report) const {
         const int64_t first = m_effect.loop ? course.first : 0;
         const int64_t last = m_effect.loop ? first + std::llround(m_effect.duration * Simulation::kStepsPerSecond) : course.last;
         const int64_t apart = std::max<int64_t>(1, (last - first + kMostMoments - 1) / kMostMoments);
-        Recorder recorder(m_effect, reach, camera.forward);
+        Recorder recorder(m_effect, sizes, camera.forward);
         Simulation simulation(m_effect, course.cycles + 1);
         std::vector<std::vector<Presence>> present(m_effect.emitters.size());
         std::vector<bool> follows;  // the moment before is the step before

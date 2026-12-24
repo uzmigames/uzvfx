@@ -92,7 +92,7 @@ the whole file identifies a version. After an asset is changed on purpose, `uzvf
 | Part | Content |
 |---|---|
 | `duration`, `loop`, `seed`, `bounds` | explicit, never guessed by the exporter |
-| `parameters` | what the game may change: colour, intensity, scale, target point |
+| `parameters` | what the game may change while the effect plays: colour, intensity, scale, target point, how far a state has come. `preview` names a curve that our preview plays as the game would |
 | `attachments` | named points: `root`, `hand_r`, `impact`; the project maps them to bones or sockets |
 | `phases` | of kind `anticipation`, `cast`, `travel`, `impact`, `sustain` or `dissipation`: duration, and the second or the event that starts them |
 | `emitters` | phase, importance, space, spawn, start values, simulation modules in order, renderers. Drawn in the order written |
@@ -109,13 +109,24 @@ everywhere else. This keeps the format small while covering "value over life", p
 A volume is a box that stands on its particle and is looked into, for fog and mist: `size` is its ground and `height` its height, and its material needs a layer that goes through it, as `mist` does.
 A light has `on_smoke`: with `false` it leaves lit smoke alone, because a light inside a cloud shines through it as a ball.
 
-**Nine shapes** in which particles are born: `point`, `disc`, `sphere`, `box`, `line`, `cylinder`, `cone`, `torus` and `grid`. A round one may be only an `arc` of so many degrees around forward, as for a slash or a
+**Ten shapes** in which particles are born: `point`, `disc`, `sphere`, `box`, `line`, `cylinder`, `cone`, `torus`, `grid` and `surface`, which is anywhere on a mesh, with its normal as the way out. A round one may be only an `arc` of so many degrees around forward, as for a slash or a
 breath. Only `grid` has no chance: one particle after another takes the next place.
 
 **Three ways to count.** `spawn` accepts a fixed number, a random range or a rate per second. PoE2 uses the three (F-001), so none of them is an extra.
 
 **Born of others.** `{"from": "rocks", "at": "path", "rate": 20}` lets each particle of the emitter `rocks` leave particles behind on its `path`; `hit` and `death` give a `count` of them where it first touches
 the floor of its `collide`, and where it ends. `inherit_velocity` and `inherit_color` say what they take from it. Both emitters have the same phase and the same space, and one that comes from another cannot give birth itself.
+
+**One effect, many mixes.** `share` lets only a part of the particles of an emitter be born, by what the game has set: `[{"parameter": "fire"}, {"parameter": "ice"}]` gives none without fire or without ice, all with
+both, and a part in between. `none` and `all` say at which values, so `{"parameter": "ice", "none": 1, "all": 0}` is what ice puts out. An emitter of which none are born costs next to nothing.
+
+**On a creature.** A state such as burning or poison lives on a body that belongs to the game. In the package a mesh marked `carrier` stands for it:
+
+| Emitter | In our preview | In the engine |
+|---|---|---|
+| with `stand_in` | drawn: the body, a lamp, a fire that the spell crosses | left out |
+| that draws the `carrier` mesh, without `stand_in` | a cover over the body: char, rime, veins, blood | the overlay material of the character. So it is `local`, unmoved, and `alpha`, `additive` or `cover` |
+| born on the shape `surface` of it | flames, drops, boils that come out of the skin | born on the character |
 
 **What the words mean**, exactly, is in the descriptions of [`schemas/effect.schema.json`](../../../schemas/effect.schema.json): which way a rotation turns, where the top of a decal points, what `drag` and
 `curl_noise` measure. Our renderer follows them, and `tests/test_preview_parts.py` checks the directions in the picture; an exporter has to give the same.

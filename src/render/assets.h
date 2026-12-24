@@ -33,7 +33,7 @@ struct Vertex {
 struct Triangles {
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;  ///< Three per triangle; the front is the side where they run counter-clockwise.
-    float reach = 0;                ///< Farthest vertex from the origin.
+    Size size;
     size_t materials = 0;           ///< Different ones that the file gives to its triangles.
 };
 

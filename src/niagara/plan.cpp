@@ -40,6 +40,7 @@ constexpr char kTurn[] = "Emitter.UZV.Turn", kIdentity[] = "Particles.UZV.Identi
 constexpr char kStep[] = "Engine.DeltaTime", kVelocity[] = "Particles.Velocity";
 // Of a particle that comes from another emitter. Its leader's numbers begin with Lead.
 constexpr char kLead[] = "Particles.UZV.Lead", kChild[] = "Particles.UZV.Child", kLeadIdentity[] = "Particles.UZV.LeadIdentity", kLeadLife[] = "Particles.UZV.LeadLife";
+constexpr char kStays[] = "Particles.UZV.Stays", kOwnChance[] = "Particles.UZV.OwnChance";
 constexpr char kWait[] = "Particles.UZV.Wait", kBirthTime[] = "Particles.UZV.BirthTime", kLeadAge[] = "Particles.UZV.LeadAge", kLeadShare[] = "Particles.UZV.LeadShare";
 constexpr char kLeads[] = "Particles.UZV.Leads", kLeadStep[] = "Particles.UZV.LeadStep", kLeadHit[] = "Particles.UZV.LeadHit", kLeadGone[] = "Particles.UZV.LeadGone";
 constexpr char kComes[] = "Particles.UZV.Comes", kLate[] = "Particles.UZV.Late", kBorn[] = "Particles.UZV.Born", kOwnStep[] = "Particles.UZV.OwnStep";
@@ -359,6 +360,15 @@ private:
 
     // Emitter -------------------------------------------------------------------------------------
 
+    /// How many of the particles of an emitter are born, from 0 to 1, by what the game has set now.
+    static std::string ShareOf(const render::Effect& effect, const Emitter& emitter) {
+        std::string all;
+        for (const render::Share& share : emitter.shares) {
+            all += (all.empty() ? "" : " * ") + ("saturate((User." + effect.parameters[share.parameter].id + " - " + Hlsl(share.none) + ") * " + Hlsl(1 / (share.all - share.none)) + ")");
+        }
+        return "(" + all + ")";
+    }
+
     /// The phase of the emitter, from 0 to 1, at a time of the system.
     std::string PhaseAt(const std::string& time) const {
         return "(" + time + " - " + Hlsl(static_cast<float>(m_clock.start)) + ") / " + Hlsl(static_cast<float>(m_effect.phases[m_emitter.phase].duration));
@@ -399,11 +409,15 @@ private:
             const auto emits = [&](float later) { return "max(min(" + clock + " + " + Hlsl(later + kAhead) + ", " + Hlsl(stop + 0.00001f) + ") - max(" + stepStart + " + " + Hlsl(later) + ", " + Hlsl(start) + "), 0.0)"; };
             std::string time = emits(0);
             if (m_clock.loop) time = start <= 0 && stop >= period ? clock + " + " + Hlsl(kAhead) + " - " + stepStart : time + " + " + emits(period);
-            modules.emplace_back(EpicModule(kEmitterUpdate, "SpawnRate", {Give("SpawnRate", Expression("float", m_rate + times + " * (" + time + ") / max(" + step + ", 0.000001)"))}));
+            std::string rate = m_rate + times + " * (" + time + ") / max(" + step + ", 0.000001)";
+            if (!m_source.shares.empty()) rate = ShareOf(m_effect, m_source) + " > 0.0 ? " + rate + " : 0.0";
+            modules.emplace_back(EpicModule(kEmitterUpdate, "SpawnRate", {Give("SpawnRate", Expression("float", std::move(rate)))}));
             return modules;
         }
         Use("spawn.count");
-        Object count = many ? Expression("int", m_leader ? "(" + most + ")" + times : most) : Int(static_cast<int64_t>(amount.from[0]) * (m_leader ? m_emitter.from->count : 1));
+        const int64_t fixed = static_cast<int64_t>(amount.from[0]) * (m_leader ? m_emitter.from->count : 1);
+        Object count = many ? Expression("int", m_leader ? "(" + most + ")" + times : most) : Int(fixed);
+        if (!m_source.shares.empty()) count = Expression("int", ShareOf(m_effect, m_source) + " > 0.0 ? " + (many ? "(" + most + ")" + times : std::to_string(fixed)) + " : 0");
         std::string when = "Emitter.LoopCount == 0 ? max(" + Hlsl(start) + ", " + inFirstStep + ") : " + Hlsl(start);
         if (closes) when = late + " ? " + Hlsl(start - period) + " : (" + when + ")";
         modules.emplace_back(EpicModule(kEmitterUpdate, "SpawnBurst_Instantaneous", {Give("Spawn Count", std::move(count)), Give("Spawn Time", Expression("float", std::move(when)))}));
@@ -415,7 +429,7 @@ private:
     /// Where in the shape, from its centre.
     std::string InShape() {
         const Shape& shape = m_actor.emitter->shape;
-        static constexpr const char* kFeatures[] = {"shape.point", "shape.disc", "shape.sphere", "shape.box", "shape.line", "shape.cylinder", "shape.cone", "shape.torus", "shape.grid"};
+        static constexpr const char* kFeatures[] = {"shape.point", "shape.disc", "shape.sphere", "shape.box", "shape.line", "shape.cylinder", "shape.cone", "shape.torus", "shape.grid", "shape.surface"};
         Use(kFeatures[static_cast<size_t>(shape.kind)]);
         if (shape.kind == Shape::Kind::Point) return "";
         if (shape.kind == Shape::Kind::Grid) {
@@ -539,6 +553,12 @@ private:
         return Dynamic("vector", "TransformVector", {Give("Vector", std::move(vector)), Give("Source Space", Option("Local")), Give("Destination Space", Option("Simulation"))});
     }
 
+    /// Decides whether the particle stays, by the share of the emitter that gives birth to it in our renderer.
+    void Thin() {
+        if (!m_source.shares.empty()) m_atBirth.emplace_back(Give(kStays, Expression("float", Chance(render::kShareSlot, 1, When::Birth) + " < " + ShareOf(m_effect, m_source) + " ? 1.0 : 0.0")));
+        if (!m_source.shares.empty() || !m_emitter.shares.empty()) Use("share");
+    }
+
     void BirthOfParticle() {
         std::optional<Object> leadPlace;
         std::string leadColor;
@@ -546,11 +566,15 @@ private:
             static constexpr const char* kFeatures[] = {"spawn.from.hit", "spawn.from.death", "spawn.from.path"};
             Use(kFeatures[static_cast<size_t>(m_emitter.from->at)]);
             m_actor = LeadActor(m_leader);
+            Thin();
             const bool offset = SetOffset();
             m_birthModules.emplace_back(Set(kBirth, {Give(kLeadLife, Expression("float", "max(" + Term(m_leader->life, 1, "LeadLife", When::Birth) + ", 0.001)"))}));
             leadPlace = PlaceAtBirth(offset, 0);
             if (m_emitter.from->color) leadColor = " * " + Term(m_leader->color, 3, "LeadColor", When::Birth);
             m_actor = m_own;
+            if (!m_emitter.shares.empty()) m_atBirth.emplace_back(Give(kOwnChance, Expression("float", Chance(render::kShareSlot, 1, When::Birth))));
+        } else {
+            Thin();
         }
         const bool offset = SetOffset();
 
@@ -652,6 +676,7 @@ private:
     static Actor LeadActor(const Emitter* leader) { return {leader, kLeadIdentity, "Particles.UZV.LeadOffset", kLeadStep, kLeadShare, kLeads}; }
 
     void LifeOfParticle() {
+        if (!m_source.shares.empty()) (m_leader ? m_leading : m_lifeModules).emplace_back(EpicModule(kLife, "KillParticles", {Give("Kill Particles", Expression("bool", std::string(kStays) + " < 0.5"))}));
         if (m_leader) Lead();
         Move();
     }
@@ -700,6 +725,7 @@ private:
                                            number(kOwnStep, comes + " ? " + kLate + " : " + kBorn + " * " + kStep), number(kBorn, comes + " ? 1.0 : " + kBorn)}));
         std::string ends = "(" + leads + " && !(" + comes + ") && " + over + ") || (" + comes + " && " + kLate + " >= " + kOwnLife + ")";
         if (m_source.continuous && !m_clock.loop) ends += " || " + std::string(kWait) + " >= " + Hlsl(kForever);
+        if (!m_emitter.shares.empty()) ends += " || (" + comes + " && " + kOwnChance + " >= " + ShareOf(m_effect, m_emitter) + ")";
         m_leading.emplace_back(EpicModule(kLife, "KillParticles", {Give("Kill Particles", Expression("bool", ends))}));
     }
 
@@ -927,7 +953,7 @@ class Writer {
 public:
     Writer(const package::Files& files, const package::Validation& checked)
         : m_files(files), m_source(AsObject(checked.effect)), m_manifest(AsObject(checked.manifest)), m_id(AsText(m_manifest.at("id"))), m_name(UnrealName(std::string_view(m_id).substr(m_id.find('/') + 1))),
-          m_effect(render::Load(checked)), m_materials(m_effect, files, m_name) {
+          m_effect(render::Load(checked, files)), m_materials(m_effect, files, m_name) {
         for (const auto& [name, value] : Section(m_source, "parameters")) {
             if (AsText(AsObject(value).at("type")) == "color") m_colors.insert(name);
         }
@@ -987,7 +1013,12 @@ private:
             const Emitter& emitter = m_effect.emitters[i];
             const render::Phase& phase = m_effect.phases[emitter.phase];
             m_order += static_cast<int64_t>(emitter.renderers.size());
-            if (phase.event != event) continue;
+            if (phase.event != event || emitter.standIn) continue;
+            // The validator allows no other renderer beside a cover.
+            if (emitter.renderers[0].kind == Renderer::Kind::Mesh && m_effect.meshes[emitter.renderers[0].mesh].carrier) {
+                m_out.features.insert("renderer.cover");
+                continue;
+            }
             const Clock clock{event.empty() && m_effect.loop, period, phase.start};
             for (const Group& group : GroupsOf(emitter, m_materials, m_instead)) {
                 // Not a number: Unreal takes flash_2 for flash with a number of its own, and mixes up the two.
@@ -1146,6 +1177,7 @@ const std::map<std::string, Capability>& Capabilities() {
         {"spawn.from.hit", {Support::Full, ""}},
         {"spawn.from.death", {Support::Full, ""}},
         {"spawn.from.path", {Support::Full, ""}},
+        {"share", {Support::Full, ""}},
         {"phase.event", {Support::Full, ""}},
         {"shape.point", {Support::Full, ""}},
         {"shape.disc", {Support::Full, ""}},
@@ -1156,6 +1188,7 @@ const std::map<std::string, Capability>& Capabilities() {
         {"shape.cone", {Support::Full, ""}},
         {"shape.torus", {Support::Full, ""}},
         {"shape.grid", {Support::Full, ""}},
+        {"shape.surface", {Support::Missing, "needs the surface of a mesh or of the character, which the exporter does not ask for yet: all are born at one point"}},
         {"velocity.cone", {Support::Full, ""}},
         {"velocity.outward", {Support::Full, ""}},
         {"init.start_frame", {Support::Full, ""}},
@@ -1177,6 +1210,7 @@ const std::map<std::string, Capability>& Capabilities() {
         {"renderer.decal", {Support::Full, ""}},
         {"renderer.light", {Support::Full, ""}},
         {"renderer.volume", {Support::Full, ""}},
+        {"renderer.cover", {Support::Missing, "is the overlay material of the character, which the exporter does not write yet"}},
         {"material", {Support::Full, ""}},
         {"mesh", {Support::Full, ""}},
         {"importance", {Support::Missing, "needs effect types, which belong to the project"}},

@@ -45,7 +45,7 @@ Found by looking at realistic effects frame by frame, and used in the spells bel
 
 ## Lightning
 
-The first element that got a whole family (2026-12-24). All of it is written with [`library/lightning.py`](../library/lightning.py), so the eight spells look like one school of magic.
+The first element that got a whole family (2026-12-24). All of it is written with [`library/lightning.py`](../library/lightning.py), so the spells look like one school of magic.
 
 | What | How | Instead of |
 |---|---|---|
@@ -65,8 +65,36 @@ The first element that got a whole family (2026-12-24). All of it is written wit
 | `thunder-ring` | gather, silence, ring, answer, rest | where its runners end, the sky strikes |
 | `storm-furrow` | raise, blow, run, rest | slabs break out in a row while strokes walk along |
 | `storm-grasp` | loop | channelled: thick forks, hair, figures where it touches |
-| `electrocuted` | loop | the state of a body after a hit |
+| `storm-spark` | flight, hit, marks | it takes up the fire and the ice that it crosses |
 | `storm-judgement` | pierce, hold, strike, rest | a spear that stays, then the great bolt and its crater |
+
+## On a creature
+
+A state is told by the skin first, by what comes out of it second, and by the ground third. A coloured glow around the body, or an icon over it, says nothing about what happens to it. The words are in
+[`library/creature.py`](../library/creature.py).
+
+| State | The skin | What comes out | The ground | How it begins |
+|---|---|---|---|---|
+| `burning` | black char, coals in its cracks | flames that cling and lean, embers, soot | lit from above | a glowing front, from the feet up |
+| `frozen` | clear ice, white on what faces up and at the edges | small crystals, cold air that falls | clusters at the feet, frost | from the feet up; when it is broken, the body goes with it |
+| `poisoned` | dark veins that stand out, a sick stain around them | boils that burst, bile that drips, fumes | dark spots | from the head down |
+| `bleeding` | soaked around the wound, dark inside, strands that run down | a spurt with each beat, drops | a pool that grows | from the wound |
+| `electrocuted` | thin lines that jump twelve times a second, over a part of the body only | short leaps, metal sparks, smoke | burnt branches | at once |
+
+Each keeps the figure readable: in the dark it has to be known from its outline which creature it is.
+
+## Where two elements meet
+
+A mix is a new thing, and not two effects at the same place. The game says what a spell has met, and `share` decides what is born. In `storm-spark`:
+
+| It has met | On its way | It bursts into | It leaves on the creature |
+|---|---|---|---|
+| nothing | bare arcs that strike the floor | strokes to all sides, metal sparks | lightning over the skin |
+| fire | flames that trail, embers | a ball of fire, burning drops | charred skin that burns |
+| ice | cold air that sinks, splinters, a white track | a crown of ice around the feet, shards | rime from the feet up |
+| both | both | **steam**, with the lightning still in it, behind the crown | char that ice closes over in patches, a third of the flames, steam off the skin |
+
+So for a new pair the question is what the two do to each other. Fire and ice boil, and most of the fire is gone; lightning lights the cloud from inside.
 
 ## The set
 

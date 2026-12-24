@@ -119,6 +119,7 @@
         "kind": {"const": "mesh"},
         "file": {"type": "string", "maxLength": 100, "pattern": "^models/.+\\.glb$"},
         "sha256": {"$ref": "#/$defs/sha256"},
+        "carrier": {"type": "boolean", "default": false, "description": "Stands for the character that carries the effect. What is drawn on it is a cover over the character, and what is born on it is born on the character."},
         "origin": {"$ref": "#/$defs/origin"}
       }
     },

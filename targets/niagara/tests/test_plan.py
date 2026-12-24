@@ -27,6 +27,29 @@ SCHEMA = json.loads((HERE.parents[1] / "schemas/effect.schema.json").read_text("
 CATALOGUE = json.loads((HERE / "catalogue/ue-5.9.json").read_text("utf8"))
 
 
+def on_a_creature(folder: Path) -> Path:
+    """The brazier, of which the game sets how much burns, on a character that the bed of coals stands for."""
+    shutil.copytree(BRAZIER, folder)
+
+    def carry(manifest: Json) -> None:
+        next(asset for asset in manifest["assets"] if asset["id"] == "coal_bed")["carrier"] = True
+
+    def burn(effect: Json) -> None:
+        emitters = {emitter["id"]: emitter for emitter in effect["emitters"]}
+        body = {**copy.deepcopy(emitters["coals"]), "id": "body", "stand_in": True}
+        effect["materials"]["skin"] = effect["materials"]["coals"] | {"blend": "additive"}
+        emitters["coals"].update(init={}, simulate=[])
+        emitters["coals"]["render"][0]["material"] = "skin"
+        emitters["embers"]["share"] = [{"parameter": "intensity"}]
+        emitters["embers"]["init"]["shape"] = {"kind": "surface", "mesh": "coal_bed"}
+        emitters["smoke"]["share"] = [{"parameter": "intensity", "none": 2, "all": 1}]
+        effect["emitters"].append(body)
+
+    change(folder, "manifest.json", carry)
+    change(folder, "effect.json", burn)
+    return folder
+
+
 @pytest.fixture(scope="module")
 def checks(tmp_path_factory: pytest.TempPathFactory) -> dict[str, tuple[Json, Json]]:
     """For each effect the report of `check` and the plan."""
@@ -38,6 +61,7 @@ def checks(tmp_path_factory: pytest.TempPathFactory) -> dict[str, tuple[Json, Js
         "conformance": conformance.write(folder / "conformance"),
         "conformance-born": conformance.write(folder / "conformance-born", "conformance-born"),
         "conformance-loop": conformance.write(folder / "conformance-loop", "conformance-loop"),
+        "on-a-creature": on_a_creature(folder / "on-a-creature"),
     }
     out = {}
     for name, effect in effects.items():
@@ -143,6 +167,24 @@ def test_a_light_reaches_what_is_seen_through_only_where_something_is_lit(tmp_pa
     shutil.copytree(BRAZIER, tmp_path / "effect")
     change(tmp_path / "effect", "effect.json", lambda effect: effect["materials"]["smoke"].pop("lighting"))
     assert reaches(tmp_path / "effect") == [False]
+
+
+def test_what_the_game_sets_thins_the_births(checks: dict[str, tuple[Json, Json]]) -> None:
+    """None are asked for where the share is 0, and in between chance decides for each particle, as in our simulator."""
+    answer, plan = checks["on-a-creature"]
+    assert "share" in answer["supported"]
+    emitters = {emitter["name"]: json.dumps(emitter["modules"]) for emitter in plan["systems"][0]["emitters"]}
+    assert "saturate((User.intensity - 0.0) * 1.0)) > 0.0 ?" in emitters["embers"]
+    assert "saturate((User.intensity - 2.0) * (-1.0))) > 0.0 ?" in emitters["smoke"]
+    assert all(("KillParticles" in emitters[name]) == (name in ("embers", "smoke")) for name in emitters)
+
+
+def test_what_the_game_already_has_is_left_out(checks: dict[str, tuple[Json, Json]]) -> None:
+    """The body only stands in for the character; what covers it needs the material of that one."""
+    answer, plan = checks["on-a-creature"]
+    names = {emitter["name"] for emitter in plan["systems"][0]["emitters"]}
+    assert "embers" in names and not names & {"body", "coals"}
+    assert {"renderer.cover", "shape.surface"} <= {entry["feature"] for entry in answer["missing"]}
 
 
 def test_what_is_random_in_a_ribbon_is_the_same_all_along(checks: dict[str, tuple[Json, Json]]) -> None:

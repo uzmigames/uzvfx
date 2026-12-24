@@ -91,7 +91,10 @@ public:
             for (const Value& node : AsArray(AsObject(AsArray(*scenes).at(first ? Index(*first) : 0)).at("nodes"))) Visit(Index(node), {}, 0);
         }
         if (m_out.indices.empty()) throw std::runtime_error("has no triangles in its scene");
-        for (const Vertex& vertex : m_out.vertices) m_out.reach = std::max(m_out.reach, Length(vertex.position));
+        for (const Vertex& vertex : m_out.vertices) {
+            m_out.size.box.Add(vertex.position, {});
+            m_out.size.reach = std::max(m_out.size.reach, Length(vertex.position));
+        }
         m_out.materials = m_materials.size();
         return std::move(m_out);
     }

@@ -29,6 +29,16 @@ What we learned while making them:
 Its words are in [`lightning.py`](lightning.py): `jump` from one place to another, `burst`, `crawl`, `burn` for the figure in the floor, `sparks`, `puffs`, `chips`, and `spell`, which adds the curves and materials that are used. Every
 element is to get such a file, so that its spells belong together: [what lightning looks like](../docs/art-direction.md#lightning).
 
+## A new state of a creature
+
+Its words are in [`creature.py`](creature.py): `cover` for what lies on the skin, `given_off` for what is born on it, `breath` for smoke and vapour, and `state`, which adds the body, a lamp and the parameter `amount`. The covers
+that spells use too are `charred`, `iced` and `electric`. The layers `wrap`, `relief` and `spread` need no coordinates of the mesh, so the same cover fits any creature. [What each state looks like](../docs/art-direction.md#on-a-creature).
+
+## A spell that takes up another element
+
+Give it a parameter for each element, and its emitters a `share` of them: [`storm_spark.py`](samples/storm_spark.py) is the example. The game sets the parameters while it flies; `preview` plays them in the window, where the
+sliders take over as soon as they are moved.
+
 ## A new mesh
 
 A form that a line of code can say goes into [`meshes.py`](meshes.py). Rock, ice, roots and bones start from a picture:

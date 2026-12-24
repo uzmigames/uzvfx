@@ -95,9 +95,9 @@ std::unique_ptr<Opened> Open(const fs::path& effect) {
             const package::Finding& first = opened->checked.errors.front();
             throw package::PackageError(first.file, first.path + ": " + first.message);
         }
-        opened->effect = render::Load(opened->checked);
+        opened->effect = render::Load(opened->checked, opened->package.files);
         opened->assets = render::LoadAssets(opened->effect, opened->package.files);
-        opened->course = render::RunThrough(opened->effect, opened->checked.particles, opened->assets.reach);
+        opened->course = render::RunThrough(opened->effect, opened->checked.particles, opened->assets.sizes);
         opened->problem = opened->course.problem;
     } catch (const package::PackageError& error) {
         opened->problem = error.file() + (error.file().empty() ? "" : ": ") + error.what();
@@ -116,8 +116,8 @@ Sketch Draft(const fs::path& effect, float aspect) {
     const auto most = std::max_element(course.alive.begin() + std::min<int64_t>(course.first, end - course.alive.begin() - 1), end);
     render::Simulation simulation(opened.effect, course.cycles);
     while (simulation.Steps() <= most - course.alive.begin()) simulation.Step();
-    sketch.camera = HeroView(course.body, aspect).Look(aspect);
-    sketch.recorder = std::make_unique<render::Recorder>(opened.effect, opened.assets.reach, sketch.camera.forward);
+    sketch.camera = HeroView(course.body, aspect, opened.effect.OnCreature()).Look(aspect);
+    sketch.recorder = std::make_unique<render::Recorder>(opened.effect, opened.assets.sizes, sketch.camera.forward);
     sketch.recorder->Take(simulation);
     return sketch;
 }

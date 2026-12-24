@@ -354,7 +354,7 @@ Outcome Review(const Arguments& arguments) {
     Outcome outcome = render::Preview(checked.package, checked.validation, options, files);
     // What is broken in our own pictures is not worth the minute that Unreal takes.
     if (engine && outcome.passed) {
-        niagara::Review(render::Load(checked.validation), *plan, checked.package.files, DestinationOf(arguments), ours, outcome.report, files);
+        niagara::Review(render::Load(checked.validation, checked.package.files), *plan, checked.package.files, DestinationOf(arguments), ours, outcome.report, files);
         outcome.passed = std::get<Array>(outcome.report.at("errors").data).empty();
         Object report = outcome.report;
         for (const char* key : {"adapter", "shaders", "times_ms"}) report.erase(key);

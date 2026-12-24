@@ -69,16 +69,16 @@ bool Orbit::Near(const Orbit& other) const {
            std::fabs(distance / other.distance - 1) < 1e-4f;
 }
 
-Orbit HeroView(const render::Box& body, float aspect) {
+Orbit HeroView(const render::Box& body, float aspect, bool creature) {
     constexpr float kLeast = 60;  ///< Half the size of the smallest thing to look at, so that a spark does not fill the picture.
     Vec3 low = body.min, high = body.max;
     if (body.IsEmpty()) low = high = {};
     const Vec3 middle = (low + high) * 0.5f, half{std::max((high.x - low.x) / 2, kLeast), std::max((high.y - low.y) / 2, kLeast), std::max((high.z - low.z) / 2, kLeast)};
     low = middle - half;
     high = middle + half;
-    Orbit orbit = Fit({.yaw = -78, .pitch = 12, .field = 34}, low, high, aspect, 1.05f);
+    Orbit orbit = Fit({.yaw = creature ? -140.0f : -78.0f, .pitch = 12, .field = 34}, low, high, aspect, creature ? 1.12f : 1.05f);
     // The floor before it shows it again, so it stands above the middle.
-    orbit.target.z = middle.z - half.z * 0.16f;
+    if (!creature) orbit.target.z = middle.z - half.z * 0.16f;
     return orbit;
 }
 

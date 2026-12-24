@@ -34,8 +34,17 @@ Vec3 InCone(Vec3 axis, float angle, uint32_t identity, uint32_t slot) {
     return axis * height + first * (side * std::cos(turn)) + second * (side * std::sin(turn));
 }
 
+/// Anywhere on the surface: a triangle by its area, and a place in it.
+Vec3 OnSurface(const Surface& surface, uint32_t identity, Vec3& normal) {
+    const float a = Chance(identity, kShapeSlot), b = std::sqrt(Chance(identity, kShapeSlot + 1)), c = Chance(identity, kShapeSlot + 2);
+    const auto found = std::upper_bound(surface.triangles.begin(), surface.triangles.end() - 1, a, [](float share, const Surface::Triangle& one) { return share < one.until; });
+    const auto mix = [&](const std::array<Vec3, 3>& corners) { return corners[0] * (1 - b) + corners[1] * (b * (1 - c)) + corners[2] * (b * c); };
+    normal = Normalize(mix(found->normals), {0, 0, 1});
+    return mix(found->places);
+}
+
 /// Where in the shape, from its centre, a particle is born.
-Vec3 InShape(const Shape& shape, float phase, uint32_t identity, uint32_t number) {
+Vec3 InShape(const Effect& effect, const Shape& shape, float phase, uint32_t identity, uint32_t number, float clock) {
     const float a = Chance(identity, kShapeSlot), b = Chance(identity, kShapeSlot + 1), c = Chance(identity, kShapeSlot + 2);
     const auto around = [&](float chance) { return Vec3{std::cos((chance - 0.5f) * shape.arc), std::sin((chance - 0.5f) * shape.arc), 0}; };
     /// From the axis, with the same number on every piece of the same size.
@@ -64,9 +73,10 @@ Vec3 InShape(const Shape& shape, float phase, uint32_t identity, uint32_t number
         }
         case Shape::Kind::Box: return shape.size * Vec3{a - 0.5f, b - 0.5f, c - 0.5f};
         case Shape::Kind::Line: {
-            const Vec3 from = shape.from.Vector(phase, identity), to = shape.to.Vector(phase, identity);
+            const Vec3 from = effect.Vector(shape.from, phase, identity, clock), to = effect.Vector(shape.to, phase, identity, clock);
             return from + (to - from) * a;
         }
+        case Shape::Kind::Surface: break;  // `OnSurface`
     }
     return {};
 }
@@ -151,6 +161,12 @@ void Simulation::Plan() {
     m_lastBirth = next;
 }
 
+float Simulation::ClockAt(double seconds) const {
+    const double turns = seconds / m_effect.duration + kSameMoment;
+    if (!m_endless && turns >= static_cast<double>(m_cycles)) return 1;
+    return static_cast<float>(turns - std::floor(turns));
+}
+
 size_t Simulation::Alive() const {
     size_t alive = 0;
     for (const EmitterState& state : m_emitters) alive += state.particles.size();
@@ -194,9 +210,13 @@ void Simulation::Step() {
 
 void Simulation::Follow(const Emitter& emitter, EmitterState& state, double now) {
     const Origin& from = *emitter.from;
+    const float share = m_effect.ShareOf(emitter, ClockAt(now));
+    if (share <= 0) return;
     for (const Particle& leader : m_emitters[from.leader].particles) {
         const auto add = [&](uint32_t child, double late) {
-            Particle particle = Born(emitter, leader.number * from.count + child, leader.phase);
+            // What the game may set is read when the leader was born, as a curve is.
+            Particle particle = Born(emitter, leader.number * from.count + child, leader.phase, ClockAt(now - leader.age));
+            if (Chance(particle.identity, kShareSlot) >= share) return;
             particle.position += leader.position - leader.velocity * static_cast<float>(late);
             particle.velocity += leader.velocity * from.velocity;
             if (from.color) particle.color = particle.color * leader.color;
@@ -217,7 +237,12 @@ void Simulation::Follow(const Emitter& emitter, EmitterState& state, double now)
 void Simulation::Emit(const Emitter& emitter, EmitterState& state, double phaseStart, double from, double to, uint32_t cycle) {
     const double start = phaseStart + emitter.delay, duration = m_effect.phases[emitter.phase].duration;
     const uint32_t identity = Mix(emitter.seed, cycle);
-    const auto birth = [&](double when) { Add(emitter, state, Born(emitter, state.born++, static_cast<float>((when - phaseStart) / duration)), to - when, to); };
+    const float clock = ClockAt(to), share = m_effect.ShareOf(emitter, clock);
+    if (share <= 0) return;
+    const auto birth = [&](double when) {
+        const Particle particle = Born(emitter, state.born++, static_cast<float>((when - phaseStart) / duration), clock);
+        if (Chance(particle.identity, kShareSlot) < share) Add(emitter, state, particle, to - when, to);
+    };
     if (!emitter.continuous) {
         // Born at the end of the step that reaches the start, so that in a loop it takes over from the one that
         // dies in the same step.
@@ -232,7 +257,7 @@ void Simulation::Emit(const Emitter& emitter, EmitterState& state, double phaseS
     }
     const double begin = std::max(from, start), end = std::min(to, start + emitter.window);
     if (begin >= end) return;
-    const double rate = emitter.amount.Number(static_cast<float>((begin - phaseStart) / duration), identity);
+    const double rate = m_effect.Number(emitter.amount, static_cast<float>((begin - phaseStart) / duration), identity, clock);
     state.owed += rate * (end - begin);
     while (state.owed >= 1 - kSameMoment) {  // or rounding would cost the last one of a window
         state.owed = std::max(0.0, state.owed - 1);
@@ -240,30 +265,34 @@ void Simulation::Emit(const Emitter& emitter, EmitterState& state, double phaseS
     }
 }
 
-Particle Simulation::Born(const Emitter& emitter, uint32_t number, float phase) {
+Particle Simulation::Born(const Emitter& emitter, uint32_t number, float phase, float clock) const {
     const uint32_t id = Mix(emitter.seed, ~number);
+    const auto value = [&](const Setting& setting) { return m_effect.Number(setting, phase, id, clock); };
+    const auto vector = [&](const Setting& setting) { return m_effect.Vector(setting, phase, id, clock); };
     Particle particle;
     particle.number = number;
     particle.phase = phase;
     particle.identity = id;
-    particle.life = std::max(emitter.life.Number(phase, id), static_cast<float>(kShortestLife));
-    const Vec3 offset = InShape(emitter.shape, phase, id, number);
-    particle.position = emitter.position.Vector(phase, id) + offset;
+    particle.life = std::max(value(emitter.life), static_cast<float>(kShortestLife));
+    Vec3 normal;
+    const Vec3 offset = emitter.shape.surface ? OnSurface(*emitter.shape.surface, id, normal) : InShape(m_effect, emitter.shape, phase, id, number, clock);
+    particle.position = vector(emitter.position) + offset;
     for (uint32_t i = 0; i < emitter.velocity.size(); ++i) {
         const Velocity& part = emitter.velocity[i];
         // From a point every direction is outward. What is in the middle of a grid has none.
         const Vec3 anywhere = emitter.shape.kind == Shape::Kind::Point ? InCone({0, 0, 1}, kPi, id, kAnywhereSlot) : Vec3{};
-        const Vec3 direction = part.outward ? Normalize(offset, anywhere) : InCone(part.direction, part.angle, id, kVelocitySlot + 2 * i);
-        particle.velocity += direction * part.speed.Number(phase, id);
+        const Vec3 outward = emitter.shape.surface ? normal : Normalize(offset, anywhere);
+        const Vec3 direction = part.outward ? outward : InCone(part.direction, part.angle, id, kVelocitySlot + 2 * i);
+        particle.velocity += direction * value(part.speed);
     }
-    particle.width = emitter.width.Number(phase, id);
-    particle.height = emitter.square ? particle.width : emitter.height.Number(phase, id);
-    particle.scale = emitter.scale.Number(phase, id);
-    particle.rotation = emitter.rotation.Number(phase, id);
-    particle.orientation = emitter.orientation.Vector(phase, id);
-    particle.color = emitter.color.Vector(phase, id);
-    particle.opacity = emitter.opacity.Number(phase, id);
-    particle.startFrame = emitter.startFrame.Number(phase, id);
+    particle.width = value(emitter.width);
+    particle.height = emitter.square ? particle.width : value(emitter.height);
+    particle.scale = value(emitter.scale);
+    particle.rotation = value(emitter.rotation);
+    particle.orientation = vector(emitter.orientation);
+    particle.color = vector(emitter.color);
+    particle.opacity = value(emitter.opacity);
+    particle.startFrame = value(emitter.startFrame);
     return particle;
 }
 
@@ -280,18 +309,20 @@ void Simulation::Advance(const Emitter& emitter, Particle& particle, double seco
     particle.age += seconds;
     const float age = std::min(particle.Age(), 1.0f);
     const uint32_t id = particle.identity;
+    const float clock = ClockAt(now);
     particle.sizeFactor = particle.opacityFactor = 1;
     particle.colorFactor = {1, 1, 1};
     for (const Module& module : emitter.modules) {
-        const auto value = [&] { return module.value.Number(age, id); };
+        const auto value = [&] { return m_effect.Number(module.value, age, id, clock); };
+        const auto vector = [&](const Setting& setting) { return m_effect.Vector(setting, age, id, clock); };
         switch (module.kind) {
-            case Module::Kind::Acceleration: particle.velocity += module.value.Vector(age, id) * dt; break;
+            case Module::Kind::Acceleration: particle.velocity += vector(module.value) * dt; break;
             case Module::Kind::Drag: particle.velocity = particle.velocity * std::exp(-value() * dt); break;
             case Module::Kind::CurlNoise: particle.velocity += CurlNoise((particle.position - module.scroll * static_cast<float>(now - m_eventStarts[emitter.phase])) * module.scale) * (value() * dt); break;
             case Module::Kind::Vortex:
-                particle.velocity += Normalize(Cross(module.axis, particle.position - module.point.Vector(age, id))) * (value() * dt);
+                particle.velocity += Normalize(Cross(module.axis, particle.position - vector(module.point))) * (value() * dt);
                 break;
-            case Module::Kind::Attract: particle.velocity += Normalize(module.point.Vector(age, id) - particle.position) * (value() * dt); break;
+            case Module::Kind::Attract: particle.velocity += Normalize(vector(module.point) - particle.position) * (value() * dt); break;
             case Module::Kind::LimitSpeed: {
                 const float speed = Length(particle.velocity), most = value();
                 if (speed > most) particle.velocity = particle.velocity * (most / speed);
@@ -299,7 +330,7 @@ void Simulation::Advance(const Emitter& emitter, Particle& particle, double seco
             }
             case Module::Kind::Spin: particle.spun += value() * particle.turning * dt; break;
             case Module::Kind::ScaleSize: particle.sizeFactor *= value(); break;
-            case Module::Kind::ScaleColor: particle.colorFactor = particle.colorFactor * module.value.Vector(age, id); break;
+            case Module::Kind::ScaleColor: particle.colorFactor = particle.colorFactor * vector(module.value); break;
             case Module::Kind::ScaleOpacity: particle.opacityFactor *= value(); break;
             case Module::Kind::Collide: break;  // after the movement
         }

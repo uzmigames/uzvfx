@@ -22,8 +22,8 @@ struct Orbit {
     bool Near(const Orbit& other) const;
 };
 
-/// Low and near, to see the shape.
-Orbit HeroView(const render::Box& body, float aspect);
+/// Low and near, to see the shape; of a creature, its front.
+Orbit HeroView(const render::Box& body, float aspect, bool creature = false);
 /// That of the pictures of `uzvfx preview`: from 45 degrees, as near as the bounds allow.
 Orbit ReviewView(render::Vec3 boundsMin, render::Vec3 boundsMax, float aspect);
 /// The same direction from the distance of the game.

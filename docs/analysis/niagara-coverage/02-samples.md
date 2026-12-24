@@ -52,11 +52,23 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 | `thunder-ring` | Spells, lightning | a ring out of twelve bolts, strokes and decals born where runners die | |
 | `storm-furrow` | Spells, lightning | seven emitters that walk along the same grid, slabs that stay and sink | a furrow that follows the ground: `phase2d` |
 | `storm-grasp` | Spells, lightning | a channelled loop, short lights that flicker by chance | |
-| `electrocuted` | Spells, lightning | a state on a body, as a loop | a skeleton to crawl on: `phase2d` |
 | `blood-hit` | Attacks | a spurt of simulated drops, drops that fall and leave spots, a wet patch | spots on what is not a floor: `phase3d` |
 | `grave-chains` | Spells | six chains that tear out of the ground, a ring that gets hot, the pull downwards, coals in the holes | a ring that holds a moving target: `phase2d` |
 | `tide-cleave` | Attacks | a sheet of clear water behind a blade, a white crown and a wave of simulated drops, a puddle with foam that dries | a trail that follows a real sword: `phase2d` |
 | `void-collapse` | Spells | dust in a spiral, light that is bent towards the middle, a collapse and its wave of dust | none |
+
+## Fifth wave: states on a creature, and spells that mix (`phase2j`)
+
+The first five are what a creature carries. The game moves `amount` from 0 to 1 and back; the body in the preview stands in for it. What covers a body and what is born on it are not exported yet: `phase2j` 1.3.
+
+| Sample | Category | What it proves | What it cannot do yet |
+|---|---|---|---|
+| `burning` | Spells, fire | skin that chars behind a glowing front, flames born on the body, its light | limbs that move away from their flames: needs a character that moves |
+| `frozen` | Spells, ice | rime that climbs and lies on what faces up, crystals out of the skin, and the event `shatter` | the body that breaks into its own pieces: `phase2g` |
+| `poisoned` | Spells, poison | veins that branch and stand out, boils that swell and burst, drops that leave spots, fumes | |
+| `bleeding` | Attacks | three wounds that soak the skin and run down along the body, spurts with the heart, a pool | wounds where the blow has landed: the game would have to give their places |
+| `electrocuted` | Spells, lightning | lightning that runs over the skin, leaps to the floor and burns it | |
+| `storm-spark` | Spells, lightning | one spark with the parameters `fire` and `ice`: four trails, four bursts and four marks on the creature out of one effect | a flight to a target that moves: `phase2c` |
 
 ## Later waves, with the task that makes them possible
 
@@ -64,6 +76,6 @@ The samples live in [`library/`](../../../library/). Each one is drawn by us, ex
 |---|---|
 | `phase2d` | channelled beam, chain between targets, sword trail |
 | `phase2e` | magic shield, lava pool, ice, water surface |
-| `phase2g` | burning sword, frozen body, breaking rock, falling leaves, body that turns to ash |
+| `phase2g` | burning sword, breaking rock, falling leaves, body that turns to ash |
 | `phase2h` | storm, blizzard, sandstorm, rain of embers |
 | `phase3c` | fog of a crypt with shafts of light, thick smoke, magic cloud |

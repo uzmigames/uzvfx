@@ -18,6 +18,7 @@ USAGES = ("NIAGARA_SPRITES", "NIAGARA_RIBBONS", "NIAGARA_MESH_PARTICLES")
 BOX = {"box_pixel": "WorldPosition", "box_camera": "CameraPositionWS"}  # in the box of a decal or a volume
 # Where the picture on its floor runs, and up: in the world, and as long as the box is for one of its units.
 BOX_WAYS = {"box_across": (0, 1, 0), "box_along": (-1, 0, 0), "box_up": (0, 0, 1)}
+OWN = {"own_position": "PreSkinnedPosition", "own_normal": "PreSkinnedNormal"}  # of a mesh, as its file has it
 WHITE = {
     True: "/Engine/EngineResources/WhiteSquareTexture",
     False: "/Engine/EngineMaterials/WeightMapPlaceholderTexture",
@@ -59,6 +60,13 @@ def node_of(material: Any, entry: Json, y: int, layers: Any) -> tuple[Any, str]:
     if kind == "from_camera":
         relative = unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE
         return make("WorldPosition", world_position_shader_offset=relative)
+    if kind in OWN:
+        # Only the vertex shader knows them.
+        own, _ = make(OWN[kind])
+        node, output = make("VertexInterpolator")
+        if not EDIT.connect_material_expressions(own, "", node, ""):
+            raise RuntimeError(f"{kind} is not connected")
+        return node, output
     if kind == "uv1":
         return make("TextureCoordinate", coordinate_index=1)
     if kind in BOX:

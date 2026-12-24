@@ -102,6 +102,38 @@ def negative_parameter(draft: Draft) -> None:
     draft.effect["parameters"]["intensity"]["min"] = -1
 
 
+def previewed(draft: Draft, *keys: list[float]) -> None:
+    draft.effect["curves"]["rises"] = {"interpolation": "linear", "keys": list(keys)}
+    draft.effect["parameters"]["intensity"]["preview"] = "rises"
+
+
+def cover(draft: Draft, **init: Json) -> Json:
+    """The mesh of the coals becomes the character, and what is drawn on it lies over that one."""
+    draft.asset("coal_bed")["carrier"] = True
+    draft.effect["materials"]["coals"]["blend"] = "additive"
+    draft.emitter("coals")["init"] = init
+    draft.emitter("coals")["simulate"] = []
+    return draft.emitter("coals")
+
+
+def solid_cover(draft: Draft) -> None:
+    cover(draft)
+    draft.effect["materials"]["coals"]["blend"] = "solid"
+
+
+def moved_cover(draft: Draft) -> None:
+    cover(draft)["simulate"] = [{"module": "drag", "value": 1}]
+
+
+def cover_with_a_sprite(draft: Draft) -> None:
+    cover(draft)["render"].append({"kind": "sprite", "material": "smoke"})
+
+
+def born_of_a_stand_in(draft: Draft) -> None:
+    draft.emitter("embers")["stand_in"] = True
+    put(draft.emitter("smoke"), "spawn", {"from": "embers", "at": "death", "count": 2})
+
+
 SHADER = b"void Opacity(inout Layer l, float value) { l.fade *= value; }\n"
 M, E = "manifest.json", "effect.json"
 
@@ -520,6 +552,56 @@ MEANING: dict[str, Case] = {
         "/emitters/5/init/velocity/0/direction",
         "no direction",
     ),
+    "share of nothing": Case(
+        lambda d: put(d.emitter("smoke"), "share", [{"parameter": "intensity", "none": 1}]),
+        E,
+        "/emitters/1/share/0",
+        "none and all are the same value",
+    ),
+    "share of an unknown parameter": Case(
+        lambda d: put(d.emitter("smoke"), "share", [{"parameter": "ice"}]),
+        E,
+        "/emitters/1/share/0/parameter",
+        "no parameter is called 'ice'",
+    ),
+    "preview without its curve": Case(
+        lambda d: put(d.effect["parameters"]["intensity"], "preview", "rises"),
+        E,
+        "/parameters/intensity/preview",
+        "no curve is called 'rises'",
+    ),
+    "preview beyond the parameter": Case(
+        lambda d: previewed(d, [0, 0], [1, 99]),
+        E,
+        "/parameters/intensity/preview",
+        "goes to 99, which is not between min and max",
+    ),
+    "preview of three values": Case(
+        lambda d: previewed(d, [0, 1, 1, 1], [1, 1, 1, 1]),
+        E,
+        "/parameters/intensity/preview",
+        "has 3 values per key, and 1 are needed",
+    ),
+    "born on an unknown mesh": Case(
+        lambda d: put(d.emitter("embers")["init"], "shape", {"kind": "surface", "mesh": "beast"}),
+        E,
+        "/emitters/4/init/shape/mesh",
+        "no asset of manifest.json has the id 'beast'",
+    ),
+    "born of what is not there": Case(
+        born_of_a_stand_in, E, "/emitters/1/spawn/from", "only stands in for something and is not in the game"
+    ),
+    "cover that hides the character": Case(
+        solid_cover, E, "/emitters/0/render/0/material", "covers the character that carries the effect"
+    ),
+    "cover that is placed": Case(
+        lambda d: cover(d, position=[0, 0, 9]), E, "/emitters/0/init/position", "cannot be placed"
+    ),
+    "cover that stays behind": Case(
+        lambda d: put(cover(d), "space", "world"), E, "/emitters/0/space", "a cover moves with its character"
+    ),
+    "cover that moves": Case(moved_cover, E, "/emitters/0/simulate/0", "cannot be moved"),
+    "cover and more": Case(cover_with_a_sprite, E, "/emitters/0/render", "needs an emitter of its own"),
     "gameplay turned off": Case(
         lambda d: put(d.emitter("smoke"), "importance", "gameplay"), E, "/tiers/low/disable/1", "must always show"
     ),
@@ -591,6 +673,12 @@ def test_what_is_allowed_but_unusual_is_a_warning(
     change(draft)
     warnings = report("validate", draft.write(tmp_path / "unusual"))["warnings"]
     assert any(w["path"] == path and message in w["message"] for w in warnings), warnings
+
+
+def test_what_stands_in_for_the_game_is_not_counted(tmp_path: Path) -> None:
+    draft = Draft()
+    draft.emitter("embers").update(stand_in=True, spawn={"rate": 300})
+    assert "at once" not in str(report("validate", draft.write(tmp_path / "stand-in"))["warnings"])
 
 
 def test_other_forms_of_the_format_are_accepted(tmp_path: Path) -> None:

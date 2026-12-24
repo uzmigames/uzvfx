@@ -11,6 +11,8 @@ struct Varying {
     float3 normal : TEXCOORD3;
     nointerpolation uint2 pair : TEXCOORD4;
     float along : TEXCOORD5;  // a ribbon: 0 at its youngest end, 1 at the oldest
+    float3 own_position : TEXCOORD6;  // a mesh: as in the contract of the layers
+    float3 own_normal : TEXCOORD7;
 };
 
 static const float2 kCorners[6] = { float2(0, 0), float2(1, 0), float2(1, 1), float2(0, 0), float2(1, 1), float2(0, 1) };
@@ -51,6 +53,7 @@ Varying SpriteVS(uint v : SV_VertexID, uint instance : SV_InstanceID) {
     o.uv = float2(q.x, 1 - q.y);
     o.pair = instance;
     o.share = o.along = 0;
+    o.own_position = o.own_normal = 0;
     return o;
 }
 
@@ -69,6 +72,8 @@ Varying MeshVS(uint v : SV_VertexID, uint instance : SV_InstanceID) {
     o.uv = vertex.uv;
     o.pair = instance;
     o.share = o.along = 0;
+    o.own_position = vertex.position;
+    o.own_normal = vertex.normal;
     return o;
 }
 
@@ -98,6 +103,7 @@ Varying RibbonVS(uint v : SV_VertexID, uint instance : SV_InstanceID) {
     o.pair = s.pair;
     o.share = lerp(s.share_from, s.share_to, q.x);
     o.along = lerp(s.along_from, s.along_to, q.x);
+    o.own_position = o.own_normal = 0;
     return o;
 }
 
@@ -126,6 +132,7 @@ Varying DecalVS(uint v : SV_VertexID, uint instance : SV_InstanceID) {
     o.uv = 0;
     o.pair = instance;
     o.share = o.along = 0;
+    o.own_position = o.own_normal = 0;
     return o;
 }
 
@@ -167,7 +174,8 @@ void Place(inout Varying i, Frame frame, out Passage passage, out float view, ou
     }
     view = dot(i.position - frame.eye, frame.forward);
     if (!kDecal) {
-        if (view >= scene || (frame.flags & kMirrored && i.position.z < 0)) discard;
+        // What covers a body has the depth of the body.
+        if (view * 0.9995 >= scene || (frame.flags & kMirrored && i.position.z < 0)) discard;
         return;
     }
     Particle p = ReadParticle(i.pair.x);
@@ -208,6 +216,8 @@ float4 MaterialPS(Varying i) : SV_Target {
     l.position = i.position - frame.eye;
     l.view = -normalize(l.position);
     l.normal = normalize(i.normal);
+    l.own_position = i.own_position;
+    l.own_normal = i.own_normal;
     l.enter = passage.enter;
     l.leave = passage.leave;
     l.extent = passage.extent;

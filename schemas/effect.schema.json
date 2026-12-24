@@ -23,6 +23,10 @@
             "title": "float", "type": "object", "additionalProperties": false, "required": ["type", "default", "min", "max"],
             "properties": {
               "type": {"const": "float"}, "default": {"type": "number"}, "min": {"type": "number"}, "max": {"type": "number"},
+              "preview": {
+                "$ref": "#/$defs/id", "x-ref": "curve", "x-components": 1,
+                "description": "A curve over the duration of the effect, which a preview plays as the game would set the parameter. It is not exported."
+              },
               "description": {"$ref": "#/$defs/description"}
             }
           },
@@ -184,6 +188,11 @@
         "id": {"$ref": "#/$defs/id"},
         "phase": {"$ref": "#/$defs/id", "x-ref": "phase"},
         "importance": {"enum": ["gameplay", "important", "cosmetic"]},
+        "share": {
+          "type": "array", "minItems": 1, "maxItems": 4, "items": {"$ref": "#/$defs/share"},
+          "description": "How many of the particles are born, by what the game has set at that moment; several are multiplied. So one effect takes on another element. Without it all are born."
+        },
+        "stand_in": {"type": "boolean", "default": false, "description": "Shows what the game has there, such as the body that burns. Only a preview draws it; it is not exported."},
         "space": {"enum": ["local", "world"], "description": "local: particles move with the effect. world: they stay where they were born, and `acceleration` and the `scroll` of `curl_noise` point along the axes of the world. Everything else is always relative to the effect."},
         "spawn": {
           "oneOf": [
@@ -245,6 +254,14 @@
         "init": {"$ref": "#/$defs/init", "default": {}},
         "simulate": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/module"}, "default": [], "description": "Applied in order, every step."},
         "render": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/renderer"}}
+      }
+    },
+    "share": {
+      "description": "None of the particles at one value of the parameter and all of them at the other, and in between a part, by chance. `none` may be the higher one.",
+      "type": "object", "additionalProperties": false, "required": ["parameter"],
+      "properties": {
+        "parameter": {"$ref": "#/$defs/id", "x-ref": "parameter", "x-components": 1},
+        "none": {"type": "number", "default": 0}, "all": {"type": "number", "default": 1}
       }
     },
     "delay": {"type": "number", "minimum": 0, "default": 0, "description": "Seconds after the phase starts."},
@@ -313,6 +330,11 @@
         {
           "title": "point", "type": "object", "additionalProperties": false, "required": ["kind"],
           "properties": {"kind": {"const": "point"}}
+        },
+        {
+          "title": "surface", "type": "object", "additionalProperties": false, "required": ["kind", "mesh"],
+          "description": "Anywhere on a mesh that stands at `position`, as large and as turned as its file has it. `outward` is away from its surface there. Of a mesh that is the `carrier`, the game takes the surface of the character that carries the effect.",
+          "properties": {"kind": {"const": "surface"}, "mesh": {"type": "string", "x-ref": "mesh"}}
         },
         {
           "title": "disc", "type": "object", "additionalProperties": false, "required": ["kind", "radius"],
